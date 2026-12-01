@@ -187,15 +187,19 @@ export default function Services({ id }: { id: string }) {
       <dialog ref={dialog} className="svc__dialog" aria-labelledby="svc-dialog-title" onClose={() => setOpen(null)}
         onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
         {open && (
-          <div className="svc__panel">
+          <div className={`svc__panel ${open.stage ? 'svc__panel--stage' : ''}`}>
             <button className="svc__close" onClick={close} aria-label="Close preview" autoFocus>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth="1.7" /></svg>
             </button>
+            {open.stage ? (
+              <img className="svc__shot" src={open.stage} alt={`${open.name} on its stage, with the tools and materials it works with`} width={1600} height={900} />
+            ) : (
             <div className="svc__pv">
               {open.visual.kind === '3d'
                 ? <Canvas dpr={[1, 1.75]} gl={{ antialias: true, alpha: true }} onCreated={({ gl }) => { gl.toneMapping = THREE.AgXToneMapping; gl.setClearColor(0x000000, 0); }}><ProductScene id={open.visual.id} reduced={reduced} /></Canvas>
                 : <img src={open.visual.src} alt="" width={720} height={720} />}
             </div>
+            )}
             <div className="svc__body">
               <p className="svc__fam">{open.family}</p>
               <h3 id="svc-dialog-title" className="svc__dtitle">{open.name}</h3>

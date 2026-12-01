@@ -124,28 +124,30 @@ export const PRODUCTS: Product[] = [
 export type Service = {
   id: string; family: string; name: string; line: string; about: string; points: string[];
   links?: { label: string; href: string }[]; href: string; external?: boolean; cta: string;
+  /** the product's stage still (Blender, tools/stage/stage.py), shown at the top of its preview */
+  stage?: string;
   visual: { kind: '3d'; id: Product['id'] } | { kind: 'img'; src: string };
 };
 export const SERVICES: Service[] = [
-  { id: 'h1', family: 'Mixers & Pump', name: 'H1-561 Series', visual: { kind: '3d', id: 'h1' }, href: '/h1-561-series', cta: 'View the H1-561 Series',
+  { id: 'h1', family: 'Mixers & Pump', name: 'H1-561 Series', visual: { kind: '3d', id: 'h1' }, stage: '/home/stages/h1.webp', href: '/h1-561-series', cta: 'View the H1-561 Series',
     line: 'Mobile mixers and pumping plants for on-site concrete production.',
     about: 'Mixing and pumping on one compact machine: concrete goes from bag to placement on site, without waiting on a batching plant.',
     points: ['Mixes and pumps on one machine', 'Sized for a single site', 'Four models, from PRO to ECO'],
     links: ['PRO', 'CORE', 'MINI', 'ECO'].map((m) => ({ label: `H1-561-${m}`, href: `/h1-561-series/${m.toLowerCase()}` })) },
-  { id: 'formwork', family: 'Formwork', name: 'JET Formwork', visual: { kind: '3d', id: 'formwork' }, href: '/jet-formwork', cta: 'View JET Formwork',
+  { id: 'formwork', family: 'Formwork', name: 'JET Formwork', visual: { kind: '3d', id: 'formwork' }, stage: '/home/stages/formwork.webp', href: '/jet-formwork', cta: 'View JET Formwork',
     line: 'Modular plastic formwork that replaces timber shuttering.',
     about: 'Reusable modular plastic formwork for walls and slabs. Panels lock together without carpentry or nails, and the cast wall comes out ready, with no plastering.',
     points: ['Reusable over 300 times', 'Recyclable', 'Gang-set and repeatable'] },
-  { id: 'rtarium', family: 'Reinforcement', name: 'RTARIUM™', visual: { kind: '3d', id: 'rtarium' }, href: RTARIUM_URL, external: true, cta: 'Visit rtarium.com',
+  { id: 'rtarium', family: 'Reinforcement', name: 'RTARIUM™', visual: { kind: '3d', id: 'rtarium' }, stage: '/home/stages/rtarium.webp', href: RTARIUM_URL, external: true, cta: 'Visit rtarium.com',
     line: 'Three-dimensional basalt textile reinforcement that never corrodes.',
     about: 'Three-dimensional basalt textile reinforcement: a 3D spacer mesh for concrete that never corrodes. RTARIUM has its own site with the full range and technical detail.',
     points: ['Basalt fibre: never corrodes', '3D spacer mesh', '15 | 10 | 6 | 3 mm'] },
-  { id: 'premix', family: 'Premix', name: 'Concrete Premix', visual: { kind: '3d', id: 'premix' }, href: '/concrete/premix', cta: 'View Concrete Premix',
+  { id: 'premix', family: 'Premix', name: 'Concrete Premix', visual: { kind: '3d', id: 'premix' }, stage: '/home/stages/premix.webp', href: '/concrete/premix', cta: 'View Concrete Premix',
     line: 'Ready-to-use dry-mix concrete: consistent, every bag.',
     about: 'Free-flowing dry-mix concrete that only needs water. Every bag mixes the same, so quality on site no longer depends on hand batching.',
     points: ['Free-flowing', 'Consistent from bag to bag', 'Just add water'],
     links: [{ label: 'ENERMIX', href: '/concrete/premix/enermix' }, { label: 'TERRAMIX', href: '/concrete/premix/terramix' }] },
-  { id: 'admix', family: 'Chemicals', name: 'Concrete Chemicals', visual: { kind: '3d', id: 'admix' }, href: '/concrete/chemicals', cta: 'View Concrete Chemicals',
+  { id: 'admix', family: 'Chemicals', name: 'Concrete Chemicals', visual: { kind: '3d', id: 'admix' }, stage: '/home/stages/admix.webp', href: '/concrete/chemicals', cta: 'View Concrete Chemicals',
     line: 'Admixtures for workability, strength and a clean finish.',
     about: 'Admixtures engineered for the way concrete is placed on site: easier to work, stronger when cured and cleaner off the formwork.',
     points: ['Workability', 'Strength', 'Clean finish'],
