@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { IntroFilm } from './IntroFilm';
 import { Loader, Header, Rail, Footer } from './Sections';
 
-// the ecosystem's live 3D loads after the first film is on screen
-const Ecosystem = lazy(() => import('./Ecosystem'));
+// the services conveyor (live 3D) loads after the intro film is on screen
+const Services = lazy(() => import('./Services'));
 
 /**
  * Homepage: one skippable intro film (films 1–3 joined, the story told in type over the picture) → the products and
@@ -38,8 +38,8 @@ export function Home() {
       <Rail theme={theme} at={at} />
       <main>
         <IntroFilm id="story" next="products" />
-        <Suspense fallback={<section id="products" className="eco" data-theme="dark" style={{ minHeight: '100svh' }} />}>
-          <Ecosystem id="products" />
+        <Suspense fallback={<section id="products" className="svc" data-theme="dark" style={{ minHeight: '100svh' }} />}>
+          <Services id="products" />
         </Suspense>
       </main>
       <Footer />
