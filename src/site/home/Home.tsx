@@ -4,6 +4,8 @@ import { Loader, Header, Rail, Footer } from './Sections';
 
 // the services conveyor (live 3D) loads after the intro film is on screen
 const Services = lazy(() => import('./Services'));
+// the product showcase (scroll-scrubbed Blender stages) follows the intro
+const Showcase = lazy(() => import('./Showcase'));
 
 /**
  * Homepage: one skippable intro film (films 1–3 joined, the story told in type over the picture) → the products and
@@ -37,7 +39,10 @@ export function Home() {
       <Header theme={theme} />
       <Rail theme={theme} at={at} />
       <main>
-        <IntroFilm id="story" next="products" />
+        <IntroFilm id="story" next="showcase" />
+        <Suspense fallback={<div id="showcase" style={{ minHeight: '100svh', background: '#120e0c' }} />}>
+          <Showcase id="showcase" />
+        </Suspense>
         <Suspense fallback={<section id="products" className="svc" data-theme="dark" style={{ minHeight: '100svh' }} />}>
           <Services id="products" />
         </Suspense>

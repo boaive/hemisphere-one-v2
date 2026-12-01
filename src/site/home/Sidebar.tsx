@@ -12,6 +12,7 @@ export type SideView = 'menu' | 'form';
 export const openInquiry = () => window.dispatchEvent(new CustomEvent('h1:inquiry'));
 const NAV = [
   { label: 'The intro film', id: 'story' },
+  { label: 'Product showcase', id: 'showcase' },
   { label: 'Products and services', id: 'products' },
   { label: 'Contact', id: 'contact' },
 ];

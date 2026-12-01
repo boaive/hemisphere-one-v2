@@ -21,6 +21,8 @@ a.add_argument('--h', type=int, default=900)
 a.add_argument('--spp', type=int, default=96)
 a.add_argument('--save', default=None)
 a.add_argument('--cpu', action='store_true')
+a.add_argument('--frames', type=int, default=0)   # >0: render the scroll move as a frame sequence into --fdir
+a.add_argument('--fdir', default=None)
 args = a.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
 P = args.product
 STAGE = os.path.join(ROOT, 'renders', 'stage')
@@ -463,6 +465,39 @@ target = Vector((0, -1.0, 1.45))
 co.rotation_euler = (target - co.location).to_track_quat('-Z', 'Y').to_euler()
 cam.dof.focus_distance = (co.location - Vector((0, 0, BASE_H + HERO['lift'] + 0.6))).length
 
+# the scroll move, after the reference: the product stays centred and turns on its own axis while the camera orbits
+# round it (about 60 degrees, moving in), so the curved screen and the set revolve behind it; the screen plays footage
+VIDEO = {'h1': ('s3', 9.8), 'formwork': ('s3', 19.5), 'premix': ('s3', 14.2), 'admix': ('s3', 2.5)}
+if args.frames:
+    N = args.frames
+    lo_, hi_ = bounds(parts); hc = (lo_ + hi_) / 2
+    # spin the product about its own centre: a pivot under it, the product parented to it
+    spin = bpy.data.objects.new('Spin', None); sc.collection.objects.link(spin); spin.location = (hc.x, hc.y, 0)
+    bpy.context.view_layer.update()
+    mw = root.matrix_world.copy(); root.parent = spin; root.matrix_world = mw
+    aim = bpy.data.objects.new('Aim', None); sc.collection.objects.link(aim); aim.location = hc
+    tc = co.constraints.new('TRACK_TO'); tc.target = aim; tc.track_axis = 'TRACK_NEGATIVE_Z'; tc.up_axis = 'UP_Y'
+    cam.dof.focus_object = aim
+    sc.frame_start, sc.frame_end = 1, N
+    for k in list(range(1, N, 6)) + [N]:
+        t = (k - 1) / (N - 1); e = t * t * (3 - 2 * t)
+        r_end = max(5.6, HERO['size'] * 2.5)   # end distance scales with the product, so it never overfills the frame
+        az = math.radians(-32 + 64 * e); r = 9.6 + (r_end - 9.6) * e; z = 2.5 + (max(1.4, hc.z + 0.6) - 2.5) * e
+        sc.frame_set(k)
+        co.location = (hc.x + r * math.sin(az), hc.y + r * math.cos(az), z); co.keyframe_insert('location', frame=k)
+        cam.lens = 33 + 9 * e; cam.keyframe_insert('lens', frame=k)
+        spin.rotation_euler.z = math.radians(-50 + 100 * e); spin.keyframe_insert('rotation_euler', index=2, frame=k)
+    # the screen: the film footage plays (3 s for the move); RTARIUM's render pans slowly instead
+    if P in VIDEO:
+        film, t0 = VIDEO[P]
+        mov = bpy.data.images.load(os.path.join(ROOT, 'public', 'films', f'{film}-1080.mp4')); mov.source = 'MOVIE'
+        img.image = mov; iu = img.image_user
+        iu.frame_start = 1; iu.frame_offset = int(t0 * 30); iu.frame_duration = N; iu.use_auto_refresh = True
+    else:
+        loc = mp.inputs['Location']
+        for k, dx in ((1, 0.06), (N, -0.06)):
+            sc.frame_set(k); loc.default_value[0] = (0.5 - 0.5 * arc_len / span) + dx; loc.keyframe_insert('default_value', frame=k)
+
 # ------------------------------------------------------------------ render
 sc.render.engine = 'CYCLES'
 cy = sc.cycles
@@ -482,5 +517,11 @@ except Exception: pass
 sc.render.image_settings.file_format = 'PNG'
 sc.render.filepath = os.path.abspath(args.out or os.path.join(STAGE, 'stills', f'{P}.png'))
 if args.save: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args.save))
-bpy.ops.render.render(write_still=True)
-print('WROTE', sc.render.filepath)
+if args.frames:
+    sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 88
+    sc.render.filepath = os.path.join(os.path.abspath(args.fdir or os.path.join(STAGE, 'seq', P)), 'f_')
+    bpy.ops.render.render(animation=True)
+    print('WROTE SEQ', sc.render.filepath)
+else:
+    bpy.ops.render.render(write_still=True)
+    print('WROTE', sc.render.filepath)
