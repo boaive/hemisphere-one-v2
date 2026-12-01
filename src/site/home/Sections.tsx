@@ -4,7 +4,7 @@ import { CONTACT, FOOTER_MAP, enquiry } from '../content';
 import { navigate } from '../sitemap';
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
+export const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
 
 /** adds `.is-in` once an element enters the viewport (content stays readable without it) */
 export function useReveal<T extends HTMLElement>(threshold = 0.25) {
@@ -76,8 +76,8 @@ export function Header({ theme }: { theme: 'light' | 'dark' }) {
 }
 
 // ------------------------------------------------------------------ chapter rail (desktop): quiet marks, no numbering
-const RAIL = [{ id: 'story', label: 'The apex of modern construction' }, { id: 'film-2', label: 'The reality on the ground' }, { id: 'film-3', label: 'The Hemisphere One bridge' }, { id: 'products', label: 'The ecosystem' }];
-const RAIL_MAP: Record<string, string> = { story: 'story', modern: 'story', 'film-2': 'film-2', why: 'film-2', bridge: 'film-3', 'film-3': 'film-3', products: 'products', contact: 'products' };
+const RAIL = [{ id: 'story', label: 'The intro film' }, { id: 'products', label: 'Products and services' }, { id: 'contact', label: 'Contact' }];
+const RAIL_MAP: Record<string, string> = { story: 'story', products: 'products', contact: 'contact' };
 export function Rail({ theme, at: section }: { theme: 'light' | 'dark'; at: string }) {
   const at = RAIL_MAP[section] ?? 'story';
   return (

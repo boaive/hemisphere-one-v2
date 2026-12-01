@@ -64,6 +64,24 @@ export const FILMS: Film[] = [
   },
 ];
 
+// ------------------------------------------------------------------ the home intro: s1 → s2 → s3 joined into one film
+// (public/films/intro-*.mp4 and intro-*-anchors.json are the three films concatenated losslessly; frames offset to match)
+export type IntroChapter = { index: string; chapter: string; from: number; to: number; theme: 'light' | 'dark' };
+const THEMES: Record<Film['id'], 'light' | 'dark'> = { s1: 'light', s2: 'dark', s3: 'dark' };
+export const INTRO = (() => {
+  const chapters: IntroChapter[] = [];
+  const cues: Cue[] = [];
+  let at = 0;
+  for (const f of FILMS) {
+    const end = at + f.duration, last = f === FILMS[FILMS.length - 1];
+    chapters.push({ index: f.index, chapter: f.chapter, from: at, to: end, theme: THEMES[f.id] });
+    // "until the end of the film" (to > 90) becomes the end of that film's chapter, except for the closing lockup
+    for (const c of f.cues) cues.push({ ...c, from: c.from + at, to: c.to > 90 && !last ? end : c.to > 90 ? 999 : c.to + at });
+    at = end;
+  }
+  return { duration: at, chapters, cues };
+})();
+
 // ------------------------------------------------------------------ after film 1: what modern construction is
 export const MODERN = {
   kicker: 'Modern construction',

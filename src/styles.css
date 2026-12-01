@@ -384,3 +384,28 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
   .modern__drop { transform: none; transition: none; }
   .loader, .side__panel, .side__scrim, .side__nav a, .btn::before { transition-duration: 0.01s !important; }
 }
+
+/* ------------------------------------------------------------------ home intro film: skip, play, replay */
+.film--intro { transition: background-color 0.6s, color 0.6s; }
+.film--intro .film__scrim { transition: opacity 0.6s; }
+.film__idx { font-variant-numeric: tabular-nums; opacity: 0.7; margin-right: 2px; }
+.film__skip { position: absolute; z-index: 4; right: var(--g); bottom: calc(22px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 10px;
+  min-height: 46px; padding: 0 20px; border-radius: 999px; font-size: 13.5px; font-weight: 600; letter-spacing: 0.01em;
+  background: rgba(15, 26, 32, 0.72); color: #fff; border: 1px solid rgba(255, 255, 255, 0.28); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: background-color 0.25s, color 0.25s, border-color 0.25s; }
+.film__skip svg { width: 13px; height: 13px; }
+.film__skip:hover, .film__skip:focus-visible { background: var(--y); color: var(--ink); border-color: var(--y); }
+.film--intro.is-ended .film__skip { background: var(--y); color: var(--ink); border-color: var(--y); }
+.film__replay { min-height: 34px; padding: 0 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); }
+.film__replay:hover { border-color: currentColor; }
+.film__play { position: absolute; z-index: 4; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: 12px;
+  min-height: 60px; padding: 0 28px 0 22px; border-radius: 999px; background: var(--y); color: var(--ink); font-weight: 600; font-size: 15px; box-shadow: 0 10px 40px rgba(9, 13, 16, 0.25); }
+.film__play svg { width: 14px; height: 14px; fill: currentColor; }
+.film__play:hover { background: #fff; }
+.film--intro .film__hud { bottom: calc(28px + env(safe-area-inset-bottom)); }
+@media (max-width: 760px) {
+  /* phones: the skip control sits top-right under the header, clear of the copy in the lower third */
+  .film__skip { bottom: auto; top: calc(var(--hdr) + 2vh); min-height: 42px; padding: 0 16px; font-size: 13px; }
+  .film--intro .film__kicker { right: calc(var(--g) + 130px); }
+  .film--intro .cue--upper { top: calc(var(--hdr) + 12vh); }
+}

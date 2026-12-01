@@ -11,9 +11,8 @@ export type SideView = 'menu' | 'form';
 /** any button on the page can open the inquiry form */
 export const openInquiry = () => window.dispatchEvent(new CustomEvent('h1:inquiry'));
 const NAV = [
-  { label: 'The story', id: 'story' },
-  { label: 'Modern construction', id: 'modern' },
-  { label: 'The ecosystem', id: 'products' },
+  { label: 'The intro film', id: 'story' },
+  { label: 'Products and services', id: 'products' },
   { label: 'Contact', id: 'contact' },
 ];
 const INTERESTS = ['A complete project', 'H1-561 Series', 'Jet Formwork', 'RTARIUM™', 'Concrete premix', 'Concrete chemicals'];

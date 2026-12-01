@@ -1,16 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { FILMS } from '../content';
-import { FilmSection } from './FilmSection';
-import { Modern, Why } from './Interludes';
+import { IntroFilm } from './IntroFilm';
 import { Loader, Header, Rail, Footer } from './Sections';
 
 // the ecosystem's live 3D loads after the first film is on screen
 const Ecosystem = lazy(() => import('./Ecosystem'));
 
 /**
- * Homepage, one continuous story: film 1 (the apex of modern construction) → what modern construction is →
- * film 2 (the reality on the ground) → why the gap persists, with the bridge rising over it → film 3 (the
- * Hemisphere One bridge) → the ecosystem → footer with the closing call to action.
+ * Homepage: one skippable intro film (films 1–3 joined, the story told in type over the picture) → the products and
+ * services → footer with the closing call to action. The Modern / Why interludes (Interludes.tsx) are no longer shown.
  */
 export function Home() {
   // header colour and chapter rail follow the section under the header (live DOM: works with lazy sections)
@@ -33,19 +30,14 @@ export function Home() {
     return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on); clearInterval(t); if (raf) cancelAnimationFrame(raf); };
   }, []);
 
-  const [s1, s2, s3] = FILMS;
   return (
     <>
       <Loader />
-      <a className="skip" href="#products">Skip to the ecosystem</a>
+      <a className="skip" href="#products">Skip to products and services</a>
       <Header theme={theme} />
       <Rail theme={theme} at={at} />
       <main>
-        <FilmSection id="story" film={s1} theme="light" />
-        <Modern id="modern" />
-        <FilmSection id="film-2" film={s2} theme="dark" />
-        <Why id="why" />
-        <FilmSection id="film-3" film={s3} theme="dark" />
+        <IntroFilm id="story" next="products" />
         <Suspense fallback={<section id="products" className="eco" data-theme="dark" style={{ minHeight: '100svh' }} />}>
           <Ecosystem id="products" />
         </Suspense>
