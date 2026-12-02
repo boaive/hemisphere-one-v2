@@ -759,6 +759,8 @@ elif ROLE == "worker_plaster":
     key_scale(pblob, [(0, 0), (int(0.28 * FPS), 1), (int(1.2 * FPS), 0.7), (int(1.8 * FPS), 0.35), (int(1.95 * FPS), 0), (n, 0)], "apply_plaster")
     CLIPS.append(("apply_plaster", n))
 
+# extra work clips for the showcase room (pour_can, pour_bag, mix_mortar)
+exec(open(os.path.join(HERE, "clips_site.py"), encoding="utf-8").read())
 log("clips", CLIPS)
 
 # =================================================================== budget: decimate body if needed (morphs kept)

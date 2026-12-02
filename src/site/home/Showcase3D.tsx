@@ -200,13 +200,28 @@ type Fig = 'builder' | 'worker_mason' | 'worker_plaster' | 'worker_shutter';
 // Math.PI faces the camera, +PI/2 faces +x
 const CREW: { fig: Fig; clip: string; station: number; x: number; z: number; yaw: number }[] = [
   { fig: 'builder', clip: 'step_back_tablet', station: 0, x: -2.3, z: -0.4, yaw: Math.PI * 0.62 },       // H1: at the controls
+  { fig: 'worker_plaster', clip: 'pour_bag', station: 0, x: 2.0, z: -0.3, yaw: -Math.PI / 2 },           // H1: emptying a premix bag into the mixer
   { fig: 'worker_shutter', clip: 'place_panel', station: 1, x: 1.9, z: 0.4, yaw: -Math.PI * 0.35 },       // JET: placing a panel
   { fig: 'worker_plaster', clip: 'apply_plaster', station: 2, x: -2.0, z: 0.7, yaw: Math.PI * 0.1 },     // RTARIUM: trowelling a panel
   { fig: 'builder', clip: 'idle_inspect', station: 2, x: 2.1, z: 0.0, yaw: -Math.PI * 0.6 },             // RTARIUM: inspecting the mesh
   { fig: 'worker_plaster', clip: 'apply_plaster', station: 3, x: 2.0, z: 1.0, yaw: -Math.PI * 0.08 },    // Premix: finishing the wall
-  { fig: 'worker_mason', clip: 'lay_brick', station: 3, x: -1.4, z: 1.1, yaw: -Math.PI * 0.45 },         // Premix: laying blocks
-  { fig: 'builder', clip: 'idle_inspect', station: 4, x: -3.2, z: 1.0, yaw: Math.PI * 0.7 },             // Chemicals: checking the test
+  { fig: 'worker_mason', clip: 'mix_mortar', station: 3, x: -1.6, z: 0.9, yaw: -Math.PI * 0.45 },        // Premix: mixing mortar in a tub
+  { fig: 'builder', clip: 'pour_can', station: 4, x: -3.3, z: -0.7, yaw: Math.PI / 2 },                    // Chemicals: dosing admixture into a bucket
 ];
+// which props belong to which clip (the rest are hidden): the exporter drops constant show/hide keys, so it's done here
+const PROPS_BY_CLIP: Record<string, string[]> = {
+  idle_inspect: ['tablet'], step_back_tablet: ['tablet'],
+  pour_can: ['admix_can', 'admix_stream', 'CTX_bucket'],
+  apply_plaster: ['hawk', 'plaster_trowel', 'plaster_on_hawk', 'plaster_on_trowel'],
+  pour_bag: ['premix_bag', 'premix_powder'],
+  lay_brick: ['trowel', 'brick_in_hand', 'brick_placed', 'mortar_on_trowel', 'CTX_brick_0', 'CTX_brick_1', 'CTX_brick_2', 'CTX_mortar_pan', 'CTX_mortar_in_pan'],
+  mix_mortar: ['hoe', 'CTX_tub', 'CTX_tub_mortar'],
+  place_panel: ['plywood_panel'],
+};
+const ALL_PROPS = new Set(Object.values(PROPS_BY_CLIP).flat());
+// pours show their stream only while the can or bag is tipped (seconds into the clip)
+const POURS: Record<string, [string, number, number]> = { pour_can: ['admix_stream', 1.75, 2.8], pour_bag: ['premix_powder', 1.85, 2.85] };
+
 const RECOLOUR: Record<string, string> = {
   plywood_panel: '#47c13c',                                                                               // JET green, not plywood
   brick_in_hand: '#9a958d', brick_placed: '#9a958d', ctx_brick_0: '#9a958d', ctx_brick_1: '#a19c94', ctx_brick_2: '#938e86',   // concrete blocks, not clay
@@ -225,13 +240,23 @@ function Workers() {
       const tint = mat && RECOLOUR[mat.name];
       if (tint) { const n = mat.clone(); n.map = null; n.color = new THREE.Color(tint); m.material = n; }
     });
+    // only this clip's props show
+    const mine = new Set(PROPS_BY_CLIP[c.clip] ?? []);
+    root.traverse((o) => { if (ALL_PROPS.has(o.name)) { o.visible = mine.has(o.name); if (o.visible && o.scale.x < 0.01) o.scale.setScalar(1); } });
     root.position.set(c.station * 13 + c.x, 0, c.z); root.rotation.y = c.yaw;
     const mixer = new THREE.AnimationMixer(root);
     const clip = src.animations.find((a) => a.name === c.clip) ?? src.animations[0];
-    if (clip) { const a = mixer.clipAction(clip); a.play(); a.time = (k * 0.73) % clip.duration; }
-    return { root, mixer };
+    let action: THREE.AnimationAction | null = null;
+    if (clip) { action = mixer.clipAction(clip); action.play(); action.time = (k * 0.73) % clip.duration; }
+    const pour = POURS[c.clip]; const flow = pour ? root.getObjectByName(pour[0]) ?? null : null;
+    return { root, mixer, action, pour, flow };
   }), [files.builder, files.worker_mason, files.worker_plaster, files.worker_shutter]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useFrame((_, dt) => { for (const c of crew) c.mixer.update(Math.min(dt, 0.05)); });
+  useFrame((_, dt) => {
+    for (const c of crew) {
+      c.mixer.update(Math.min(dt, 0.05));
+      if (c.flow && c.pour && c.action) { const t = c.action.time; c.flow.visible = t > c.pour[1] && t < c.pour[2]; }
+    }
+  });
   return <>{crew.map((c, i) => <primitive key={i} object={c.root} />)}</>;
 }
 
