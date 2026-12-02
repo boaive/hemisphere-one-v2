@@ -257,32 +257,44 @@ def film_premix():
     cinematic_camera()
 
 def film_admix():
-    # macro of fresh concrete; blue admixture swirls through it, a drop lands and rings spread
-    world((0.0, 0.0, 0.0))
-    s = backdrop()
-    sub = s.modifiers.new('sub', 'SUBSURF'); sub.levels = sub.render_levels = 6; sub.subdivision_type = 'SIMPLE'   # keep the corners square
-    m = mat('Fresh concrete', (0.16, 0.155, 0.15), rough=0.18, coat=0.8)
-    nt = m.node_tree; b = nt.nodes['Principled BSDF']
-    nz = loop_noise(m, 2.2, 8, 0.6, None); nz.inputs['Distortion'].default_value = 6.0   # distortion turns blobs into swirling streaks
-    ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].position = 0.53; ramp.color_ramp.elements[1].position = 0.6
-    nt.links.new(nz.outputs['Fac'], ramp.inputs['Fac'])
-    mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.inputs['A'].default_value = (0.16, 0.155, 0.15, 1); mix.inputs['B'].default_value = (*srgb('#2a62c4'), 1)
-    nt.links.new(ramp.outputs['Color'], mix.inputs['Factor']); nt.links.new(mix.outputs['Result'], b.inputs['Base Color'])
-    # ripple rings from a drop, expanding once per loop
-    tc = nt.nodes.new('ShaderNodeTexCoord'); wv = nt.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'RINGS'; wv.inputs['Scale'].default_value = 1.6
-    wv.inputs['Distortion'].default_value = 0.0
-    nt.links.new(tc.outputs['Object'], wv.inputs['Vector'])
-    ph = wv.inputs['Phase Offset']
-    ph.default_value = 0.0; ph.keyframe_insert('default_value', frame=1); ph.default_value = -TAU * 2; ph.keyframe_insert('default_value', frame=N + 1)
-    bm = nt.nodes.new('ShaderNodeBump'); bm.inputs['Strength'].default_value = 0.08
-    nt.links.new(wv.outputs['Fac'], bm.inputs['Height']); nt.links.new(bm.outputs['Normal'], b.inputs['Normal'])
-    s.data.materials.append(m)
-    tx = bpy.data.textures.new('slump', 'CLOUDS'); tx.noise_scale = 0.8
-    dp = s.modifiers.new('disp', 'DISPLACE'); dp.texture = tx; dp.strength = 0.012
-    bpy.ops.object.shade_smooth()
-    light('AREA', (7.5, WALL_Y - 0.6, 2.5), (0, 0, 0), 700, (1.0, 0.9, 0.8), size=2.5, aim=(0, WALL_Y, 2.4))   # grazing across the wall
-    light('AREA', (-6, WALL_Y - 3, 4), (0, 0, 0), 300, (0.7, 0.8, 1.0), size=4, aim=(0, WALL_Y, 2))
-    cinematic('builder', fig_x=1.5, fig_turn=150, beam=(0.8, 0.88, 1.0))
+    # "Chemistry": a glowing wall of wet concrete with blue admixture flowing through it in marbled streaks;
+    # the wall lights itself (no front light), so the builder in front stays a true silhouette
+    world((0, 0, 0))
+    p = backdrop(); m = bpy.data.materials.new('Marbled concrete')
+    try: m.use_nodes = True
+    except Exception: pass
+    nt = m.node_tree; L = nt.links; nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputMaterial'); em = nt.nodes.new('ShaderNodeEmission')
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    # marbled flow: wave bands warped by noise; the coordinates turn once round the wall's centre per loop (seamless)
+    rot = nt.nodes.new('ShaderNodeVectorRotate'); rot.rotation_type = 'Y_AXIS'
+    L.new(tc.outputs['Object'], rot.inputs['Vector']); keyed(rot.inputs['Angle'], 0.0, TAU / 6)
+    wv = nt.nodes.new('ShaderNodeTexWave'); wv.wave_type = 'BANDS'; wv.bands_direction = 'DIAGONAL'
+    wv.inputs['Scale'].default_value = 0.45; wv.inputs['Distortion'].default_value = 9.0
+    wv.inputs['Detail'].default_value = 4.0; wv.inputs['Detail Scale'].default_value = 1.4; wv.inputs['Detail Roughness'].default_value = 0.45
+    keyed(wv.inputs['Phase Offset'], 0.0, TAU)
+    L.new(rot.outputs['Vector'], wv.inputs['Vector'])
+    ramp = nt.nodes.new('ShaderNodeValToRGB'); L.new(wv.outputs['Fac'], ramp.inputs['Fac'])
+    # mostly concrete grey; the admixture is thin blue veins running through it
+    cr = ramp.color_ramp; cr.interpolation = 'EASE'
+    cr.elements[0].position = 0.0; cr.elements[0].color = (0.07, 0.068, 0.065, 1)
+    cr.elements[1].position = 0.55; cr.elements[1].color = (0.30, 0.29, 0.275, 1)
+    for pos, col in ((0.8, (0.34, 0.33, 0.315)), (0.86, srgb('#2a62c4')), (0.895, srgb('#6f9cff')), (0.94, (0.32, 0.31, 0.3))):
+        e_ = cr.elements.new(pos); e_.color = (*col, 1)
+    # the wall's own light: brightest behind the figure, falling away to the edges and the top
+    sep = nt.nodes.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Object'], sep.inputs['Vector'])
+    ax = nt.nodes.new('ShaderNodeMath'); ax.operation = 'ABSOLUTE'
+    sx = nt.nodes.new('ShaderNodeMath'); sx.operation = 'SUBTRACT'; sx.inputs[1].default_value = -1.2
+    L.new(sep.outputs['X'], sx.inputs[0]); L.new(sx.outputs['Value'], ax.inputs[0])
+    lx = nt.nodes.new('ShaderNodeMapRange'); lx.inputs['From Min'].default_value = 0.0; lx.inputs['From Max'].default_value = 6.5
+    lx.inputs['To Min'].default_value = 1.15; lx.inputs['To Max'].default_value = 0.2; L.new(ax.outputs['Value'], lx.inputs['Value'])
+    lz = nt.nodes.new('ShaderNodeMapRange'); lz.inputs['From Min'].default_value = 0.4; lz.inputs['From Max'].default_value = 2.2
+    lz.inputs['To Min'].default_value = 1.0; lz.inputs['To Max'].default_value = 0.35; L.new(sep.outputs['Z'], lz.inputs['Value'])
+    k = nt.nodes.new('ShaderNodeMath'); k.operation = 'MULTIPLY'; L.new(lx.outputs['Result'], k.inputs[0]); L.new(lz.outputs['Result'], k.inputs[1])
+    L.new(ramp.outputs['Color'], em.inputs['Color']); L.new(k.outputs['Value'], em.inputs['Strength'])
+    L.new(em.outputs['Emission'], out.inputs['Surface'])
+    p.data.materials.append(m)
+    cinematic('builder', fig_x=-1.2, fig_turn=200, beam=(0.8, 0.88, 1.0))
     cinematic_camera()
 
 {'h1': film_h1, 'formwork': film_formwork, 'premix': film_premix, 'admix': film_admix}[args.film]()
