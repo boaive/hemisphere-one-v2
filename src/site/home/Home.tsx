@@ -3,7 +3,8 @@ import { IntroFilm } from './IntroFilm';
 import { Loader, Header, Rail, Footer } from './Sections';
 
 // the services conveyor (live 3D) loads after the intro film is on screen
-const Services = lazy(() => import('./Services'));
+// products and services as hanging frames (replaces the conveyor, Services.tsx)
+const Frames = lazy(() => import('./Frames'));
 // the product showcase (scroll-scrubbed Blender stages) follows the intro
 const Showcase = lazy(() => import('./Showcase'));
 // the live 3D showcase (one baked room, live products); the image-sequence version stays for reduced motion / no WebGL
@@ -49,8 +50,8 @@ export function Home() {
         <Suspense fallback={<div id="showcase" style={{ minHeight: '100svh', background: '#120e0c' }} />}>
           {live3d ? <Showcase3D id="showcase" /> : <Showcase id="showcase" />}
         </Suspense>
-        <Suspense fallback={<section id="products" className="svc" data-theme="dark" style={{ minHeight: '100svh' }} />}>
-          <Services id="products" />
+        <Suspense fallback={<section id="products" className="frm" data-theme="dark" style={{ minHeight: '100svh' }} />}>
+          <Frames id="products" />
         </Suspense>
       </main>
       <Footer />
