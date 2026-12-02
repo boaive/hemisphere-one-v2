@@ -23,7 +23,8 @@ a.add_argument('--w', type=int, default=1920)
 a.add_argument('--h', type=int, default=640)
 a.add_argument('--frames', type=int, default=300)
 a.add_argument('--stills', action='store_true')
-a.add_argument('--debug', action='store_true')   # wide view from outside, no depth of field, scene report
+a.add_argument('--debug', action='store_true')
+a.add_argument('--clean', action='store_true')   # pattern only: no figure, floor or haze; the camera fills the frame with the wall   # wide view from outside, no depth of field, scene report
 args = a.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
 N = args.frames
 TAU = math.tau
@@ -108,6 +109,7 @@ def backdrop():
     return p
 
 def cinematic(figure, action_frames=None, fig_x=-1.1, fig_turn=200, beam=(1.0, 0.9, 0.78)):
+    if args.clean: return None
     """black mirror floor, haze, a back light making shafts and a rim, and one worker as a silhouette"""
     bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0)); fl = bpy.context.object
     fl.data.materials.append(mat('Black mirror floor', (0.01, 0.01, 0.01), rough=0.12, coat=1.0))
@@ -135,6 +137,14 @@ def cinematic(figure, action_frames=None, fig_x=-1.1, fig_turn=200, beam=(1.0, 0
     return fl
 
 def cinematic_camera():
+    if args.clean:
+        # look straight at the wall's centre, orthographic, scaled so the pattern fills any frame shape
+        c = bpy.data.cameras.new('C'); c.type = 'ORTHO'
+        a_ = args.w / args.h
+        c.ortho_scale = (min(WALL_W, WALL_H * a_) if a_ >= 1 else min(WALL_H, WALL_W / a_)) * 0.96
+        o = bpy.data.objects.new('C', c); sc.collection.objects.link(o); sc.camera = o
+        o.location = (0, WALL_Y - 6, WALL_Z0 + WALL_H / 2); o.rotation_euler = (math.radians(90), 0, 0)
+        return o
     camera((0.6, -8.2, 1.25), (0, WALL_Y, 1.75), lens=34, fstop=4.0, focus=8.2)
 
 # ------------------------------------------------------------------ the films
@@ -155,7 +165,7 @@ def film_h1():
     try: m.use_nodes = True
     except Exception: pass
     nt = m.node_tree; L = nt.links; b = nt.nodes['Principled BSDF']
-    b.inputs['Roughness'].default_value = 0.3; b.inputs['Coat Weight'].default_value = 0.6
+    b.inputs['Roughness'].default_value = 0.5; b.inputs['Coat Weight'].default_value = 0.0   # no hard light reflection
     tc = nt.nodes.new('ShaderNodeTexCoord')
     sep = nt.nodes.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Object'], sep.inputs['Vector'])
     comb = nt.nodes.new('ShaderNodeCombineXYZ'); L.new(sep.outputs['X'], comb.inputs['X']); L.new(sep.outputs['Z'], comb.inputs['Y'])

@@ -23,6 +23,7 @@ a.add_argument('--save', default=None)
 a.add_argument('--cpu', action='store_true')
 a.add_argument('--frames', type=int, default=0)   # >0: render the scroll move as a frame sequence into --fdir
 a.add_argument('--fdir', default=None)
+a.add_argument('--clean', action='store_true')   # the curated set: the product plus two or three signature pieces
 args = a.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
 P = args.product
 STAGE = os.path.join(ROOT, 'renders', 'stage')
@@ -32,8 +33,8 @@ HERO = {
     'rtarium':  dict(size=1.9, lift=0.0, turn=-24, tilt=90),   # the mesh stands up and turns, like a panel on show
     'h1':       dict(size=3.4, lift=0.0, turn=-32, tilt=0),
     'formwork': dict(size=2.1, lift=0.0, turn=-24, tilt=0),
-    'premix':   dict(size=2.1, lift=0.62, turn=-18, tilt=0),
-    'admix':    dict(size=2.0, lift=0.62, turn=-20, tilt=0),
+    'premix':   dict(size=2.1, lift=0.62 if not args.clean else 0.0, turn=-18 if not args.clean else 0, tilt=0),
+    'admix':    dict(size=2.0, lift=0.62 if not args.clean else 0.0, turn=-20 if not args.clean else 0, tilt=0),
 }[P]
 
 # ------------------------------------------------------------------ clean scene
@@ -396,7 +397,79 @@ def set_admix():            # the lab: test cubes, a slump cone, measuring cylin
     jug(-1.0, 1.1, f=0.55); jug(-1.3, 1.35, f=0.3); clipboard(-0.3, 1.75, rz=-12); helmet(-2.3, 1.2, rz=35)
     bucket(2.7, 0.9, fill=mortar); trowel(2.2, 1.6, rz=-30); safety_cone(-3.9, -0.4, s=0.9)
     return 0.45
-BASE_H = {'premix': set_premix, 'rtarium': set_rtarium, 'formwork': set_formwork, 'h1': set_h1, 'admix': set_admix}[P]()
+
+# ------------------------------------------------------------------ the clean sets (--clean): fewer, deliberate pieces
+def set_h1_clean():         # the machine on the floor, one pallet of premix bags, the delivery hose
+    bagm = textured('Bag', srgb('#efede7'), 0.8, var=0.08, scale=5, bump=0.08)
+    px, py, prz, layers = 3.0, -1.1, 8, 4
+    box(px, py, 1.1, 0.9, 0.12, textured('Pallet', srgb('#7a5a3a'), 0.85), rz=prz)
+    for L_i in range(layers):
+        for (bx, by) in ((-0.27, -0.21), (0.27, -0.21), (-0.27, 0.21), (0.27, 0.21)):
+            c_, s_ = math.cos(math.radians(prz)), math.sin(math.radians(prz))
+            box(px + bx * c_ - by * s_, py + bx * s_ + by * c_, 0.52, 0.4, 0.13, bagm, z=0.12 + L_i * 0.135, rz=prz + (L_i % 2) * 90, bevel=0.05)
+            box(px + bx * c_ - by * s_, py + bx * s_ + by * c_, 0.53, 0.41, 0.025, yellow, z=0.12 + L_i * 0.135 + 0.02, rz=prz + (L_i % 2) * 90, bevel=0.005)
+    for k in range(5):
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.42 - k * 0.012, minor_radius=0.04, location=(-1.1, 1.3, 0.04 + k * 0.075)); o = bpy.context.object
+        o.data.materials.append(rubber); bpy.ops.object.shade_smooth()
+    return 0.0
+def set_formwork_clean():   # the panels, one cast slab-wall piece, the accessories on a tray
+    box(-2.6, -1.9, 2.4, 0.15, 2.6, smooth, rz=14); box(-1.5, -2.5, 0.15, 1.2, 2.6, smooth, rz=14)
+    box(-2.1, -2.6, 2.6, 1.6, 0.15, smooth, z=2.6, rz=14)
+    gm_ = mat('Plastic grey', srgb('#3a3f44'), rough=0.45); gr_ = mat('JET green', srgb('#47c13c'), rough=0.4)
+    box(0, 1.55, 2.0, 0.6, 0.05, ink, rz=0, bevel=0.01)
+    for k in range(3):
+        g = G(-0.75, 1.38 + k * 0.13, 0, 0.05); pcyl(g, 0, 0, 0.03, 0.035, 0.06, gm_); pbox(g, 0, 0, 0.05, 0.2, 0.03, 0.03, gm_)
+        g = G(-0.4, 1.38 + k * 0.13, 30, 0.05); pcyl(g, 0, 0, 0.015, 0.012, 0.12, gm_, rot=(0, H90, 0)); pbox(g, 0.02, 0.03, 0.012, 0.03, 0.1, 0.02, gm_)
+    for k in range(4):
+        g = G(-0.05 + (k % 2) * 0.1, 1.42 + (k // 2) * 0.16, 0, 0.05); pcyl(g, 0, 0, 0.035, 0.035, 0.07, gm_, r2=0.022)
+        g = G(0.3 + (k % 2) * 0.09, 1.42 + (k // 2) * 0.16, 0, 0.05); pcyl(g, 0, 0, 0.006, 0.03, 0.012, gm_)
+    for (x, y, m) in ((0.62, 1.5, gr_), (0.82, 1.62, gm_)):
+        g = G(x, y, 20, 0.05); pbox(g, 0, 0, 0.01, 0.22, 0.04, 0.02, m); pbox(g, -0.09, 0.09, 0.01, 0.04, 0.22, 0.02, m)
+    return 0.0
+def set_rtarium_clean():    # the mesh on its plinth, two cladding panels, the four thicknesses, the raw basalt
+    box(0, 0, 1.5, 1.0, 0.34, concrete_dk)
+    for (x, y, w, h, rz, m) in [(-2.4, -1.5, 1.1, 2.6, 16, smooth), (2.3, -1.4, 1.1, 2.4, -18, smooth)]:
+        box(x, y, w, 0.05, h, m, rz=rz, bevel=0.006); box(x, y, w, 0.053, 0.03, yellow, z=h * 0.12, rz=rz, bevel=0)
+    for (x, y, r) in ((-2.0, 0.9, 0.24), (-1.65, 1.2, 0.15), (-2.35, 1.25, 0.12)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=r, location=(x, y, r * 0.6)); o = bpy.context.object
+        tx = bpy.data.textures.new('rock', 'VORONOI'); d_ = o.modifiers.new('d', 'DISPLACE'); d_.texture = tx; d_.strength = r * 0.35
+        o.scale = (1.2, 0.9, 0.75); o.data.materials.append(basalt); bpy.ops.object.shade_flat()
+    box(0.55, 1.35, 1.7, 0.42, 0.04, ink, rz=-6)
+    for k, t in enumerate((3, 6, 10, 15)):
+        x = k * 0.4; y = 1.35; gap = t * 0.006
+        mesh_sheet(x, y, rz=-6, z=0.05, w=0.3, n=6); mesh_sheet(x, y, rz=-6, z=0.05 + gap, w=0.3, n=6)
+        bpy.ops.object.text_add(location=(x - 0.07, y + 0.17, 0.042)); tobj = bpy.context.object; tobj.data.body = f'{t} mm'
+        tobj.data.size = 0.065; tobj.data.materials.append(white); tobj.rotation_euler = (0, 0, math.radians(-6))
+    return 0.34
+STAND_H = 0.36
+def stands(xs, r=0.56):
+    # one mini round stand per item, wider than the item, the item resting on top (not floating over a shared plinth)
+    for x in xs:
+        cyl(x, 0, r, STAND_H, smooth, v=96)
+        cyl(x, 0, r + 0.004, 0.016, yellow, z=STAND_H - 0.05, v=96)
+def set_premix_clean():     # each bag on its own stand, a partition wall cast in one pour, the precast lattice
+    # no stands: the bags stand on the floor, each on its own
+    box(2.4, -1.9, 1.9, 0.12, 2.5, smooth, rz=-14)
+    for (dx, dz) in ((-0.45, 1.1), (0.35, 1.1), (0.35, 0.35)):
+        box(2.4 + dx * math.cos(math.radians(-14)), -1.9 + dx * math.sin(math.radians(-14)) + 0.065, 0.09, 0.012, 0.09, white, z=dz, rz=-14, bevel=0.002)
+    mesh_sheet(-2.9, -1.4, rz=22, z=0.8, w=1.5, n=7, rx=90, m=smooth, th=0.07)
+    return 0.0
+def set_admix_clean():      # each can on its own stand, and a lab bench: cube moulds, slump cone, measuring cylinders
+    # no stands: the cans stand on the floor, each on its own
+    bench = G(2.2, -1.3, -14)
+    pbox(bench, 0, 0, 0.88, 2.0, 0.7, 0.05, ink, bevel=0.01)
+    for (lx, ly) in ((-0.9, -0.3), (0.9, -0.3), (-0.9, 0.3), (0.9, 0.3)): pbox(bench, lx, ly, 0.44, 0.05, 0.05, 0.86, steel, bevel=0)
+    for (lx, m_) in ((-0.6, 0), (-0.2, 1)):
+        g = G(0, 0, 0, 0.9); g.parent = bench; g.location = (lx, 0.05, 0.9)
+        for (xx, yy, w, d) in ((0, 0.15, 0.3, 0.012), (0, -0.15, 0.3, 0.012), (0.15, 0, 0.012, 0.3), (-0.15, 0, 0.012, 0.3)): pbox(g, xx, yy, 0.15, w, d, 0.3, steel, bevel=0.002)
+    g = G(0, 0, 0, 0.9); g.parent = bench; g.location = (0.25, 0.0, 0.9); pcyl(g, 0, 0, 0.21, 0.15, 0.42, steel, r2=0.08)
+    for (lx, h, f) in ((0.62, 0.5, 0.6), (0.82, 0.36, 0.45)):
+        g = G(0, 0, 0, 0.9); g.parent = bench; g.location = (lx, 0.08, 0.9); pcyl(g, 0, 0, h / 2, 0.06, h, glass); pcyl(g, 0, 0, h * f / 2, 0.052, h * f, liquid)
+    return 0.0
+if args.clean:
+    BASE_H = {'premix': set_premix_clean, 'rtarium': set_rtarium_clean, 'formwork': set_formwork_clean, 'h1': set_h1_clean, 'admix': set_admix_clean}[P]()
+else:
+    BASE_H = {'premix': set_premix, 'rtarium': set_rtarium, 'formwork': set_formwork, 'h1': set_h1, 'admix': set_admix}[P]()
 
 # ------------------------------------------------------------------ the product: imported from the site's own model, floating
 before = set(bpy.data.objects)
