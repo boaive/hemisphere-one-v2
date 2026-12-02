@@ -22,6 +22,15 @@ Recording: `renders/reference/cartier_scroll.mp4` (git-ignored, desktop capture)
 - **Smoothing:** after input stops, motion glides to rest in about 1 s (Lenis-style lerp ≈ 0.1). It does not jump or snap.
 - **Targets for ours:** 5 stations × 30 ticks (+ ~15 for the entry from the intro) ≈ 165 ticks in all. In the animation timeline each station gets 2/3 hold (orbit ±30°, product turn ≈ 180° across the hold) and 1/3 sideways travel, scrubbed with a lerp of 0.1.
 
+## Interaction (tested 2026-12-02)
+- **Pointer parallax, strong:** the pointer steers the room camera. Top-left versus bottom-right visibly shifts and turns the whole room (the rings and seated figures move a lot), and the product tilts slightly towards the pointer. Eased, never jumpy.
+- **No drag in the room:** dragging in the main journey does nothing beyond the parallax. The cursor is a pointer hand everywhere.
+- **Custom touch:** the canvas sets `touch-action: none`. All swipes are captured and fed to the same virtual scroll (no native page scroll on phones).
+- **Explore opens a detail view in the same canvas:** the room fades to white and the product appears large and centred (the fixed product camera), with name and headline, an X to close, and a deep link (`#/shaping-movement`).
+  - **Drag rotates the product freely** in the detail view (360°).
+  - **Scrolling in the detail view** moves the product up and brings in an editorial story (large serif paragraphs) with a thin progress line on the left.
+- **Our build follows this:** strong eased pointer parallax on the room camera plus a slight product tilt; scroll and swipe drive the journey; Explore opens an in-canvas detail view per product with free drag rotation and a short story below (our product copy and specs), deep-linked per product, with X back to the same point in the journey.
+
 ## How we build ours
 1. **Blender (`tools/stage/`)**: one long gallery room holding the five product stations (H1-561, JET Formwork, RTARIUM, Premix, Chemicals) side by side. One camera animation (`SHOWCASE`) keyed through all five: sideways travel between stations, an orbit at each. Bake Cycles lighting to one lightmap per station; export `showcase.glb` (Draco, WebP) and per-station env maps. Products export as separate GLBs (the site's own models).
 2. **Site (`src/site/home/Showcase3D.tsx`)**: React Three Fiber. Lenis drives a virtual progress 0..1 → `mixer.setTime(progress × duration)`. A second fixed camera renders the current product centred, turning with scroll and free drag (360°). Screens are video textures (film footage). HTML overlay as now.
