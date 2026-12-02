@@ -4,6 +4,7 @@ import { Environment, Lightformer, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { SERVICES } from '../content';
 import { navigate } from '../sitemap';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { machine, formwork, rtarium, premix, admix } from '../three/models';
 
 /**
@@ -11,7 +12,8 @@ import { machine, formwork, rtarium, premix, admix } from '../three/models';
  * public/home/showcase/showcase.glb) with the five product stations side by side. Scrolling scrubs the room camera's
  * authored journey (orbit each station, slide sideways to the next), smoothed to a ~1 s glide. The products are live
  * models standing at their stations, turning on their own axis as you pass; the pointer steers the camera; the curved
- * screens play each product's film (public/home/screens/<id>.mp4).
+ * screens play each product's film (public/home/screens/<id>.mp4). Workers (our own rigged figures from the films,
+ * public/models/humans) do each station's job on a loop, like the artisans at their benches in the reference.
  */
 const ORDER = ['h1', 'formwork', 'rtarium', 'premix', 'admix'] as const;
 type Id = (typeof ORDER)[number];
@@ -99,7 +101,10 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
     const videos: HTMLVideoElement[] = [];
     scene.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
-      const src = m.material as THREE.MeshStandardMaterial;
+      // the loaded scene is cached: always rebuild from the file's own material, so a remount (or coming back to
+      // the home page) doesn't treat the replaced materials as unknown and turn the room black
+      if (!m.userData.orig) m.userData.orig = m.material;
+      const src = m.userData.orig as THREE.MeshStandardMaterial;
       if (o.name.startsWith('SCREEN_')) {
         const id = o.name.slice(7);
         const v = document.createElement('video');
@@ -176,6 +181,7 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
   return (
     <>
       <primitive object={scene} />
+      <Workers />
       {/* light for the live products only (the room is baked) */}
       <hemisphereLight args={['#fff4e6', '#2a221c', 0.7]} />
       <directionalLight position={[6, 9, -6]} intensity={2.4} color="#ffe9d2" />
@@ -186,6 +192,47 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
       </Environment>
     </>
   );
+}
+
+// ------------------------------------------------------------------ the workers, one job per station
+type Fig = 'builder' | 'worker_mason' | 'worker_plaster' | 'worker_shutter';
+// station x = index * 13 m; the camera stands on the -z side, so +z is towards the screen. yaw: 0 faces the screen,
+// Math.PI faces the camera, +PI/2 faces +x
+const CREW: { fig: Fig; clip: string; station: number; x: number; z: number; yaw: number }[] = [
+  { fig: 'builder', clip: 'step_back_tablet', station: 0, x: -2.3, z: -0.4, yaw: Math.PI * 0.62 },       // H1: at the controls
+  { fig: 'worker_shutter', clip: 'place_panel', station: 1, x: 1.9, z: 0.4, yaw: -Math.PI * 0.35 },       // JET: placing a panel
+  { fig: 'worker_plaster', clip: 'apply_plaster', station: 2, x: -2.0, z: 0.7, yaw: Math.PI * 0.1 },     // RTARIUM: trowelling a panel
+  { fig: 'builder', clip: 'idle_inspect', station: 2, x: 2.1, z: 0.0, yaw: -Math.PI * 0.6 },             // RTARIUM: inspecting the mesh
+  { fig: 'worker_plaster', clip: 'apply_plaster', station: 3, x: 2.0, z: 1.0, yaw: -Math.PI * 0.08 },    // Premix: finishing the wall
+  { fig: 'worker_mason', clip: 'lay_brick', station: 3, x: -1.4, z: 1.1, yaw: -Math.PI * 0.45 },         // Premix: laying blocks
+  { fig: 'builder', clip: 'idle_inspect', station: 4, x: -3.2, z: 1.0, yaw: Math.PI * 0.7 },             // Chemicals: checking the test
+];
+const RECOLOUR: Record<string, string> = {
+  plywood_panel: '#47c13c',                                                                               // JET green, not plywood
+  brick_in_hand: '#9a958d', brick_placed: '#9a958d', ctx_brick_0: '#9a958d', ctx_brick_1: '#a19c94', ctx_brick_2: '#938e86',   // concrete blocks, not clay
+};
+
+function Workers() {
+  const files = { builder: useGLTF('/models/humans/builder.glb', '/draco/'), worker_mason: useGLTF('/models/humans/worker_mason.glb', '/draco/'),
+    worker_plaster: useGLTF('/models/humans/worker_plaster.glb', '/draco/'), worker_shutter: useGLTF('/models/humans/worker_shutter.glb', '/draco/') };
+  const crew = useMemo(() => CREW.map((c, k) => {
+    const src = files[c.fig];
+    const root = cloneSkinned(src.scene);
+    root.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      m.frustumCulled = false;                                   // skinned bounds don't follow the animation
+      const mat = m.material as THREE.MeshStandardMaterial;
+      const tint = mat && RECOLOUR[mat.name];
+      if (tint) { const n = mat.clone(); n.map = null; n.color = new THREE.Color(tint); m.material = n; }
+    });
+    root.position.set(c.station * 13 + c.x, 0, c.z); root.rotation.y = c.yaw;
+    const mixer = new THREE.AnimationMixer(root);
+    const clip = src.animations.find((a) => a.name === c.clip) ?? src.animations[0];
+    if (clip) { const a = mixer.clipAction(clip); a.play(); a.time = (k * 0.73) % clip.duration; }
+    return { root, mixer };
+  }), [files.builder, files.worker_mason, files.worker_plaster, files.worker_shutter]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame((_, dt) => { for (const c of crew) c.mixer.update(Math.min(dt, 0.05)); });
+  return <>{crew.map((c, i) => <primitive key={i} object={c.root} />)}</>;
 }
 
 useGLTF.preload('/home/showcase/showcase.glb', '/draco/');
