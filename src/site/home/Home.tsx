@@ -6,6 +6,12 @@ import { Loader, Header, Rail, Footer } from './Sections';
 const Services = lazy(() => import('./Services'));
 // the product showcase (scroll-scrubbed Blender stages) follows the intro
 const Showcase = lazy(() => import('./Showcase'));
+// the live 3D showcase (one baked room, live products); the image-sequence version stays for reduced motion / no WebGL
+const Showcase3D = lazy(() => import('./Showcase3D'));
+const live3d = (() => {
+  if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
+})();
 
 /**
  * Homepage: one skippable intro film (films 1–3 joined, the story told in type over the picture) → the products and
@@ -41,7 +47,7 @@ export function Home() {
       <main>
         <IntroFilm id="story" next="showcase" />
         <Suspense fallback={<div id="showcase" style={{ minHeight: '100svh', background: '#120e0c' }} />}>
-          <Showcase id="showcase" />
+          {live3d ? <Showcase3D id="showcase" /> : <Showcase id="showcase" />}
         </Suspense>
         <Suspense fallback={<section id="products" className="svc" data-theme="dark" style={{ minHeight: '100svh' }} />}>
           <Services id="products" />
