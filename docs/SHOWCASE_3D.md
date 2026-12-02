@@ -12,6 +12,16 @@ Plan approved by the owner on 2026-12-02: rebuild the home showcase (now scroll-
 - **Post:** blue-noise / Bayer dithering, a flow map for transition distortion, MSDF shape masks for shape reveals.
 - **Overlay:** HTML type over the canvas ("TAILORED CRAFTS SERVING ONE FORM", "EXPLORE"), sound toggle.
 
+## Measured scroll rhythm (screen recording 2026-12-02, steady wheel input: 3 ticks every ~0.6 s)
+Recording: `renders/reference/cartier_scroll.mp4` (git-ignored, desktop capture). Motion was measured per second as the mean frame-to-frame change.
+- **Continuous scrub, no snapping.** One wheel tick moves the scene a little and it eases to rest; nothing plays on its own.
+- **One product section ≈ 30 wheel ticks ≈ 3,000 px of virtual scroll.** Three sections in a row all matched.
+- **Two phases per section:**
+  - **Hold, the first ≈ 20 ticks (two thirds):** low image change. The product turns slowly on its own axis (face-on at the start, edge-on at the midpoint, about 90° by the middle) while the room orbits gently behind it.
+  - **Transition, the last ≈ 8–10 ticks (one third):** a burst about 5× stronger as the camera travels sideways through the portal to the next station and the next product takes over.
+- **Smoothing:** after input stops, motion glides to rest in about 1 s (Lenis-style lerp ≈ 0.1). It does not jump or snap.
+- **Targets for ours:** 5 stations × 30 ticks (+ ~15 for the entry from the intro) ≈ 165 ticks in all. In the animation timeline each station gets 2/3 hold (orbit ±30°, product turn ≈ 180° across the hold) and 1/3 sideways travel, scrubbed with a lerp of 0.1.
+
 ## How we build ours
 1. **Blender (`tools/stage/`)**: one long gallery room holding the five product stations (H1-561, JET Formwork, RTARIUM, Premix, Chemicals) side by side. One camera animation (`SHOWCASE`) keyed through all five: sideways travel between stations, an orbit at each. Bake Cycles lighting to one lightmap per station; export `showcase.glb` (Draco, WebP) and per-station env maps. Products export as separate GLBs (the site's own models).
 2. **Site (`src/site/home/Showcase3D.tsx`)**: React Three Fiber. Lenis drives a virtual progress 0..1 → `mixer.setTime(progress × duration)`. A second fixed camera renders the current product centred, turning with scroll and free drag (360°). Screens are video textures (film footage). HTML overlay as now.
