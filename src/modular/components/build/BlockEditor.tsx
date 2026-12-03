@@ -8,7 +8,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blockedDoors, blocks, planChecks, cellRooms, doorSpecOf, segSides, DOOR_TYPES, WIN_STYLES, WIN_W, colourHex, crampedRooms, fitBox, furnishPlan, gridOf, MIN_ROOM,
-  isOuter, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, type PlanId, type Run,
+  fittingSteps, isOuter, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, type PlanId, type Run,
 } from '../../build/block';
 import { FloorPatterns, Piece } from './blockArt';
 import { finishURL } from './finishes';
@@ -268,6 +268,7 @@ export default function BlockEditor() {
     return () => { removeEventListener('keydown', kd); removeEventListener('keyup', ku); };
   }, []);
   const area = rooms.reduce((s, r) => s + r.area, 0);
+  const fits = useMemo(() => fittingSteps(plan, b), [plan, b]);
   const checks = useMemo(() => planChecks(plan, b), [plan, b]);
   const wallLen = b.walls.length * step;
   const winCount = WINDOWS.map((w) => [w, Object.values(b.windows).filter((x) => x === w).length] as const).filter(([, n]) => n);
@@ -307,7 +308,7 @@ export default function BlockEditor() {
             <label className="blk__grid">
               Grid
               <select value={b.step} onChange={(e) => blocks.setStep(plan, +e.target.value)}>
-                {STEPS.filter((s) => plan === 'H' || (L / s) % 1 === 0).map((s) => <option key={s} value={s}>{s} m</option>)}
+                {STEPS.filter((s) => plan === 'H' || (L / s) % 1 === 0).map((s) => { const ok = fits.includes(s); return <option key={s} value={s} disabled={!ok}>{s} m{ok ? '' : ' (walls off grid)'}</option>; })}
               </select>
             </label>
             {view === '2d' && (

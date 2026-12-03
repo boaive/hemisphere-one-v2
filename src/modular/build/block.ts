@@ -442,6 +442,19 @@ function regrid(t: PlanId, b: BlockLayout, step: number): BlockLayout {
   return carry(t, b, next);
 }
 
+/** true when the plan can move to this grid spacing losing nothing: every wall still on a line, the house the same size */
+export function stepFits(t: PlanId, b: BlockLayout, step: number): boolean {
+  if (Math.abs(step - b.step) < 1e-9) return true;
+  const there = regrid(t, b, step); const back = regrid(t, there, b.step);
+  const { L, D } = sizeOf(t, b), s2 = sizeOf(t, there);
+  if (Math.abs(L - s2.L) > 1e-6 || Math.abs(D - s2.D) > 1e-6) return false;
+  const a = new Set(b.walls), c = new Set(back.walls);
+  return a.size === c.size && [...a].every((k) => c.has(k)) && back.doors.length === b.doors.length && Object.keys(back.windows).length === Object.keys(b.windows).length;
+}
+/** the grid spacings this plan can change to without losing a wall */
+export const fittingSteps = (t: PlanId, b: BlockLayout) => STEPS.filter((s) => stepFits(t, b, s));
+export const GRID_LOSES = (fits: readonly number[]) => `Not changed: on that grid some walls would no longer sit on a line and would be lost. This plan fits a ${fits.map((s) => `${s} m`).join(', ')} grid.`;
+
 // ---------------------------------------------------------------- the store
 const KEY = 'h1.modular.blocks/v1';
 let state: BlocksState = EMPTY;
@@ -612,7 +625,7 @@ export const blocks = {
     edit(t, (x) => ({ ...x, rooms: { ...x.rooms, [key]: next } }));
   },
   /** a new grid spacing keeps the walls wherever the new grid lines meet them */
-  setStep(t: PlanId, step: number) { load(); edit(t, (x) => regrid(t, x, step)); },
+  setStep(t: PlanId, step: number) { load(); if (!stepFits(t, state[t], step)) { refuse(GRID_LOSES(fittingSteps(t, state[t]))); return; } edit(t, (x) => regrid(t, x, step)); },
   setUse(t: PlanId, use: boolean) { load(); edit(t, (x) => ({ ...x, use }), false); },
   clear(t: PlanId) { load(); edit(t, (x) => ({ ...fresh(x.step), L: x.L, D: x.D, use: x.use })); },
   /** back to the ready layout: the one-bedroom house, or an empty shell */
