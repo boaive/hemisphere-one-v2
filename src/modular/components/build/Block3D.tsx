@@ -6,11 +6,11 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { ContactShadows, OrbitControls } from '@react-three/drei';
+import { ContactShadows, Html, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import {
-  colourHex, furnishPlan, gridOf, roomsOf, runsOf, segEnds, segSides, cellRooms, solidOf,
+  colourHex, fitBox, furnishPlan, gridOf, roomsOf, runsOf, segEnds, segSides, cellRooms, solidOf,
   type BlockLayout, type Item, type PlanId, type Run,
 } from '../../build/block';
 import { FINISH_M, drawFinish } from './finishes';
@@ -252,6 +252,18 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
       <mesh position={[0, -0.08, 0]} receiveShadow><boxGeometry args={[L + 0.4, 0.15, D + 0.4]} /><meshStandardMaterial color="#d9d5cc" /></mesh>
       {pieces.map((w, i) => <WallMesh key={i} w={w} />)}
       {items.map((it, i) => <Furniture key={i} it={it} L={L} D={D} />)}
+      {/* room names, areas and sizes, as on the plan, floating just above each floor */}
+      {rooms.map((r) => {
+        const [x0, z0, x1, z1] = fitBox(r); const rect = Math.abs((x1 - x0) * (z1 - z0) - r.area) < 1e-6;
+        return (
+          <Html key={`l${r.key}`} position={[r.centre[0] - L / 2, 0.15, r.centre[1] - D / 2]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+            <div className={`blk__tag3d ${selRoom === r.key ? 'is-on' : ''} ${x1 - x0 < 2.6 ? 'is-narrow' : ''}`}>
+              <b>{r.meta.type}</b>
+              <span>{r.area.toFixed(1)} m²{rect && <i>{(x1 - x0).toFixed(2)} × {(z1 - z0).toFixed(2)}</i>}</span>
+            </div>
+          </Html>
+        );
+      })}
       {/* the selected wall, marked along its top */}
       {selWall.map((k) => {
         const [x1, z1, x2, z2] = segEnds(k, step); const horiz = z1 === z2;
