@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { ContactShadows, Html, OrbitControls } from '@react-three/drei';
+import { ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import {
@@ -179,6 +179,32 @@ export interface Block3DProps {
   selWall: string[]; selRoom: string | null; dragging: () => boolean; furnished: boolean;
 }
 
+/** a room's name, area and size, drawn onto a transparent plane that lies on its floor, reading from the front */
+function FloorText({ r, L, D, on }: { r: ReturnType<typeof roomsOf>[number]; L: number; D: number; on: boolean }) {
+  const [x0, z0, x1, z1] = fitBox(r);
+  const w = x1 - x0, d = z1 - z0; const rect = Math.abs(w * d - r.area) < 1e-6;
+  const name = r.meta.type.toUpperCase();
+  const sub = `${r.area.toFixed(1)} m²${rect ? `  ·  ${w.toFixed(2)} × ${d.toFixed(2)}` : ''}`;
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 300; const g = c.getContext('2d')!;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const font = '"Inter", "Segoe UI", system-ui, sans-serif';
+    const ink = on ? '#7a5c00' : 'rgba(24, 30, 34, 0.86)', soft = on ? '#7a5c00' : 'rgba(24, 30, 34, 0.7)';
+    g.lineJoin = 'round'; g.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    g.font = `800 124px ${font}`; g.lineWidth = 16; g.strokeText(name, 512, 100); g.fillStyle = ink; g.fillText(name, 512, 100);
+    g.font = `600 78px ${font}`; g.lineWidth = 12; g.strokeText(sub, 512, 232); g.fillStyle = soft; g.fillText(sub, 512, 232);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  }, [name, sub, on]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  // as wide as the room allows (keeping clear of the walls), never wider than 3.6 m
+  const pw = Math.min(w * 0.92, 3.6, d * 0.8 * (1024 / 300)), ph = pw * (300 / 1024);
+  return (
+    <mesh position={[r.centre[0] - L / 2, 0.025, r.centre[1] - D / 2]} rotation-x={-Math.PI / 2} renderOrder={2}>
+      <planeGeometry args={[pw, ph]} /><meshBasicMaterial map={tex} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
 export default function Block3D(props: Block3DProps) {
   const { t, b } = props;
   const { L, D } = gridOf(t, b);
@@ -252,18 +278,8 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
       <mesh position={[0, -0.08, 0]} receiveShadow><boxGeometry args={[L + 0.4, 0.15, D + 0.4]} /><meshStandardMaterial color="#d9d5cc" /></mesh>
       {pieces.map((w, i) => <WallMesh key={i} w={w} />)}
       {items.map((it, i) => <Furniture key={i} it={it} L={L} D={D} />)}
-      {/* room names, areas and sizes, as on the plan, floating just above each floor */}
-      {rooms.map((r) => {
-        const [x0, z0, x1, z1] = fitBox(r); const rect = Math.abs((x1 - x0) * (z1 - z0) - r.area) < 1e-6;
-        return (
-          <Html key={`l${r.key}`} position={[r.centre[0] - L / 2, 0.15, r.centre[1] - D / 2]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-            <div className={`blk__tag3d ${selRoom === r.key ? 'is-on' : ''} ${x1 - x0 < 2.6 ? 'is-narrow' : ''}`}>
-              <b>{r.meta.type}</b>
-              <span>{r.area.toFixed(1)} m²{rect && <i>{(x1 - x0).toFixed(2)} × {(z1 - z0).toFixed(2)}</i>}</span>
-            </div>
-          </Html>
-        );
-      })}
+      {/* room names, areas and sizes, printed on each floor like the plan */}
+      {rooms.map((r) => <FloorText key={`l${r.key}`} r={r} L={L} D={D} on={selRoom === r.key} />)}
       {/* the selected wall, marked along its top */}
       {selWall.map((k) => {
         const [x1, z1, x2, z2] = segEnds(k, step); const horiz = z1 === z2;
