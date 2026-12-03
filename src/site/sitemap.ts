@@ -18,6 +18,16 @@ export const SITEMAP: Node[] = [
   ] },
 ];
 
+/** The top menu, the same on every page (the Modular page keeps its own copy: src/modular/data/site.ts, primaryNav). */
+export const NAV: { label: string; href: string; note: string }[] = [
+  { label: 'Home', href: '/', note: 'Overview' },
+  { label: 'H1-561', href: '/h1-561-series', note: 'Mixers and pumping plants' },
+  { label: 'JET', href: '/jet-formwork', note: 'Plastic formwork' },
+  { label: 'RTARIUM', href: RTARIUM_URL, note: 'Basalt 3D spacer mesh' },
+  { label: 'Concrete', href: '/concrete', note: 'Premix and chemicals' },
+  { label: 'Modular', href: '/modular/', note: 'Modular house' },
+];
+
 /** the five landing-state destinations */
 export const LANDING = SITEMAP;
 

@@ -87,6 +87,18 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .hdr > * { pointer-events: auto; }
 .hdr--light { color: var(--ink); }
 .hdr__right { display: flex; align-items: center; gap: 24px; }
+/* the top menu, as on the Modular page: small caps-spaced links with hairline dividers */
+.hdr__nav { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; }
+.hdr__link { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 clamp(10px, 1.3vw, 20px);
+  font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: inherit; opacity: 0.72; transition: opacity 0.2s; }
+.hdr__link + .hdr__link::before { content: ''; position: absolute; left: 0; top: 50%; width: 1px; height: 12px; margin-top: -6px; background: currentColor; opacity: 0.3; }
+.hdr__link::after { content: ''; position: absolute; left: clamp(10px, 1.3vw, 20px); right: calc(clamp(10px, 1.3vw, 20px) + 0.16em); bottom: 10px; height: 1px;
+  background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform 0.35s var(--e-out); }
+.hdr__link:hover, .hdr__link[aria-current='page'] { opacity: 1; }
+.hdr__link:hover::after { transform: scaleX(1); }
+.hdr__link[aria-current='page']::after { transform: scaleX(1); background: var(--y); height: 2px; }
+.hdr__link:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; opacity: 1; }
+@media (max-width: 1100px) { .hdr__nav { display: none; } }
 .hdr__mark { height: 24px; width: auto; }
 .hdr--dark .hdr__mark--dark, .hdr--light .hdr__mark--light { display: none; }
 .hdr__menu { display: inline-flex; align-items: center; gap: 12px; height: 42px; padding: 0 2px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
