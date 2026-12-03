@@ -5,6 +5,7 @@
 import type { KeyboardEvent } from 'react';
 import type { AddOnId, DeckSide, ManualAddOn, Plot } from '../../data/build';
 import { CELL, FRONT, PLINTH, STOREY, cells, doorFaces, doorSpot, layoutAddOns, span, stairRect, type Unit } from '../../build/model';
+import { colourHex, gridOf, roomsOf, segEnds, toPlot, useBlocks, type BlocksState } from '../../build/block';
 
 interface Props {
   units: readonly Unit[];
@@ -19,6 +20,7 @@ interface Props {
 
 /** Plan coordinates are metres from the plot's top-left corner (−x, −z), as the world. */
 export default function BuildPlan({ units, addOns, deckSide, manual, plot, floor, selected, onSelect }: Props) {
+  const blocksState = useBlocks((s) => s);
   const W = plot.x * CELL;
   const D = plot.z * CELL;
   const here = units.filter((u) => u.y === floor);
@@ -112,6 +114,7 @@ export default function BuildPlan({ units, addOns, deckSide, manual, plot, floor
             onKeyDown={(e) => key(e, u.id)}
           >
             <rect x={x} y={y} width={w} height={h} rx={0.12} />
+            <BlockInside u={u} blocks={blocksState} />
             <line className="plan__front" x1={front[0]} y1={front[1]} x2={front[2]} y2={front[3]} />
             {door && (
               <>
@@ -146,5 +149,23 @@ export default function BuildPlan({ units, addOns, deckSide, manual, plot, floor
         Street
       </text>
     </svg>
+  );
+}
+
+/** the designed block inside a placed shell (rooms in their colours, partitions), turned like the shell */
+function BlockInside({ u, blocks }: { u: Unit; blocks: BlocksState }) {
+  const b = blocks[u.t];
+  if (!b.use || (!b.walls.length && !Object.keys(b.rooms).length)) return null;
+  const { step } = gridOf(u.t, b.step);
+  const at = toPlot(u.t, u.r, u.x * CELL, u.z * CELL);
+  const poly = (pts: [number, number][]) => pts.map((p) => p.join(',')).join(' ');
+  return (
+    <g className="plan__block" aria-hidden="true">
+      {roomsOf(u.t, b).map((r) => r.cells.map(([cx, cz]) => (
+        <polygon key={`${r.key}-${cx},${cz}`} fill={colourHex(r.meta.colour)}
+          points={poly([at(cx * step, cz * step), at((cx + 1) * step, cz * step), at((cx + 1) * step, (cz + 1) * step), at(cx * step, (cz + 1) * step)])} />
+      )))}
+      {b.walls.map((k) => { const [x1, z1, x2, z2] = segEnds(k, step); const [a1, b1] = at(x1, z1); const [a2, b2] = at(x2, z2); return <line key={k} x1={a1} y1={b1} x2={a2} y2={b2} />; })}
+    </g>
   );
 }

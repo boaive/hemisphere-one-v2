@@ -8,7 +8,32 @@ import { Reach } from '../site/Site';
 /* The sections that were Astro files in the source: Build your own, Arrival, Gallery, Contact. */
 
 const Configurator = lazy(() => import('../build/Configurator'));
+const BlockEditor = lazy(() => import('../build/BlockEditor'));
 const v = (i: number) => ({ ['--i' as string]: i });
+
+/** Before the house: design the block, one shell's floor plan on a grid, wall by wall (developer sketch, 2026-12-03). */
+export function BlockSection() {
+  return (
+    <section className="section build theme-light" id="block" data-theme="light" data-chapter="block" aria-labelledby="block-heading">
+      <div className="wrap">
+        <header className="intro">
+          <p className="eyebrow">
+            <b>{numberOf('block')}</b> Design the block
+          </p>
+          <h2 className="t-h2" id="block-heading" data-reveal>
+            Plan the shell, wall by wall.
+          </h2>
+          <p className="t-lead" data-reveal style={v(1)}>
+            Lay out one shell on the grid: add the walls one by one, put in doors and windows, then give each room its colour. The house below is built from it.
+          </p>
+        </header>
+        <Suspense fallback={<div style={{ minHeight: '60vh' }} />}>
+          <BlockEditor />
+        </Suspense>
+      </div>
+    </section>
+  );
+}
 
 export function BuildSection() {
   return (

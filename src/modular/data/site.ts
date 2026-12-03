@@ -86,6 +86,7 @@ const chapters: { id: string; label: string; show?: boolean }[] = [
   { id: 'how-it-works', label: 'How it works' },
   { id: 'components', label: 'Componentized building' },
   { id: 'difference', label: 'Key differences' },
+  { id: 'block', label: 'Design the block' },
   { id: 'configure', label: 'Build your own' },
   { id: 'your-house', label: '3D tour' },
   { id: 'factory', label: 'The factory' },

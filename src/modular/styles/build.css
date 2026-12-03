@@ -1300,3 +1300,65 @@ html.is-cfg-full {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* ------------------------------------------------------------------ design the block: a grid-line floor plan editor */
+.blk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 24px; margin-top: 32px; }
+.blk__stage { display: grid; gap: 14px; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 28px; padding: 16px; box-shadow: var(--shadow); }
+.blk__bar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
+.blk__seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface-2); align-items: center; }
+.blk__seg button { padding: 9px 16px; border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--text-2); }
+.blk__seg button small { font-weight: 500; color: var(--mute); margin-left: 6px; font-size: 12px; }
+.blk__seg button.is-on { background: var(--btn); color: var(--btn-text); }
+.blk__seg button.is-on small { color: inherit; opacity: 0.7; }
+.blk__seg button:disabled { opacity: 0.4; }
+.blk__seg--quiet { background: transparent; }
+.blk__grid { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--mute); padding: 0 6px; }
+.blk__grid select { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; }
+.blk__plan { width: 100%; height: auto; display: block; background: var(--bg); border-radius: 18px; touch-action: none; user-select: none; }
+.blk__gline { stroke: var(--line-strong); stroke-width: 0.012; stroke-dasharray: 0.06 0.06; }
+.blk__room rect { stroke: none; }
+.blk__plan--rooms .blk__room { cursor: pointer; }
+.blk__room.is-sel rect { filter: brightness(0.94); }
+.blk__shell { fill: none; stroke: var(--ink); stroke-width: 0.2; }
+.blk__front { stroke: var(--accent-line); stroke-width: 0.06; stroke-linecap: round; }
+.blk__wall { stroke: var(--ink); stroke-width: 0.12; stroke-linecap: square; }
+.blk__door { fill: none; stroke: var(--ink); stroke-width: 0.025; }
+.blk__win line { stroke: var(--bg); stroke-width: 0.22; }
+.blk__win .blk__win-glass { stroke: #6aa7d8; stroke-width: 0.07; }
+.blk__win text { font-weight: 700; font-size: 0.2px; fill: #2e6f9e; text-anchor: middle; }
+.blk__fix { fill: rgba(255, 255, 255, 0.55); stroke: var(--text-2); stroke-width: 0.02; pointer-events: none; }
+.blk__label { pointer-events: none; }
+.blk__label text { font-weight: 600; font-size: 0.2px; fill: var(--ink); text-anchor: middle; }
+.blk__label .blk__area { font-weight: 500; font-size: 0.16px; fill: var(--text-2); }
+.blk__dim text { font-weight: 600; font-size: 0.2px; fill: var(--mute); text-anchor: middle; }
+.blk__dim .blk__frontlabel { fill: var(--accent-ink); font-size: 0.16px; letter-spacing: 0.02px; }
+.blk__hit { stroke: transparent; stroke-width: 0.28; stroke-linecap: round; cursor: pointer; }
+.blk__hit:hover { stroke: rgba(252, 211, 1, 0.55); }
+.blk__plan--wall .blk__hit.is-wall:hover { stroke: rgba(184, 50, 12, 0.35); }
+.blk__hint { font-size: 13px; color: var(--mute); padding: 0 6px; }
+.blk__side { display: grid; gap: 14px; align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: 28px; padding: 22px; box-shadow: var(--shadow); }
+.blk__h { font-size: 18px; font-weight: 600; }
+.blk__rooms { list-style: none; display: grid; gap: 6px; padding: 0; margin: 0; }
+.blk__rooms button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); font-weight: 600; font-size: 14px; line-height: 1.2; text-align: left; }
+.blk__rooms button span { margin-left: auto; font-weight: 500; color: var(--mute); font-size: 13px; }
+.blk__rooms button i { width: 16px; height: 16px; border-radius: 5px; border: 1px solid var(--line-strong); flex: none; }
+.blk__rooms button.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.blk__edit { display: grid; gap: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
+.blk__label-sm { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute); margin-top: 6px; }
+.blk__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.blk__chips button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.blk__chips button.is-on { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+.blk__swatches { display: flex; gap: 8px; }
+.blk__swatches button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-strong); }
+.blk__swatches button.is-on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.blk__note { font-size: 13px; color: var(--mute); }
+.blk__sum { display: grid; gap: 6px; margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; }
+.blk__sum div { display: flex; justify-content: space-between; gap: 10px; }
+.blk__sum dt { color: var(--mute); } .blk__sum dd { margin: 0; font-weight: 600; }
+.blk__use { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--text-2); }
+.blk__use input { margin-top: 3px; accent-color: var(--ink); }
+.plan__block polygon { opacity: 0.85; }
+.plan__block line { stroke: var(--ink); stroke-width: 0.1; }
+@media (max-width: 900px) {
+  .blk { grid-template-columns: 1fr; }
+}

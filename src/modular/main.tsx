@@ -16,7 +16,7 @@ import Installation from './components/sections/Installation';
 import ModHero from './components/sections/ModHero';
 import Transit from './components/sections/Transit';
 import YourHouse from './components/sections/YourHouse';
-import { Arrival, BuildSection, Gallery } from './components/sections/Closing';
+import { Arrival, BlockSection, BuildSection, Gallery } from './components/sections/Closing';
 import { Footer, Header } from './components/site/Site';
 import { numberOf } from './data/site';
 
@@ -42,6 +42,7 @@ function ModularPage() {
         <HowItWorks />
         <Components />
         <Difference index={numberOf('difference')} />
+        <BlockSection />
         <BuildSection />
         <YourHouse />
         <FactoryTour />
