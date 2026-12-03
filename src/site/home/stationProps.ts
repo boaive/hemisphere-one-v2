@@ -104,10 +104,38 @@ function rtarium() {
   return g;
 }
 
+/**
+ * Chemicals: a larger, quieter stage. The two cans stand on one polished graphite plinth with a thin H1-yellow inlay,
+ * a soft ring of light on the floor marks the stage, and to the side a single vitrine on a column shows a concrete
+ * core: the finish the admixtures are for. Kept to three pieces, so the cans stay the subject.
+ */
+export const CHEM_LIFT = 0.3;                                  // the cans stand this high, on the plinth
+function chemicals() {
+  const g = new THREE.Group();
+  const graphite = new THREE.MeshPhysicalMaterial({ color: '#1c2126', roughness: 0.22, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 });
+  const inlay = new THREE.MeshStandardMaterial({ color: '#fcd301', emissive: '#fcd301', emissiveIntensity: 0.6, roughness: 0.35, metalness: 0.6 });
+  // the plinth under both cans
+  const W = 2.7, D = 1.15, H = CHEM_LIFT;
+  g.add(mesh(new THREE.BoxGeometry(W, H, D), graphite, X(4, 0), H / 2, 0));
+  for (const z of [-D / 2, D / 2]) g.add(mesh(new THREE.BoxGeometry(W + 0.004, 0.012, 0.012), inlay, X(4, 0), H - 0.02, z));
+  for (const x of [-W / 2, W / 2]) g.add(mesh(new THREE.BoxGeometry(0.012, 0.012, D + 0.004), inlay, X(4, x), H - 0.02, 0));
+  // a ring of light on the floor round the stage
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.014, 8, 160), new THREE.MeshBasicMaterial({ color: '#fcd301', transparent: true, opacity: 0.55 }));
+  ring.rotation.x = Math.PI / 2; ring.position.set(X(4, 0), 0.006, 0.1); g.add(ring);
+  // the vitrine: a column, a glass case, a concrete core inside on a yellow foot
+  const v = new THREE.Group(); v.position.set(X(4, 2.15), 0, 1.35); g.add(v);
+  v.add(mesh(new THREE.BoxGeometry(0.46, 1.05, 0.46), graphite, 0, 0.525, 0));
+  v.add(mesh(new THREE.BoxGeometry(0.5, 0.02, 0.5), inlay, 0, 1.06, 0));
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#dfe9ef', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, clearcoat: 1, depthWrite: false });
+  v.add(mesh(new THREE.BoxGeometry(0.48, 0.52, 0.48), glass, 0, 1.33, 0));
+  v.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.34, 40), std('#b8b4ab', 0.55), 0, 1.24, 0));
+  return g;
+}
+
 /** every station's props, and where the workers stand (ANCHOR_ objects inside them) */
 export function stationProps() {
   const g = new THREE.Group();
-  g.add(h1(), jet(), rtarium());
+  g.add(h1(), jet(), rtarium(), chemicals());
   g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
   return g;
 }

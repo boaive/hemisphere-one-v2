@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import { SERVICES } from '../content';
 import { navigate } from '../sitemap';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js';
 import { machine, formwork, rtarium, premix, admix } from '../three/models';
 import ShowcaseDetail, { type From } from './ShowcaseDetail';
-import { stationProps } from './stationProps';
+import { CHEM_LIFT, stationProps } from './stationProps';
 
 /**
  * The live product showcase (docs/SHOWCASE_3D.md): the five baked product stations (tools/stage/gallery.py ->
@@ -32,7 +33,8 @@ const PX_PER_STATION = 3000;                                   // of scroll
 // as authored for the straight gallery (tools/stage/gallery.py): the camera holds 10.9 m in front of a station's
 // marker, 2.2 m up, looking at a point 1.8 m behind it (12.7 m away), a hair down
 const R0 = 10.9, RP = 12.7, CAM_Y = 2.2, LOOK_Y = 1.89;
-const PUSH = 0.6;                                              // the hold eases in this far either side of the middle
+const PUSH = 0.6;
+const SCREEN_TOP = 3.75;                                       // m: the top of every screen, clear of the title band                                              // the hold eases in this far either side of the middle
 const YFOV = 0.6939551846210171, ASPECT0 = 16 / 9;            // the authored lens
 const dirOf = (a: number, v = new THREE.Vector3()) => v.set(Math.sin(a), 0, Math.cos(a));
 /** a station's frame: its content, laid out as in the straight gallery (station i at x = -13 i), is moved to one of
@@ -119,10 +121,16 @@ export default function Showcase3D({ id }: { id: string }) {
   // as and turned as it stands in the room; the room dissolves to paper around it and the product glides to the
   // middle. Closing plays it back. Deep link #/explore/<id>; back, Esc or X return to the same point in the journey.
   const measure = useRef<(() => From | null) | null>(null);
+  const burst = useRef<((id: Id) => boolean) | null>(null);
   const [detail, setDetail] = useState<{ id: Id; from: From | null } | null>(null);
+  const opening = useRef(false);
+  // Explore first breaks the product up into a swirl of light particles, then the product's view opens over the
+  // room as they gather back (the detail view forms the product where they were)
   const open = (id: Id) => {
-    setDetail({ id, from: measure.current?.() ?? null });
-    history.pushState({ explore: id }, '', `#/explore/${id}`);
+    if (opening.current) return;
+    const from = measure.current?.() ?? null;
+    const go = () => { opening.current = false; setDetail({ id, from }); history.pushState({ explore: id }, '', `#/explore/${id}`); };
+    if (burst.current?.(id)) { opening.current = true; window.setTimeout(go, 620); } else go();
   };
   const close = (pop = false) => {
     setDetail(null);
@@ -151,7 +159,7 @@ export default function Showcase3D({ id }: { id: string }) {
             <color attach="background" args={['#070b0e']} />
             <fog attach="fog" args={['#0b1217', 16, 46]} />
             <Suspense fallback={null}>
-              <Room time={time} measure={measure} onStation={setAt} glow={glow} />
+              <Room time={time} measure={measure} onStation={setAt} glow={glow} burst={burst} exploring={detail?.id ?? null} />
             </Suspense>
           </Canvas>
         )}
@@ -179,7 +187,7 @@ export default function Showcase3D({ id }: { id: string }) {
 function unmirror(t: THREE.Texture) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; t.needsUpdate = true; return t; }
 
 type Ease = React.MutableRefObject<{ target: number; now: number }>;
-function Room({ time, measure, onStation, glow }: { time: Ease; measure: React.MutableRefObject<(() => From | null) | null>; onStation: (s: { i: number; u: number }) => void; glow: React.RefObject<HTMLDivElement> }) {
+function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease; measure: React.MutableRefObject<(() => From | null) | null>; onStation: (s: { i: number; u: number }) => void; glow: React.RefObject<HTMLDivElement>; burst: React.MutableRefObject<((id: Id) => boolean) | null>; exploring: Id | null }) {
   // where the workers stand to work on a product (named ANCHOR_<key> in the product, or made here)
   const anchors = useMemo(() => new Map<string, THREE.Object3D>(), []);
   const { scene } = useGLTF('/home/showcase/showcase.glb', '/draco/');
@@ -266,6 +274,18 @@ function Room({ time, measure, onStation, glow }: { time: Ease; measure: React.M
       for (const o of scene.children) {
         if (/^(HERO|SET|SCREEN|BEZEL)_/.test(o.name) && o.name.split('_')[1] === id) rings[i].room.add(o.clone());
       }
+      // the screens stand no higher than SCREEN_TOP, so the station's title above never overlaps them: each station's
+      // screens and bezels shrink together (keeping their shape) about the middle of their bottom edge
+      const parts = rings[i].room.children.filter((o) => /^(SCREEN|BEZEL)_/.test(o.name));
+      if (parts.length) {
+        const box = new THREE.Box3(); parts.forEach((o) => {
+          const g = (o as THREE.Mesh).geometry; if (!g) return; o.updateMatrix();
+          if (!g.boundingBox) g.computeBoundingBox(); box.union(g.boundingBox!.clone().applyMatrix4(o.matrix));
+        });
+        const k = Math.min(1, (SCREEN_TOP - box.min.y) / Math.max(0.01, box.max.y - box.min.y));
+        const pin = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
+        for (const o of parts) { o.scale.multiplyScalar(k); o.position.sub(pin).multiplyScalar(k).add(pin); }
+      }
     });
     return () => {
       videos.forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
@@ -297,7 +317,7 @@ function Room({ time, measure, onStation, glow }: { time: Ease; measure: React.M
           const b = new THREE.Box3().setFromObject(item); const hgt = b.getSize(new THREE.Vector3()).y;
           const pv = new THREE.Group(); pv.add(item); item.position.y -= b.min.y;
           pv.scale.setScalar(((mark.userData.height as number) || 1.4) / Math.max(0.001, hgt));
-          pv.position.set(-(mark.position.x + xs[i]), mark.position.y, mark.position.z); home.add(pv);
+          pv.position.set(-(mark.position.x + xs[i]), mark.position.y + (id === 'admix' ? CHEM_LIFT : 0), mark.position.z); home.add(pv);
           return pv;
         });
         heroes.current[id] = pivots; return;
@@ -323,6 +343,53 @@ function Room({ time, measure, onStation, glow }: { time: Ease; measure: React.M
     addEventListener('pointermove', move);
     return () => removeEventListener('pointermove', move);
   }, []);
+
+  // Explore's particles: the product's surface sampled into points that swirl out and gather back
+  const dust = useRef<{ pts: THREE.Points; mat: THREE.ShaderMaterial; t: number; hide: THREE.Object3D[] } | null>(null);
+  const { scene: root3 } = useThree();
+  useEffect(() => {
+    burst.current = (id) => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+      const hs = heroes.current[id]; if (!hs) return false;
+      const meshes: THREE.Mesh[] = [];
+      hs.forEach((h) => { h.updateMatrixWorld(true); h.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.visible && (m.geometry as THREE.BufferGeometry).attributes.position) meshes.push(m); }); });
+      if (!meshes.length) return false;
+      const N = 3200, pos = new Float32Array(N * 3), dir = new Float32Array(N * 3), seed = new Float32Array(N), col = new Float32Array(N * 3);
+      const area = meshes.map((m) => { const b = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()); return Math.max(1e-4, b.x * b.y + b.y * b.z + b.x * b.z); });
+      const sum = area.reduce((a, b) => a + b, 0);
+      const p = new THREE.Vector3(), c = new THREE.Color(), center = new THREE.Vector3();
+      let n = 0;
+      meshes.forEach((m, mi) => {
+        const take = mi === meshes.length - 1 ? N - n : Math.round((area[mi] / sum) * N);
+        const sampler = new MeshSurfaceSampler(m).build();
+        const mc = (m.material as THREE.MeshStandardMaterial).color; c.copy(mc ?? new THREE.Color('#ffffff'));
+        for (let k = 0; k < take && n < N; k++, n++) {
+          sampler.sample(p); p.applyMatrix4(m.matrixWorld); p.toArray(pos, n * 3); center.add(p);
+          new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8 - 0.2, Math.random() - 0.5).normalize().toArray(dir, n * 3);
+          seed[n] = Math.random(); c.toArray(col, n * 3);
+        }
+      });
+      center.divideScalar(Math.max(1, n));
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aDir', new THREE.BufferAttribute(dir, 3));
+      g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1)); g.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
+      const mat = new THREE.ShaderMaterial({ vertexShader: DUST_V, fragmentShader: DUST_F, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uT: { value: 0 }, uC: { value: center }, uSize: { value: 34 * Math.min(2, window.devicePixelRatio || 1) } } });
+      const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.renderOrder = 10;
+      if (dust.current) { root3.remove(dust.current.pts); dust.current.pts.geometry.dispose(); dust.current.mat.dispose(); }
+      root3.add(pts); dust.current = { pts, mat, t: 0, hide: hs };
+      return true;
+    };
+    return () => { burst.current = null; };
+  }, [burst, root3]);
+  // the product comes back when its view closes
+  useEffect(() => { if (!exploring) Object.values(heroes.current).forEach((hs) => hs?.forEach((h) => { h.visible = true; })); }, [exploring]);
+  useFrame((_, dt) => {
+    const d = dust.current; if (!d) return;
+    d.t += dt / 1.25; d.mat.uniforms.uT.value = d.t;
+    if (d.t > 0.08) d.hide.forEach((h) => { h.visible = false; });           // the particles have taken the product's place
+    if (d.t >= 1) { root3.remove(d.pts); d.pts.geometry.dispose(); d.mat.dispose(); dust.current = null; }
+  });
 
   const q = useMemo(() => new THREE.Quaternion(), []);
   const e = useMemo(() => new THREE.Euler(0, 0, 0, 'YXZ'), []);
@@ -416,6 +483,26 @@ function Room({ time, measure, onStation, glow }: { time: Ease; measure: React.M
     </>
   );
 }
+
+// ------------------------------------------------------------------ Explore's particles
+// each point starts on the product's surface, swirls out and up round the product's centre with a warm glow, then
+// gathers back to its place as the product's own view opens
+const DUST_V = `attribute vec3 aDir; attribute float aSeed; attribute vec3 aCol;
+uniform float uT; uniform vec3 uC; uniform float uSize; varying vec3 vCol; varying float vA;
+void main() {
+  float t = clamp(uT, 0.0, 1.0), b = sin(3.14159 * t);
+  float out_ = b * (0.5 + 1.6 * aSeed);
+  vec3 p = position + aDir * out_ + vec3(0.0, b * (0.3 + 0.9 * aSeed), 0.0);
+  float ang = b * (1.6 + 2.0 * aSeed);
+  vec2 r = p.xz - uC.xz; float c = cos(ang), s = sin(ang); p.xz = uC.xz + vec2(c * r.x - s * r.y, s * r.x + c * r.y);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = uSize * (0.5 + aSeed) * (1.0 + b) / -mv.z;
+  vCol = mix(aCol, vec3(1.0, 0.93, 0.72), 0.35 + 0.5 * b);
+  vA = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.82, 1.0, t));
+}`;
+const DUST_F = `varying vec3 vCol; varying float vA;
+void main() { float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(vCol, vA * pow(1.0 - d * 2.0, 1.5)); }`;
 
 // ------------------------------------------------------------------ cinematic light, one set per station
 // a beam falling from the ceiling onto each product (a real spot for the product, a soft cone for the visible shaft,

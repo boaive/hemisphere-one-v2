@@ -85,6 +85,12 @@ export function IntroFilm({ next }: { next: string }) {
     if (!v || !el) return;
     const rest = partRef.current === 0 && ((reduced && !started) || (v.paused && v.currentTime < 0.05));  // before playback: the title reads
     const t = rest ? 1.4 : v.currentTime;
+    // the closing lockup sits on a pale sky: from it on, the type, the controls and the header go dark
+    const lock = film.cues.find((c) => c.kind === 'lockup');
+    const bright = partRef.current === FILMS.length - 1 && !!lock && t >= lock.from - 0.3;
+    el.classList.toggle('is-bright', bright);
+    const th = bright ? 'light' : THEMES[FILMS[partRef.current].id];
+    if (el.dataset.theme !== th) el.dataset.theme = th;
     if (bar.current) bar.current.style.transform = `scaleX(${Math.min(1, t / (v.duration || film.duration)).toFixed(4)})`;
     const rect = el.getBoundingClientRect();
     const vw = v.videoWidth || (portrait ? 720 : 1920), vh = v.videoHeight || (portrait ? 1280 : 1080);
@@ -212,7 +218,8 @@ function CueEl({ cue, first, refEl }: { cue: Cue; first: boolean; refEl: (n: HTM
   if (cue.kind === 'lockup') {
     return (
       <div className="lockup" ref={refEl}>
-        <img className="lockup__logo" src="/brand/hemisphere-one-logo.png" alt="Hemisphere One" width={460} height={87} />
+        <img className="lockup__logo lockup__logo--light" src="/brand/hemisphere-one-logo.png" alt="Hemisphere One" width={460} height={87} />
+        <img className="lockup__logo lockup__logo--ink" src="/brand/hemisphere-one-logo-ink.png" alt="" aria-hidden="true" width={460} height={87} />
         <p className="lockup__line">Building Future. Together.</p>
       </div>
     );

@@ -228,6 +228,15 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .lockup { position: absolute; left: 50%; top: 46%; translate: -50% -50%; display: grid; justify-items: center; gap: 26px; opacity: 0; visibility: hidden; text-align: center; width: min(620px, 84vw); }
 .lockup__logo { width: min(460px, 72vw); height: auto; filter: drop-shadow(0 6px 40px rgba(9, 13, 16, 0.45)); }
 .lockup__line { font-size: clamp(1.4rem, 2.6vw, 2.4rem); font-weight: 500; font-stretch: 108%; letter-spacing: -0.035em; color: #fff; text-shadow: 0 2px 30px rgba(9, 13, 16, 0.5); }
+.lockup__logo--ink { display: none; }
+/* the closing lockup over the pale sky: dark type, the ink logo, a light scrim, dark controls */
+.film.is-bright { color: var(--ink); }
+.film.is-bright .lockup__logo--light { display: none; }
+.film.is-bright .lockup__logo--ink { display: block; filter: drop-shadow(0 4px 30px rgba(255, 255, 255, 0.55)); }
+.film.is-bright .lockup__line { color: var(--ink); text-shadow: 0 2px 26px rgba(255, 255, 255, 0.6); }
+.film.is-bright .film__scrim { background: linear-gradient(to top, rgba(236, 241, 244, 0.7), rgba(236, 241, 244, 0) 45%), radial-gradient(50% 40% at 50% 46%, rgba(240, 244, 247, 0.5), rgba(240, 244, 247, 0) 100%); }
+.film.is-bright .film__stage.is-on .film__track i { background: currentColor; }
+.film--intro.is-bright .film__skip, .film--intro.is-ended.is-bright .film__skip { color: var(--ink); }
 
 /* film controls: a small pause toggle and a slim progress line, nothing else */
 .film__hud { position: absolute; z-index: 3; left: var(--g); bottom: calc(30px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 14px; }
