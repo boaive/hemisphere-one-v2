@@ -50,7 +50,10 @@ export function Loader() {
 }
 
 // ------------------------------------------------------------------ header + sidebar
-export function Header({ theme }: { theme: 'light' | 'dark' }) {
+/** `page`: which page the header is on (home: its links scroll; elsewhere they go to the home page). */
+export function Header({ theme, page = 'home' }: { theme: 'light' | 'dark'; page?: 'home' | 'solutions' }) {
+  const home = page === 'home';
+  const toHome = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); if (home) go(id); else navigate('/'); };
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<SideView>('menu');
   const trigger = useRef<HTMLButtonElement>(null);
@@ -63,14 +66,14 @@ export function Header({ theme }: { theme: 'light' | 'dark' }) {
   return (
     <>
       <header className={`hdr hdr--${theme}`}>
-        <a className="hdr__logo" href="#story" onClick={(e) => { e.preventDefault(); go('story'); }} aria-label="Hemisphere One, back to the top">
+        <a className="hdr__logo" href={home ? '#story' : '/'} onClick={toHome('story')} aria-label={home ? 'Hemisphere One, back to the top' : 'Hemisphere One, home'}>
           <img className="hdr__mark hdr__mark--light" src="/brand/hemisphere-one-logo.png" alt="Hemisphere One" width={460} height={87} />
           <img className="hdr__mark hdr__mark--dark" src="/brand/hemisphere-one-logo-ink.png" alt="" aria-hidden="true" width={460} height={87} />
         </a>
         <nav className="hdr__nav" aria-label="Primary">
-          <a className="hdr__link" href="/" aria-current="page" onClick={(e) => { e.preventDefault(); go('story'); }}>Home</a>
+          <a className="hdr__link" href="/" aria-current={home ? 'page' : undefined} onClick={toHome('story')}>Home</a>
           <NavDrop label="Products" items={PRODUCTS} triggerClass="hdr__link" onGo={goTo} />
-          <NavDrop label="Solutions" items={SOLUTIONS} triggerClass="hdr__link" onGo={goTo} />
+          <NavDrop label="Solutions" items={SOLUTIONS} triggerClass="hdr__link" onGo={goTo} current={page === 'solutions' ? '/solutions' : undefined} />
           <a className="hdr__link" href="#contact" onClick={(e) => { e.preventDefault(); go('contact'); }}>Contact us</a>
         </nav>
         <div className="hdr__right">

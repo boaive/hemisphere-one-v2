@@ -162,7 +162,7 @@ export const SERVICES: Service[] = [
 // ------------------------------------------------------------------ footer sitemap (pages are placeholders for now)
 export const FOOTER_MAP = [
   { title: 'Products', links: [['H1-561 Series', '/h1-561-series'], ['Jet Formwork', '/jet-formwork'], ['RTARIUM™', RTARIUM_URL], ['Concrete Premix', '/concrete/premix'], ['Concrete Chemicals', '/concrete/chemicals']] },
-  { title: 'Solutions', links: [['Modular', '/modular/'], ['Walling', '/solutions/walling'], ['Precast', '/solutions/precast'], ['Flooring', '/solutions/flooring'], ['Infrastructure', '/solutions/infra']] },
+  { title: 'Solutions', links: [['All solutions', '/solutions'], ['Modular', '/modular/'], ['Walling', '/solutions/walling'], ['Precast', '/solutions/precast'], ['Flooring', '/solutions/flooring'], ['Infrastructure', '/solutions/infra']] },
   { title: 'Company', links: [['About', '/about'], ['Join our ecosystem', '/ecosystem'], ['Contact', '/contact']] },
 ] as const;
 export const INQUIRY_URL = 'https://hemisphere-one.com/contact-us/';

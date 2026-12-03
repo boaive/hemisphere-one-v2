@@ -16,6 +16,7 @@ export const PRODUCTS: NavLink[] = [
 ];
 
 export const SOLUTIONS: NavLink[] = [
+  { label: 'All solutions', href: '/solutions', note: 'Overview of every solution' },
   { label: 'Modular', href: '/modular/', note: 'Factory-made modular houses' },
   { label: 'Walling', href: '/solutions/walling' },
   { label: 'Precast', href: '/solutions/precast' },
