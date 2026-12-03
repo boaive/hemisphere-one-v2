@@ -122,10 +122,17 @@ export function IntroFilm({ next }: { next: string }) {
     return () => cancelAnimationFrame(raf);
   }, [paint]);
 
+  // Skip lands on the film's last frame, the Hemisphere One lockup over the skyline, and rests there; from it,
+  // Continue moves on to the page
   const skip = () => {
-    const v = cur();
-    if (v && !v.paused) { userPaused.current = true; v.pause(); }
-    moveOn(next);
+    if (ended && last) { moveOn(next); return; }
+    const k = FILMS.length - 1;
+    userPaused.current = true;
+    videos.current.forEach((v) => v?.pause());
+    partRef.current = k; setPart(k); setStarted(true); setPlaying(false); setEnded(true);
+    const v = videos.current[k]; if (!v) return;
+    const toEnd = () => { v.currentTime = Math.max(0, (v.duration || FILMS[k].duration) - 0.05); };
+    if (v.readyState >= 1) toEnd(); else { v.preload = 'auto'; v.addEventListener('loadedmetadata', toEnd, { once: true }); v.load(); }
   };
   const onEnded = (i: number) => {
     if (i !== partRef.current) return;

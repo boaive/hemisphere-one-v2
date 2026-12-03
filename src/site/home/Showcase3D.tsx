@@ -1,5 +1,5 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, MeshReflectorMaterial, Sparkles, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { SERVICES } from '../content';
@@ -11,10 +11,11 @@ import { stationProps } from './stationProps';
 
 /**
  * The live product showcase (docs/SHOWCASE_3D.md): the five baked product stations (tools/stage/gallery.py ->
- * public/home/showcase/showcase.glb) stand round one dark, round room, each facing its middle. The camera stands in
- * the middle: scrolling slowly orbits the station in front of it, then turns the camera round (144 degrees, nearly a
- * full about-face) to the next one, as in Cartier's Watches & Wonders room. Five turns close the circle, so the last
- * turn comes back to H1: the journey loops. Smoothed to a ~1 s glide. The products are live
+ * public/home/showcase/showcase.glb) are shown in one dark, round room, two places facing each other across it. The
+ * camera stands in the middle: scrolling eases it in towards the station in front, then it turns on the spot, a full
+ * 180 degrees, to the station behind, as in Cartier's Watches & Wonders room. The place behind the camera is always
+ * set with the next station while it can't be seen, so the turns go on round all five and the last one comes back to
+ * H1: the journey loops. Smoothed to a ~1 s glide. The products are live
  * models standing at their stations, turning on their own axis as you pass; the pointer steers the camera; the curved
  * screens play each product's film (public/home/screens/<id>.mp4). Workers (our own rigged figures from the films,
  * public/models/humans) do each station's job on a loop, like the artisans at their benches in the reference.
@@ -22,50 +23,51 @@ import { stationProps } from './stationProps';
 const ORDER = ['h1', 'formwork', 'rtarium', 'premix', 'admix'] as const;
 type Id = (typeof ORDER)[number];
 // ------------------------------------------------------------------ the round room
-// The journey J runs 0..5: each station has one unit, its hold (the slow orbit) then the turn to the next; the turn
-// after the last station comes round to H1 again. The stations stand on a ring, ordered round it in steps of 144
-// degrees (0, 144, 288, 72, 216), so each turn is nearly an about-face and five turns close the circle exactly.
+// The journey J runs 0..5: each station has one unit, its hold (a slow push in) then the turn to the next; the turn
+// after the last station comes round to H1 again. Two places face each other across the room; station k stands in
+// place k % 2, and only the station in front and the one behind it are set at any time.
 const J_END = ORDER.length;
 const HOLD = 0.62;                                             // of each station's unit; the rest is the turn
 const PX_PER_STATION = 3000;                                   // of scroll
-const STEP = THREE.MathUtils.degToRad(144);
 // as authored for the straight gallery (tools/stage/gallery.py): the camera holds 10.9 m in front of a station's
-// marker, 2.2 m up, and orbits ±13.9 degrees about a pivot 1.8 m behind the marker (12.7 m away), looking a hair down
-const R0 = 10.9, RP = 12.7, CAM_Y = 2.2, LOOK_Y = 1.89, ARC = THREE.MathUtils.degToRad(13.9);
+// marker, 2.2 m up, looking at a point 1.8 m behind it (12.7 m away), a hair down
+const R0 = 10.9, RP = 12.7, CAM_Y = 2.2, LOOK_Y = 1.89;
+const PUSH = 0.6;                                              // the hold eases in this far either side of the middle
 const YFOV = 0.6939551846210171, ASPECT0 = 16 / 9;            // the authored lens
 const dirOf = (a: number, v = new THREE.Vector3()) => v.set(Math.sin(a), 0, Math.cos(a));
-/** a station's place on the ring: its content, laid out as in the straight gallery (station i at x = -13 i), is
- *  turned to face the middle */
+/** a station's frame: its content, laid out as in the straight gallery (station i at x = -13 i), is moved to one of
+ *  the two places and turned to face the middle */
 function ringOf(i: number) {
-  const outer = new THREE.Group(); dirOf(i * STEP, outer.position).multiplyScalar(R0); outer.rotation.y = i * STEP;
+  const outer = new THREE.Group();
   const inner = new THREE.Group(); inner.position.x = 13 * i; outer.add(inner);
   const room = new THREE.Group(); room.scale.x = -1; inner.add(room);       // the baked sets were mirrored with the room
   const live = new THREE.Group(); inner.add(live);
-  outer.updateMatrixWorld(true);
-  return { outer, room, live };
+  const r = { outer, inner, room, live, place: -1 };
+  setPlace(r, i % 2);
+  return r;
 }
-/** a point and heading of the straight gallery, moved to its station's place on the ring */
-function toRing(i: number, p: THREE.Vector3, yaw = 0) {
-  const a = i * STEP;
-  const q = new THREE.Vector3(p.x + 13 * i, p.y, p.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), a).add(dirOf(a).multiplyScalar(R0));
-  return { p: q, yaw: yaw + a };
+type Ring = ReturnType<typeof ringOf>;
+function setPlace(r: Ring, place: number) {
+  if (r.place === place) return;
+  r.place = place; dirOf(place * Math.PI, r.outer.position).multiplyScalar(R0); r.outer.rotation.y = place * Math.PI;
+  r.outer.updateMatrixWorld(true);
 }
 const smoother = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * t * (t * (t * 6 - 15) + 10); };
-/** where the camera stands and looks at journey J; `turn` is 0 in a hold, rising to 1 mid-turn */
+/** where the camera stands and looks at journey J; `turn` is 0 in a hold, rising to 1 mid-turn. The camera never
+ *  moves sideways: it eases in on the station in front, then turns on the spot. */
 function poseAt(J: number, pos: THREE.Vector3, look: THREE.Vector3) {
   const i = Math.floor(J), f = J - i;
-  const stand = (phi: number, a: number, out: THREE.Vector3) => { dirOf(phi, out).multiplyScalar(RP).sub(dirOf(a).multiplyScalar(RP)); out.y = CAM_Y; return out; };
-  let a: number, turn = 0;
-  if (f <= HOLD) { a = i * STEP - ARC + 2 * ARC * (f / HOLD); stand(i * STEP, a, pos); }
+  const ahead = dirOf(i * Math.PI);
+  let a = i * Math.PI, turn = 0;
+  if (f <= HOLD) pos.copy(ahead).multiplyScalar(-PUSH + 2 * PUSH * (f / HOLD));
   else {
-    const w = (f - HOLD) / (1 - HOLD), e = smoother(w);
-    const a0 = i * STEP + ARC, a1 = (i + 1) * STEP - ARC;
-    a = a0 + (a1 - a0) * e;
-    const A = stand(i * STEP, a0, new THREE.Vector3()), B = stand((i + 1) * STEP, a1, new THREE.Vector3());
-    turn = Math.sin(Math.PI * w);
-    pos.copy(A).lerp(B, e); pos.y += 0.35 * turn;                // a slight rise through the turn
+    // the end of this hold is the start of the next one (PUSH towards this station = -PUSH from the one behind)
+    const w = (f - HOLD) / (1 - HOLD);
+    a += Math.PI * smoother(w); turn = Math.sin(Math.PI * w);
+    pos.copy(ahead).multiplyScalar(PUSH);
   }
-  look.copy(pos).add(dirOf(a).multiplyScalar(RP)); look.y = LOOK_Y + (pos.y - CAM_Y);
+  pos.y = CAM_Y;
+  look.copy(pos).add(dirOf(a).multiplyScalar(RP)); look.y = LOOK_Y;
   return turn;
 }
 const SHOW = ORDER.map((id) => SERVICES.find((s) => s.id === id)!);
@@ -88,8 +90,8 @@ const TURN: Record<Id, number> = { h1: -32, formwork: -24, rtarium: -24, premix:
 
 /** where we are on the journey: the station, its local progress through the hold (0..1; beyond it while turning) */
 function stationAt(J: number) {
-  const i = THREE.MathUtils.clamp(Math.floor(J + (1 - HOLD) / 2), 0, ORDER.length - 1);
-  return { i, u: (J - i) / HOLD };
+  const k = Math.floor(J + (1 - HOLD) / 2);                     // the visit (5 is H1 again, after the last turn)
+  return { i: k % ORDER.length, u: (J - k) / HOLD };
 }
 
 export default function Showcase3D({ id }: { id: string }) {
@@ -311,7 +313,7 @@ function Room({ time, measure, onStation, glow }: { time: Ease; measure: React.M
       home.add(holder); heroes.current[id] = [pivot];
       holder.updateMatrixWorld(true);
       obj.traverse((o) => { if (o.name.startsWith('ANCHOR_')) anchors.set(o.name.slice(7), o); });
-      if (id === 'h1') hopperStep(obj, live, anchors);
+      if (id === 'h1') hopperStep(obj, home, anchors);
     });
     return () => { alive = false; live.clear(); rings.forEach((r) => r.live.clear()); heroes.current = {}; anchors.clear(); };
   }, [scene, live, anchors, rings]);
@@ -346,7 +348,14 @@ function Room({ time, measure, onStation, glow }: { time: Ease; measure: React.M
     const T = time.current;
     T.now += (T.target - T.now) * (1 - Math.exp(-dt * 5.5));          // the ~1 s glide after scrolling stops
     // the camera: in the middle of the room, orbiting the station in front, turning round to the next
-    const turn = poseAt(Math.min(J_END, Math.max(0, T.now)), cam3.pos, cam3.look);
+    const J = Math.min(J_END, Math.max(0, T.now));
+    const turn = poseAt(J, cam3.pos, cam3.look);
+    // set the room: the station in front (visit c) and the next one behind; the rest are put away
+    const c = Math.floor(J), n = ORDER.length;
+    rings.forEach((r, k) => {
+      const v = k === c % n ? c : k === (c + 1) % n ? c + 1 : -1;
+      r.outer.visible = v >= 0; if (v >= 0) setPlace(r, v % 2);
+    });
     const P = ptr.current; P.x += (P.tx - P.x) * (1 - Math.exp(-dt * 3)); P.y += (P.ty - P.y) * (1 - Math.exp(-dt * 3));
     camera.position.copy(cam3.pos);
     cam3.m.lookAt(cam3.pos, cam3.look, cam3.up); camera.quaternion.setFromRotationMatrix(cam3.m);
@@ -361,7 +370,8 @@ function Room({ time, measure, onStation, glow }: { time: Ease; measure: React.M
     const st = stationAt(T.now);
     ORDER.forEach((id, i) => {
       const hs = heroes.current[id]; if (!hs) return;
-      const local = (T.now - i) / HOLD;
+      const visit = i + ORDER.length * Math.round((T.now - i - 0.3) / ORDER.length);   // H1 is visited again at the end
+      const local = (T.now - visit) / HOLD;
       const spin = THREE.MathUtils.clamp(local, -0.4, 1.4) - 0.5;
       if (STILL[id] !== undefined) return;
       // the mesh: a gentle turn either way across the hold, its face always towards the camera, never edge-on
@@ -389,8 +399,8 @@ function Room({ time, measure, onStation, glow }: { time: Ease; measure: React.M
             mixBlur={0} mixStrength={2.6} mixContrast={1.1} depthScale={0} minDepthThreshold={0.4} maxDepthThreshold={1.3} mirror={1} />
         </mesh>
       )}
-      <Workers anchors={anchors} />
-      <Cinema />      {/* light for the live products only (the room is baked) */}
+      <Workers anchors={anchors} rings={rings} />
+      <Cinema rings={rings} />      {/* light for the live products only (the room is baked) */}
       <hemisphereLight args={['#ffffff', '#2b3238', 0.9]} />
       <directionalLight position={[-6, 9, -6]} intensity={2.4} color="#fff6e8" />
       <directionalLight position={[6, 4, 6]} intensity={0.9} color="#dbe6f0" />
@@ -434,7 +444,7 @@ function Spot({ at, from, color, intensity, angle, reach = 16 }: { at: THREE.Vec
   return <><primitive object={light} /><primitive object={light.target} /></>;
 }
 
-function Cinema() {
+function Cinema({ rings }: { rings: Ring[] }) {
   const rigs = useMemo(() => ORDER.map((_, i) => {
     const x = -i * 13;                                                            // station centre, in the mirrored room
     return { x, at: new THREE.Vector3(x, 0.8, 0), high: new THREE.Vector3(x, 1.4, -0.6), top: new THREE.Vector3(x - 0.9, 7.0, 1.4), floor: new THREE.Vector3(x, 0, 0.1),
@@ -443,13 +453,13 @@ function Cinema() {
   return (
     <>
       {rigs.map((r, i) => (
-        <group key={i} position={dirOf(i * STEP).multiplyScalar(R0).toArray()} rotation-y={i * STEP}><group position-x={13 * i}>
+        <Fragment key={i}>{createPortal(<group>
           <Spot at={r.at} from={r.top} color="#fff3dd" intensity={70} angle={0.42} />
           <Spot at={r.high} from={r.rim} color="#fcd301" intensity={20} angle={0.3} reach={4.8} />
           <Spot at={r.high} from={r.kick} color="#bcd4ff" intensity={10} angle={0.32} reach={4.4} />
           <Beam from={r.top} to={r.floor} radius={2.1} color="#fff1d6" opacity={0.42} />
           <Sparkles position={[r.x - 0.45, 3.2, 0.7]} scale={[2.6, 5.5, 2.4]} count={44} size={4} speed={0.25} opacity={0.8} color="#fff4dc" noise={0.6} />
-        </group></group>
+        </group>, rings[i].live)}</Fragment>
       ))}
     </>
   );
@@ -515,7 +525,8 @@ function plasterWall() {
 
 /** H1: a steel step beside the machine, so a worker can tip a premix bag through the hopper grate (the clip's bag mouth
  *  is 1.12 m up and 0.73 m in front of the feet); the anchor `h1_pour` is where they stand */
-function hopperStep(obj: THREE.Object3D, live: THREE.Group, anchors: Map<string, THREE.Object3D>) {
+function hopperStep(obj: THREE.Object3D, home: THREE.Group, anchors: Map<string, THREE.Object3D>) {
+  const live = new THREE.Group();
   const hop = obj.getObjectByName('H1_hopper'); if (!hop) return;
   const box = new THREE.Box3().setFromObject(hop); const c = box.getCenter(new THREE.Vector3());
   const ax = new THREE.Vector3().setFromMatrixColumn(hop.matrixWorld, 2).setY(0).normalize();     // across the machine
@@ -534,12 +545,13 @@ function hopperStep(obj: THREE.Object3D, live: THREE.Group, anchors: Map<string,
     for (const z of [-0.33, 0.15]) add(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 10), rail, sx, deck + 0.5, z);
     add(new THREE.CylinderGeometry(0.02, 0.02, 0.52, 10).rotateX(Math.PI / 2), rail, sx, deck + 1.0, -0.09);
   }
-  live.add(st);
-  const a = new THREE.Object3D(); a.position.set(spot.x, deck, spot.z); a.rotation.y = yaw; live.add(a);
+  // built in world space, then handed to the station's own frame (which moves between the two places)
+  live.add(st); home.attach(st);
+  const a = new THREE.Object3D(); a.position.set(spot.x, deck, spot.z); a.rotation.y = yaw; live.add(a); home.attach(a);
   anchors.set('h1_pour', a);
 }
 
-function Workers({ anchors }: { anchors: Map<string, THREE.Object3D> }) {
+function Workers({ anchors, rings }: { anchors: Map<string, THREE.Object3D>; rings: Ring[] }) {
   const files = { builder: useGLTF('/models/humans/builder.glb', '/draco/'), worker_mason: useGLTF('/models/humans/worker_mason.glb', '/draco/'),
     worker_plaster: useGLTF('/models/humans/worker_plaster.glb', '/draco/'), worker_shutter: useGLTF('/models/humans/worker_shutter.glb', '/draco/') };
   const crew = useMemo(() => CREW.map((c, k) => {
@@ -566,8 +578,7 @@ function Workers({ anchors }: { anchors: Map<string, THREE.Object3D> }) {
     root.traverse((o) => { if (ALL_PROPS.has(o.name)) { o.visible = mine.has(o.name); if (o.visible && o.scale.x < 0.01) o.scale.setScalar(1); } });
     // mirrored with the room, and a step further from the product than staged
     const x = c.x + Math.sign(c.x) * 0.5;
-    const at = toRing(c.station, new THREE.Vector3(-(c.station * 13 + x), 0, c.z), -c.yaw);
-    root.position.copy(at.p); root.rotation.y = at.yaw;
+    root.position.set(-(c.station * 13 + x), 0, c.z); root.rotation.y = -c.yaw;     // in its station's frame (added below)
     if (c.wall) root.add(plasterWall());
     if (c.anchor) root.visible = false;                         // until the product it works on has loaded
     const mixer = new THREE.AnimationMixer(root);
@@ -603,7 +614,7 @@ function Workers({ anchors }: { anchors: Map<string, THREE.Object3D> }) {
       const face = new THREE.Vector3(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
       look = { head, neck, fwd: face.applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize(), to: c.watch };
     }
-    return { root, mixer, action, pour, flow, anchor: c.anchor, look };
+    return { root, mixer, action, pour, flow, anchor: c.anchor, look, station: c.station };
   }), [files.builder, files.worker_mason, files.worker_plaster, files.worker_shutter]);   // eslint-disable-line react-hooks/exhaustive-deps
   const wq = useMemo(() => ({ q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, 'YXZ'), t: new THREE.Vector3(), p: new THREE.Vector3(), d: new THREE.Vector3(), r: new THREE.Quaternion(), w: new THREE.Quaternion() }), []);
   useFrame((_, dt) => {
@@ -612,13 +623,17 @@ function Workers({ anchors }: { anchors: Map<string, THREE.Object3D> }) {
       if (a) {
         // stand where the product says, upright, turned to face the work
         a.getWorldPosition(c.root.position); a.getWorldQuaternion(wq.q); wq.e.setFromQuaternion(wq.q, 'YXZ');
-        c.root.rotation.set(0, wq.e.y, 0); c.root.visible = true;
+        c.root.rotation.set(0, wq.e.y, 0);
+        // shown only while its station is set in the room
+        let o: THREE.Object3D | null = a, on = true; while (o) { if (!o.visible) { on = false; break; } o = o.parent; }
+        c.root.visible = on;
       }
       const L = c.look, T = L ? anchors.get(L.to) : undefined;
       if (L && T) {
         // the body turns to face him
         T.getWorldPosition(wq.t); wq.t.y += 1.55;                           // his face, up on the deck
-        c.root.rotation.y = Math.atan2(wq.t.x - c.root.position.x, wq.t.z - c.root.position.z);
+        const tl = c.root.parent ? c.root.parent.worldToLocal(wq.p.copy(wq.t)) : wq.p.copy(wq.t);
+        c.root.rotation.y = Math.atan2(tl.x - c.root.position.x, tl.z - c.root.position.z);
         c.root.updateMatrixWorld(true);
       }
       c.mixer.update(Math.min(dt, 0.05));
@@ -638,7 +653,12 @@ function Workers({ anchors }: { anchors: Map<string, THREE.Object3D> }) {
       if (c.flow && c.pour && c.action) { const t = c.action.time; c.flow.visible = t > c.pour[1] && t < c.pour[2]; }
     }
   });
-  return <>{crew.map((c, i) => <primitive key={i} object={c.root} />)}</>;
+  // workers with a place of their own stand in their station's frame; those at an anchor follow it in world space
+  useEffect(() => {
+    crew.forEach((c) => { if (!c.anchor) rings[c.station].live.add(c.root); });
+    return () => crew.forEach((c) => { if (!c.anchor) c.root.removeFromParent(); });
+  }, [crew, rings]);
+  return <>{crew.filter((c) => c.anchor).map((c, i) => <primitive key={i} object={c.root} />)}</>;
 }
 
 useGLTF.preload('/home/showcase/showcase.glb', '/draco/');
