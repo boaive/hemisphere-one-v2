@@ -1,6 +1,7 @@
 import { PRODUCTS, SOLUTIONS } from '../../../site/nav';
 import { NavDrop } from '../../../site/NavDrop';
-import { bandNav, sections, site, story } from '../../data/site';
+import { CONTACT, FOOTER_MAP, enquiry } from '../../../site/content';
+import { sections, site } from '../../data/site';
 
 /** Hemisphere One logo: the light drawing on ink, the ink drawing on paper (public/brand). */
 export const LOGO_LIGHT = '/brand/hemisphere-one-logo.png';
@@ -110,82 +111,74 @@ export function Reach() {
   );
 }
 
+/**
+ * The site's footer, the same as the home page's (src/site/home/Sections.tsx,
+ * Footer): closing call to action, contact, the sitemap, the offices and the
+ * legal line. Its own `hf` classes (h1.css), so it never meets this page's `.ftr`.
+ */
 export function Footer() {
   const year = new Date().getFullYear();
-  const { email, phone, address } = site.contact;
   return (
-    <footer className="ftr theme-dark" data-theme="dark">
-      <div className="wrap">
-        <div className="ftr__top">
-          <div>
-            <Brand className="brand--lg" />
-            <p className="ftr__statement">Democratising modern construction. Machinery, formwork, reinforcement, concrete and modular houses, in one ecosystem.</p>
+    <footer className="hf theme-dark" data-theme="dark">
+      <div className="wrap hf__close">
+        <h2 className="hf__title">
+          Building Future. <span className="hf__accent">Together.</span>
+        </h2>
+        <div className="hf__cta">
+          <p>Tell us about your project. Our engineers will recommend the right system, machinery and materials.</p>
+          <div className="hf__btns">
+            <a className="hf__btn hf__btn--accent" href="#contact">Send an inquiry</a>
+            <a className="hf__btn hf__btn--line" href={CONTACT.profile} target="_blank" rel="noopener noreferrer">
+              Company profile <span aria-hidden="true">↗</span>
+            </a>
           </div>
-          <div className="ftr__cols">
-            <div className="ftr__col">
-              <h2 className="t-label">Products</h2>
-              {PRODUCTS.map((n) => (
-                <a key={n.href} href={n.href} {...ext(n.href)}>
-                  <span className="ftr__code">{n.label}</span>
-                  {n.note}
-                </a>
-              ))}
-            </div>
-            <div className="ftr__col">
-              <h2 className="t-label">Solutions</h2>
-              {SOLUTIONS.map((n) => (
-                <a key={n.href} href={n.href}>
-                  {n.label}
-                </a>
-              ))}
-            </div>
-            <div className="ftr__col">
-              <h2 className="t-label">Modular</h2>
-              {sections.slice(1, -1).map((s) => (
-                <a key={s.id} href={`${story}#${s.id}`}>
-                  {s.label}
-                </a>
-              ))}
-            </div>
-            <div className="ftr__col">
-              <h2 className="t-label">Contact</h2>
-              <a href="#contact">Start an enquiry</a>
-              {email && (
-                <a href={`mailto:${email}`}>
-                  {email.split('@')[0]}@<wbr />
-                  {email.split('@')[1]}
-                </a>
-              )}
-              {phone && <a href={`tel:${phone.replace(/\s+/g, '')}`}>{phone}</a>}
-              {address && <p>{address}</p>}
-            </div>
-          </div>
-        </div>
-        <div className="ftr__base t-label">
-          <span>
-            © {year} {site.contact.legalName ?? site.name}
-          </span>
-          <span>Building future. Together.</span>
         </div>
       </div>
-      <div className="band theme-light">
-        <div className="wrap band__in">
-          <nav className="band__nav" aria-label="More">
-            {bandNav.map((n) => (
-              <a key={n.href} href={n.href}>
-                {n.label}
+      <div className="wrap hf__grid">
+        <div className="hf__brand">
+          <img src={LOGO_LIGHT} alt="Hemisphere One" width={460} height={87} loading="lazy" />
+          <p className="hf__tag">Construction. Integrated.</p>
+        </div>
+        <div className="hf__col">
+          <h3>Contact</h3>
+          <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
+          <a href={CONTACT.phoneHref}>{CONTACT.phone}</a>
+          <a href={enquiry()}>Write to us</a>
+        </div>
+        {FOOTER_MAP.map((c) => (
+          <nav className="hf__col" key={c.title} aria-label={c.title}>
+            <h3>{c.title}</h3>
+            {c.links.map(([label, href]) => (
+              <a key={label} href={href} {...ext(href)}>
+                {label}
               </a>
             ))}
           </nav>
-          <p className="band__by">
-            <a className="t-label" href="https://hemisphere-one.com/privacy-policy/" target="_blank" rel="noopener noreferrer">
-              Privacy
-            </a>
-            <a className="t-label" href="https://hemisphere-one.com/terms-of-use/" target="_blank" rel="noopener noreferrer">
-              Terms
-            </a>
-          </p>
+        ))}
+        <div className="hf__offices">
+          {CONTACT.offices.map((o) => (
+            <address key={o.city}>
+              <b>{o.lines[0]}</b>
+              {o.lines.slice(1).map((l) => (
+                <span key={l}>{l}</span>
+              ))}
+            </address>
+          ))}
         </div>
+      </div>
+      <div className="wrap hf__legal">
+        <span>© {year} Hemisphere One.</span>
+        <nav className="hf__social" aria-label="Social">
+          {CONTACT.social.map((x) => (
+            <a key={x.label} href={x.href} target="_blank" rel="noopener noreferrer">
+              {x.label}
+            </a>
+          ))}
+        </nav>
+        <span className="hf__legal-links">
+          <a href="https://hemisphere-one.com/privacy-policy/" target="_blank" rel="noopener noreferrer">Privacy</a>
+          <a href="https://hemisphere-one.com/terms-of-use/" target="_blank" rel="noopener noreferrer">Terms</a>
+        </span>
       </div>
     </footer>
   );

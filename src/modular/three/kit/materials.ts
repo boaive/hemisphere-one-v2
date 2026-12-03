@@ -518,8 +518,8 @@ export const mat = {
   accentInk: std('#fcd301', 0.55),
   /** Ghosted plant and options. */
   ghost: std('#c3c8cc', 1, 0, { transparent: true, opacity: 0.4, depthWrite: false }),
-  /** Factory: formwork boards in Hemisphere One yellow (from the brief). */
-  formwork: std('#f2c600', 0.55, 0.05),
+  /** Factory: JET Formwork boards, in the product's own green (the same as the home page's JET model, src/world/materials.ts). */
+  formwork: std('#45b93b', 0.55, 0.05),
   /** Factory: wet/cured concrete surfaces. */
   get cast() {
     return textured.cast();

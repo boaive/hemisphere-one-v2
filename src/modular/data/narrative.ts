@@ -380,7 +380,7 @@ export const factorySteps: FilmStep[] = [
     ...FS.formwork,
     kicker: 'Station 3',
     title: 'Formwork installation',
-    body: 'Yellow formwork boards close around the panels and lock in place.',
+    body: 'Green JET Formwork boards close around the panels and lock in place.',
   },
   {
     id: 'concreting',
