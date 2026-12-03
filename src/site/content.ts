@@ -137,7 +137,7 @@ export const SERVICES: Service[] = [
     about: 'Admixtures engineered for the way concrete is placed on site: easier to work, stronger when cured and cleaner off the formwork.',
     points: ['Workability', 'Strength', 'Clean finish'],
     links: [{ label: 'ACTIPOUR', href: '/concrete/chemicals/actipour' }, { label: 'ACTIMIX', href: '/concrete/chemicals/actimix' }] },
-  { id: 'solutions', family: 'Solutions', name: 'Solutions', visual: { kind: 'img', src: '/home/solutions.webp' }, href: '/solutions', cta: 'View all solutions',
+  { id: 'solutions', family: 'Solutions', name: 'Solutions', visual: { kind: 'img', src: '/solutions/housing.webp' }, href: '/solutions', cta: 'View all solutions',
     line: 'Modular, walling, precast, flooring and infrastructure.',
     about: 'Machinery, formwork, reinforcement and concrete chemistry combined into complete systems for the work you are building.',
     points: ['One partner for the whole system', 'Sized for every builder'],

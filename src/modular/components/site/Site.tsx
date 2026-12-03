@@ -30,7 +30,7 @@ export function Header() {
               Home
             </a>
             <NavDrop label="Products" items={PRODUCTS} triggerClass="hdr__link hdr__link--line" onTrigger={() => window.location.assign('/#showcase')} />
-            <NavDrop label="Solutions" items={SOLUTIONS} triggerClass="hdr__link hdr__link--line" current="/modular/" />
+            <NavDrop label="Solutions" items={SOLUTIONS} triggerClass="hdr__link hdr__link--line" current="/modular/" onTrigger={() => window.location.assign('/solutions')} />
           </span>
           <a className="hdr__link hdr__link--cta" href="/#enquire-modular">
             Contact us
