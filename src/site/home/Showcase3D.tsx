@@ -134,6 +134,8 @@ function bigScreen(id: Id, i: number, mat: THREE.Material) {
 function drawWall(w: { v: HTMLVideoElement; ctx: CanvasRenderingContext2D; cv: HTMLCanvasElement; small: HTMLCanvasElement; sctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture }) {
   const { v, ctx, cv, small, sctx } = w, vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return;
   const W = cv.width, H = cv.height, a = W / H, va = vw / vh;
+  // (2026-12-03) the films are the screen's own 3:1 now: drawn straight, no blurred fill (the canvas blur was costly)
+  if (Math.abs(va - a) < 0.03) { ctx.drawImage(v, 0, 0, W, H); w.tex.needsUpdate = true; return; }
   // cover, into the small canvas (its upscale is the blur)
   let sw = vw, sh = vh, sx = 0, sy = 0;
   if (va > a) { sw = vh * a; sx = (vw - sw) / 2; } else { sh = vw / a; sy = (vh - sh) / 2; }
@@ -224,7 +226,7 @@ export default function Showcase3D({ id }: { id: string }) {
             <color attach="background" args={['#070b0e']} />
             <fog attach="fog" args={['#0b1217', 13, 38]} />
             <Suspense fallback={null}>
-              <Room time={time} measure={measure} onStation={setAt} glow={glow} burst={burst} exploring={detail?.id ?? null} onPick={open} />
+              <Room time={time} measure={measure} onStation={setAt} glow={glow} burst={burst} exploring={detail?.id ?? null} onPick={open} live={live} />
             </Suspense>
             {/* (2026-12-03) the grade: contact shadows (AO) ground the models, a soft bloom on the screens and light lines,
                 AgX, then a vignette and a fine grain */}
@@ -273,7 +275,7 @@ export default function Showcase3D({ id }: { id: string }) {
 function unmirror(t: THREE.Texture) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; t.needsUpdate = true; return t; }
 
 type Ease = React.MutableRefObject<{ target: number; now: number }>;
-function Room({ time, measure, onStation, glow, burst, exploring, onPick }: { onPick: (id: Id) => void; time: Ease; measure: React.MutableRefObject<(() => From | null) | null>; onStation: (s: { i: number; u: number }) => void; glow: React.RefObject<HTMLDivElement>; burst: React.MutableRefObject<((id: Id) => boolean) | null>; exploring: Id | null }) {
+function Room({ time, measure, onStation, glow, burst, exploring, onPick, live: onScreen }: { live: boolean; onPick: (id: Id) => void; time: Ease; measure: React.MutableRefObject<(() => From | null) | null>; onStation: (s: { i: number; u: number }) => void; glow: React.RefObject<HTMLDivElement>; burst: React.MutableRefObject<((id: Id) => boolean) | null>; exploring: Id | null }) {
   // where the workers stand to work on a product (named ANCHOR_<key> in the product, or made here)
   const anchors = useMemo(() => new Map<string, THREE.Object3D>(), []);
   const { scene } = useGLTF('/home/showcase/showcase.glb', '/draco/');
@@ -323,13 +325,14 @@ function Room({ time, measure, onStation, glow, burst, exploring, onPick }: { on
     const film = (id: string) => {
       if (films[id]) return films[id].mat;
       const v = document.createElement('video');
-      Object.assign(v, { src: `/home/screens/${id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous' });
+      Object.assign(v, { src: `/home/screens/${id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'metadata', crossOrigin: 'anonymous' });
       const cv = document.createElement('canvas'); cv.width = BIG.px; cv.height = Math.round(BIG.px * BIG.h / BIG.w);
       const ctx = cv.getContext('2d')!; ctx.fillStyle = THEME[id as Id].fog; ctx.fillRect(0, 0, cv.width, cv.height);
       const small = document.createElement('canvas'); small.width = 64; small.height = Math.round(96 * BIG.h / BIG.w);
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; unmirror(tex);
       const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(0.78, 0.78, 0.78), side: THREE.DoubleSide, fog: false });
-      v.play().catch(() => {});
+      // (2026-12-03) not played here: a film plays only while its station is on show (useFrame), so the screens never
+      // decode in the background while the intro film plays above
       videos.push(v); films[id] = { mat };
       walls.current.push({ i: ORDER.indexOf(id as Id), v, ctx, cv, small, sctx: small.getContext('2d')!, tex });
       return mat;
@@ -505,6 +508,8 @@ function Room({ time, measure, onStation, glow, burst, exploring, onPick }: { on
   const themes = useMemo(() => ORDER.map((id) => ({ floor: new THREE.Color(THEME[id].floor), wall: new THREE.Color(THEME[id].wall), fog: new THREE.Color(THEME[id].fog) })), []);
   const finTheme = useMemo(() => ({ floor: new THREE.Color('#e9e2d2'), wall: new THREE.Color('#3a352c'), fog: new THREE.Color('#100f0c') }), []);
   const finale = useRef<THREE.Group>(null);
+  // off screen the frame loop stops; the screen films stop with it
+  useEffect(() => { if (!onScreen) walls.current.forEach((w) => w.v.pause()); }, [onScreen]);
   const tc = useMemo(() => new THREE.Color(), []);
   const rim = useRef<THREE.DirectionalLight>(null);
   useFrame((_, dt) => {
@@ -520,7 +525,11 @@ function Room({ time, measure, onStation, glow, burst, exploring, onPick }: { on
       r.outer.visible = v >= 0 && v < FINALE; if (r.outer.visible) setPlace(r, v % 2);
     });
     if (finale.current) finale.current.visible = c + 1 >= FINALE;
-    for (const w of walls.current) if (rings[w.i].outer.visible && w.v.readyState >= 2) drawWall(w);
+    for (const w of walls.current) {
+      const on = rings[w.i].outer.visible;
+      if (on && w.v.paused) w.v.play().catch(() => {}); else if (!on && !w.v.paused) w.v.pause();
+      if (on && w.v.readyState >= 2) drawWall(w);
+    }
     // the room takes the colours of the station in front, cross-fading through the turn to the next
     {
       const th = (v: number) => (v >= FINALE ? finTheme : themes[v % n]);

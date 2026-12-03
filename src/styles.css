@@ -944,3 +944,7 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .hdr__cta::after { display: none; }
 .hdr__cta:hover { opacity: 0.86; }
 .hdr--bare .hdr__nav, .hdr--bare .hdr__menu { text-shadow: none; }
+/* over the intro film the capsule is plain glass tint, no live blur: the film plays without the extra compositing */
+.hdr--bare .hdr__lines { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.hdr--bare.hdr--light .hdr__lines { background: rgba(242, 239, 232, 0.82); }
+.hdr--bare.hdr--dark .hdr__lines { background: rgba(9, 13, 16, 0.6); }
