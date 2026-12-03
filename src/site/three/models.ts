@@ -25,7 +25,7 @@ export function machine() {
   return normalise(group, 2.6);
 }
 
-function panelGeo(w: number, h: number, depth = 0.06) {
+export function panelGeo(w: number, h: number, depth = 0.06) {
   const parts = [place(rbox(w, h, 0.014, 0.004, 1), 0, h / 2, 0.007)];
   parts.push(place(rbox(w, 0.016, depth, 0.004, 1), 0, 0.008, depth / 2), place(rbox(w, 0.016, depth, 0.004, 1), 0, h - 0.008, depth / 2));
   parts.push(place(rbox(0.016, h, depth, 0.004, 1), -w / 2 + 0.008, h / 2, depth / 2), place(rbox(0.016, h, depth, 0.004, 1), w / 2 - 0.008, h / 2, depth / 2));

@@ -286,10 +286,10 @@ function Room({ time, measure, onStation }: { time: Ease; measure: React.Mutable
     mixer.setTime(Math.min(DURATION - 1e-3, T.now));
     // the room camera follows the authored journey; the pointer steers it a little (eased)
     const P = ptr.current; P.x += (P.tx - P.x) * (1 - Math.exp(-dt * 3)); P.y += (P.ty - P.y) * (1 - Math.exp(-dt * 3));
-    // the camera node sits at the room's root: mirror its place and turn by hand (a mirrored camera would flip the view)
+    // the camera node sits at the room's root: mirror its place and turn by hand (a mirrored camera would flip the view); the pointer adds only a hint of parallax
     camera.position.set(-camNode.position.x, camNode.position.y, camNode.position.z);
     q.set(camNode.quaternion.x, -camNode.quaternion.y, -camNode.quaternion.z, camNode.quaternion.w);
-    e.set(-P.y * 0.05, -P.x * 0.09, 0); camera.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(e));
+    e.set(-P.y * 0.015, -P.x * 0.025, 0); camera.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(e));
     const cam = camera as THREE.PerspectiveCamera;
     const yf = THREE.MathUtils.degToRad((camNode as THREE.PerspectiveCamera).fov ?? 39.8), af = (camNode as THREE.PerspectiveCamera).aspect || 1.7778;
     const hfov = 2 * Math.atan(Math.tan(yf / 2) * af), aspect = size.width / size.height;
@@ -397,9 +397,9 @@ type Fig = 'builder' | 'worker_mason' | 'worker_plaster' | 'worker_shutter';
 // Math.PI faces the camera, +PI/2 faces +x
 // anchor: stands where a product says (ANCHOR_<key>, or made by the room), facing what they work on;
 // wall: works on a block wall of its own, built in front of them where the clip's trowel strokes land
-type Hand = { fig: Fig; clip: string; station: number; x: number; z: number; yaw: number; anchor?: string; wall?: boolean };
+type Hand = { fig: Fig; clip: string; station: number; x: number; z: number; yaw: number; anchor?: string; wall?: boolean; watch?: string };
 const CREW: Hand[] = [
-  { fig: 'builder', clip: 'read_tablet', station: 0, x: -2.3, z: -0.6, yaw: Math.PI * 0.86 },           // H1: reading the batch on the tablet
+  { fig: 'builder', clip: 'read_tablet', station: 0, x: -2.3, z: -0.6, yaw: Math.PI * 0.86, watch: 'h1_pour' },  // H1: tablet in hand, watching over the man pouring at the hopper
   { fig: 'worker_plaster', clip: 'pour_bag', station: 0, x: 0, z: 0, yaw: 0, anchor: 'h1_pour' },         // H1: on the step, a premix bag through the hopper grate
   { fig: 'worker_shutter', clip: 'place_panel', station: 1, x: 0, z: 0, yaw: 0, anchor: 'jet' },          // JET: fitting the last panel of the wall
   { fig: 'builder', clip: 'read_tablet', station: 2, x: 2.9, z: -0.5, yaw: -Math.PI * 0.75 },           // RTARIUM: checking the spec, beside the facade unit
@@ -487,6 +487,8 @@ function Workers({ anchors }: { anchors: Map<string, THREE.Object3D> }) {
       const mat = m.material as THREE.MeshStandardMaterial;
       // the films' crew (Mixamo Ch17, tools/humans/retarget_mixamo.py): the builder in the site lead's yellow hard hat
       if (c.fig === 'builder' && m.name === 'Ch17_Helmet') { const n = mat.clone(); n.color = new THREE.Color('#f2c230'); m.material = n; return; }
+      // the hair card is alpha-blended in the export: blended, it sorts against the helmet and head and flickers. Cut it out instead.
+      if (mat?.name === 'Ch17_hair') { const n = mat.clone(); n.transparent = false; n.alphaTest = 0.5; n.depthWrite = true; m.material = n; }
       const tint = mat && RECOLOUR[mat.name];
       if (tint) { const n = mat.clone(); n.map = null; n.color = new THREE.Color(tint); m.material = n; }
       // the tablet's screen lit, so from across the room it reads as a tablet held in both hands, not a dark slab
@@ -514,10 +516,31 @@ function Workers({ anchors }: { anchors: Map<string, THREE.Object3D> }) {
       action = mixer.clipAction(clip); if (read) action.setLoop(THREE.LoopPingPong, Infinity);
       action.play(); action.time = (k * 0.73) % clip.duration;
     }
+    // the tub goes where the hoe actually works: sample the blade through the clip and centre the tub under it (the
+    // films' worker reaches differently from the figure the props were staged for)
+    const blade = c.clip === 'mix_mortar' ? root.getObjectByName('hoe_blade') : null;
+    const tub = root.getObjectByName('CTX_tub'), mortar = root.getObjectByName('CTX_tub_mortar');
+    if (blade && tub && clip && action) {
+      const sum = new THREE.Vector3(), w = new THREE.Vector3(); let n = 0;
+      for (let i = 0; i < 24; i++) {
+        mixer.setTime((i / 24) * clip.duration); root.updateMatrixWorld(true);
+        blade.getWorldPosition(w); tub.parent!.worldToLocal(w); if (w.y < 0.6) { sum.add(w); n++; }   // only strokes down in the tub
+      }
+      if (n) { sum.divideScalar(n); for (const o of [tub, mortar]) if (o) { o.position.x = sum.x; o.position.z = sum.z; } }
+      action.time = (k * 0.73) % clip.duration;
+    }
     const pour = POURS[c.clip]; const flow = pour ? root.getObjectByName(pour[0]) ?? null : null;
-    return { root, mixer, action, pour, flow, anchor: c.anchor };
+    // a watcher turns to someone and lifts his head to them: find the head's own forward axis in the rest pose
+    let look: { head: THREE.Object3D; neck: THREE.Object3D; fwd: THREE.Vector3; to: string } | null = null;
+    const head = root.getObjectByName('mixamorig1Head'), neck = root.getObjectByName('mixamorig1Neck');
+    if (c.watch && head && neck) {
+      root.updateMatrixWorld(true);
+      const face = new THREE.Vector3(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new THREE.Quaternion()));
+      look = { head, neck, fwd: face.applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize(), to: c.watch };
+    }
+    return { root, mixer, action, pour, flow, anchor: c.anchor, look };
   }), [files.builder, files.worker_mason, files.worker_plaster, files.worker_shutter]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const wq = useMemo(() => ({ q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, 'YXZ') }), []);
+  const wq = useMemo(() => ({ q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, 'YXZ'), t: new THREE.Vector3(), p: new THREE.Vector3(), d: new THREE.Vector3(), r: new THREE.Quaternion(), w: new THREE.Quaternion() }), []);
   useFrame((_, dt) => {
     for (const c of crew) {
       const a = c.anchor ? anchors.get(c.anchor) : undefined;
@@ -526,7 +549,27 @@ function Workers({ anchors }: { anchors: Map<string, THREE.Object3D> }) {
         a.getWorldPosition(c.root.position); a.getWorldQuaternion(wq.q); wq.e.setFromQuaternion(wq.q, 'YXZ');
         c.root.rotation.set(0, wq.e.y, 0); c.root.visible = true;
       }
+      const L = c.look, T = L ? anchors.get(L.to) : undefined;
+      if (L && T) {
+        // the body turns to face him
+        T.getWorldPosition(wq.t); wq.t.y += 1.55;                           // his face, up on the deck
+        c.root.rotation.y = Math.atan2(wq.t.x - c.root.position.x, wq.t.z - c.root.position.z);
+        c.root.updateMatrixWorld(true);
+      }
       c.mixer.update(Math.min(dt, 0.05));
+      if (L && T) {
+        // then the neck and head lift the clip's downward look onto him, split between the two bones
+        c.root.updateMatrixWorld(true);
+        for (const [bone, share] of [[L.neck, 0.45], [L.head, 1]] as const) {
+          bone.getWorldPosition(wq.p); wq.d.copy(wq.t).sub(wq.p).normalize();
+          bone === L.head ? bone.getWorldQuaternion(wq.w) : L.head.getWorldQuaternion(wq.w);
+          const cur = L.fwd.clone().applyQuaternion(wq.w).normalize();
+          wq.r.setFromUnitVectors(cur, wq.d); wq.r.slerp(new THREE.Quaternion(), 1 - share);
+          bone.getWorldQuaternion(wq.w); wq.w.premultiply(wq.r);
+          bone.parent!.getWorldQuaternion(wq.q); bone.quaternion.copy(wq.q.invert().multiply(wq.w));
+          bone.updateMatrixWorld(true);
+        }
+      }
       if (c.flow && c.pour && c.action) { const t = c.action.time; c.flow.visible = t > c.pour[1] && t < c.pour[2]; }
     }
   });

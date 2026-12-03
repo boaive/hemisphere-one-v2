@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bagGeo, jetHouse } from '../three/models';
+import { bagGeo, jetHouse, panelGeo } from '../three/models';
 
 /**
  * The stations' own context, built live in place of the baked sets (which were one mesh each, so nothing in them could
@@ -34,8 +34,27 @@ function h1() {
 
 /** JET: the site, to the side of the formwork on show: the room being shuttered, its worker fitting the last panel */
 function jet() {
-  const h = jetHouse(); h.position.set(X(1, 3.4), 0, 1.3); h.rotation.y = -0.4;
-  return h;
+  const g = new THREE.Group();
+  const h = jetHouse(); h.position.set(X(1, 3.4), 0, 1.3); h.rotation.y = -0.4; g.add(h);
+  // the screen's right: what comes off the job. A struck wall, smooth concrete with the panel grid printed in its face,
+  // and beside it the next delivery of panels, stacked flat on a pallet
+  const concrete = std('#b9b6ae', 0.9), joint = std('#9a978f', 0.9), timber = std('#8a6a45', 0.85);
+  const plastic = new THREE.MeshPhysicalMaterial({ color: '#3fb535', roughness: 0.45, clearcoat: 0.25, clearcoatRoughness: 0.45 });
+  const wall = new THREE.Group(); wall.position.set(X(1, -3.9), 0, 1.0); wall.rotation.y = 0.5; g.add(wall);
+  const W = 1.8, H = 1.8, T = 0.2;
+  wall.add(mesh(new THREE.BoxGeometry(W, H, T), concrete, 0, H / 2, 0));
+  for (let y = 0.6; y < H; y += 0.6) wall.add(mesh(new THREE.BoxGeometry(W + 0.002, 0.008, T + 0.002), joint, 0, y, 0));   // panel joints
+  for (let x = -W / 2 + 0.6; x < W / 2; x += 0.6) wall.add(mesh(new THREE.BoxGeometry(0.008, H + 0.002, T + 0.002), joint, x, H / 2, 0));
+  wall.add(mesh(new THREE.BoxGeometry(W + 0.3, 0.12, T + 0.3), joint, 0, 0.06, 0));                                      // its footing
+  const pallet = new THREE.Group(); pallet.position.set(X(1, -2.3), 0, -0.4); pallet.rotation.y = -0.25; g.add(pallet);
+  for (const z of [-0.5, 0, 0.5]) pallet.add(mesh(new THREE.BoxGeometry(1.3, 0.09, 0.1), timber, 0, 0.045, z));
+  for (const x of [-0.58, 0, 0.58]) pallet.add(mesh(new THREE.BoxGeometry(0.1, 0.035, 1.1), timber, x, 0.107, 0));
+  const pg = panelGeo(1.2, 0.9);
+  for (let k = 0; k < 9; k++) {
+    const p = new THREE.Mesh(pg, plastic); p.rotation.x = -Math.PI / 2; p.position.set((k % 2) * 0.012, 0.125 + k * 0.062, 0.45); p.rotation.z = (k % 3 - 1) * 0.012;
+    pallet.add(p);
+  }
+  return g;
 }
 
 /**
