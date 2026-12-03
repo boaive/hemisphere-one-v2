@@ -15,6 +15,9 @@ const IN = 0.7, OUT = 0.45;
 const ease = (u: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
 const prefersReduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** the closing lockup over a pale sky turns the type dark; the deployed part 3 closes on a busy city, so it stays light */
+const BRIGHT_CLOSE = false as boolean;
+
 function pickVariant() {
   const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
   if (w / h < 0.82) return 'portrait';
@@ -87,7 +90,8 @@ export function IntroFilm({ next }: { next: string }) {
     const t = rest ? 1.4 : v.currentTime;
     // the closing lockup sits on a pale sky: from it on, the type, the controls and the header go dark
     const lock = film.cues.find((c) => c.kind === 'lockup');
-    const bright = partRef.current === FILMS.length - 1 && !!lock && t >= lock.from - 0.3;
+    // (2026-12-03) back on the deployed part 3 (its close is a busy city, not the pale sky): the type stays light
+    const bright = BRIGHT_CLOSE && partRef.current === FILMS.length - 1 && !!lock && t >= lock.from - 0.3;
     el.classList.toggle('is-bright', bright);
     const th = bright ? 'light' : THEMES[FILMS[partRef.current].id];
     if (el.dataset.theme !== th) el.dataset.theme = th;
