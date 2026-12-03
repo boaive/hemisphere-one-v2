@@ -1414,3 +1414,17 @@ html.is-cfg-full {
 .blk__swatches { flex-wrap: wrap; }
 .blk__rooms button i { background-size: cover; }
 .blk__cut { position: absolute; right: 12px; top: 12px; padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; background: rgba(252, 251, 246, 0.92); border: 1px solid var(--line); }
+.blk { grid-template-areas: 'steps steps' 'stage side'; }
+.blk__steps { grid-area: steps; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.blk__stage { grid-area: stage; } .blk__side { grid-area: side; }
+.blk__steps button { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px 8px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 14px; color: var(--text-2); }
+.blk__steps b { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; background: var(--surface-2); color: var(--text-2); }
+.blk__steps .is-on { border-color: var(--ink); color: var(--text); }
+.blk__steps .is-on b { background: var(--btn); color: var(--btn-text); }
+.blk__steps .is-done b { background: var(--accent, #fcd301); color: #111; }
+.blk__nav { display: flex; justify-content: space-between; gap: 10px; padding: 0 4px 2px; }
+.blk__nav button { padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); font-weight: 600; font-size: 14px; }
+.blk__nav .is-next { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+.blk__notice { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; margin: 0; padding: 10px 14px; border-radius: 14px; background: #fff4d6; border: 1px solid #f0d27a; color: #6b4e00; font-size: 14px; }
+.blk__notice button { font-size: 18px; line-height: 1; color: inherit; }
+@media (max-width: 900px) { .blk { grid-template-areas: 'steps' 'stage' 'side'; } }

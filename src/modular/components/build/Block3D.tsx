@@ -10,7 +10,7 @@ import { ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import {
-  colourHex, furnish, gridOf, roomsOf, runsOf, segEnds, segSides, cellRooms, solidOf,
+  colourHex, furnishPlan, gridOf, roomsOf, runsOf, segEnds, segSides, cellRooms, solidOf,
   type BlockLayout, type Item, type PlanId, type Run,
 } from '../../build/block';
 import { FINISH_M, drawFinish } from './finishes';
@@ -176,7 +176,7 @@ function WallMesh({ w }: { w: Piece }) {
 export interface Block3DProps {
   t: PlanId; b: BlockLayout; cut: boolean; tool: string;
   usable: (k: string) => boolean; onSeg: (k: string, start: boolean) => void; onRoom: (key: string) => void;
-  selWall: string[]; selRoom: string | null; dragging: () => boolean;
+  selWall: string[]; selRoom: string | null; dragging: () => boolean; furnished: boolean;
 }
 
 export default function Block3D(props: Block3DProps) {
@@ -191,14 +191,14 @@ export default function Block3D(props: Block3DProps) {
   );
 }
 
-function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragging }: Block3DProps) {
+function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragging, furnished }: Block3DProps) {
   const { L, D, step, nx, nz } = gridOf(t, b);
   const H = cut ? 1.5 : 2.7;
   const span = Math.max(L, D);
   const tex = useMemo(floorTextures, []);
   const rooms = useMemo(() => roomsOf(t, b), [t, b]);
   const pieces = useMemo(() => wallPieces(t, b, H), [t, b, H]);
-  const items = useMemo(() => rooms.flatMap(furnish), [rooms]);
+  const items = useMemo(() => (furnished ? furnishPlan(t, b, rooms) : []), [furnished, t, b, rooms]);
   const segs = useMemo(() => {
     const o: string[] = [];
     for (let j = 0; j <= nz; j++) for (let i = 0; i < nx; i++) o.push(`h,${i},${j}`);
@@ -219,7 +219,7 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
     return () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
   }, []);
   const selSet = useMemo(() => new Set(selWall), [selWall]);
-  const drawing = tool !== 'select';
+  const drawing = tool === 'wall' || tool === 'door' || tool === 'window';
   const walls = useMemo(() => new Set(b.walls), [b.walls]);
 
   return (
@@ -230,7 +230,7 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
         shadow-camera-left={-span} shadow-camera-right={span} shadow-camera-top={span} shadow-camera-bottom={-span} />
       {/* floors, cell by cell in each room's finish; a click picks the room */}
       {rooms.map((r) => (
-        <group key={r.key} onClick={(e) => { if (tool === 'select' && !dragging()) { e.stopPropagation(); onRoom(r.key); } }}>
+        <group key={r.key} onClick={(e) => { if (tool === 'room' && !dragging()) { e.stopPropagation(); onRoom(r.key); } }}>
           {r.cells.map(([cx, cz]) => {
             const map = tex[r.meta.floor] ?? tex.wood;
             const m = map.clone(); m.needsUpdate = true; m.repeat.set(step / TEX_M, step / TEX_M); m.offset.set((cx * step) / TEX_M, (cz * step) / TEX_M);

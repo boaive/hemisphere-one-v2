@@ -68,7 +68,8 @@ export interface BlockLayout {
   rooms: Record<string, RoomMeta>;    // by room key (its first cell)
   use: boolean;                       // shells: use this block for every shell of its type in the house
 }
-export interface BlocksState { H: BlockLayout; A: BlockLayout; B: BlockLayout; rev: number }
+/** notice: why the last change was refused (not saved) */
+export interface BlocksState { H: BlockLayout; A: BlockLayout; B: BlockLayout; rev: number; notice: string }
 type Dims = Pick<BlockLayout, 'step' | 'L' | 'D'>;
 
 const fresh = (step = DEFAULT_STEP): BlockLayout => ({ step, walls: [], doors: [], windows: {}, rooms: {}, use: true });
@@ -227,7 +228,17 @@ function houseDefault(): BlockLayout {
     },
   };
 }
-const EMPTY: BlocksState = { H: houseDefault(), A: fresh(), B: fresh(), rev: 0 };
+const EMPTY: BlocksState = { H: houseDefault(), A: fresh(), B: fresh(), rev: 0, notice: '' };
+
+// ---------------------------------------------------------------- what makes a usable room
+/** a room must hold at least a 1.2 m square clear and 1.8 m² of floor (a small bathroom), or nothing fits inside */
+export const MIN_ROOM = { width: 1.2, area: 1.8 };
+export function roomFits(r: Room) {
+  const [x0, z0, x1, z1] = fitBox(r);
+  return r.area >= MIN_ROOM.area - 1e-6 && Math.min(x1 - x0, z1 - z0) >= MIN_ROOM.width - 1e-6;
+}
+export const crampedRooms = (t: PlanId, b: BlockLayout) => roomsOf(t, b).filter((r) => !roomFits(r));
+const REFUSED = `That would leave a room too small to use. Every room needs at least ${MIN_ROOM.width} m clear across and ${MIN_ROOM.area} m² of floor.`;
 
 // ---------------------------------------------------------------- keeping rooms' settings through an edit
 /** after the walls change, each new room takes the settings of the old room it mostly covers */
@@ -286,7 +297,7 @@ function load() {
   loaded = true;
   try {
     const j = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (j && j.A && j.B) state = { H: j.H ? { ...fresh(HOUSE_STEP), ...j.H } : houseDefault(), A: { ...fresh(), ...j.A }, B: { ...fresh(), ...j.B }, rev: 0 };
+    if (j && j.A && j.B) state = { H: j.H ? { ...fresh(HOUSE_STEP), ...j.H } : houseDefault(), A: { ...fresh(), ...j.A }, B: { ...fresh(), ...j.B }, rev: 0, notice: '' };
   } catch { /* a broken save starts afresh */ }
 }
 function set(next: BlocksState, undoable = true) {
@@ -295,9 +306,20 @@ function set(next: BlocksState, undoable = true) {
   try { localStorage.setItem(KEY, JSON.stringify({ H: state.H, A: state.A, B: state.B })); } catch { /* private mode */ }
   listeners.forEach((l) => l());
 }
-const edit = (t: PlanId, f: (b: BlockLayout) => BlockLayout, undoable = true) => set({ ...state, [t]: f(state[t]) }, undoable);
-/** an edit that changes the walls: rooms keep their settings */
-const editWalls = (t: PlanId, f: (b: BlockLayout) => BlockLayout, undoable = true) => edit(t, (b) => carry(t, b, f(b)), undoable);
+const edit = (t: PlanId, f: (b: BlockLayout) => BlockLayout, undoable = true) => set({ ...state, [t]: f(state[t]), notice: '' }, undoable);
+/**
+ * an edit that changes the walls: rooms keep their settings, and an edit that would leave a room too small to use
+ * (more cramped rooms than before) is refused with a notice. Returns whether it went through.
+ */
+function editWalls(t: PlanId, f: (b: BlockLayout) => BlockLayout, undoable = true) {
+  const b = state[t]; const next = carry(t, b, f(b));
+  if (crampedRooms(t, next).length > crampedRooms(t, b).length) {
+    if (state.notice !== REFUSED) { state = { ...state, notice: REFUSED, rev: state.rev + 1 }; listeners.forEach((l) => l()); }
+    return false;
+  }
+  set({ ...state, [t]: next, notice: '' }, undoable);
+  return true;
+}
 const toggle = (list: string[], k: string, on?: boolean) => {
   const has = list.includes(k); const want = on ?? !has;
   return want === has ? list : want ? [...list, k] : list.filter((x) => x !== k);
@@ -346,8 +368,7 @@ export const blocks = {
       }
     }
     for (const k of p.segs) { walls.add(shift(k)); if (doors.has(k)) { doors.delete(k); doors.add(shift(k)); } }
-    editWalls(t, (x) => ({ ...x, walls: [...walls], doors: [...doors].filter((k) => walls.has(k)) }), undoable);
-    return shift(key);
+    return editWalls(t, (x) => ({ ...x, walls: [...walls], doors: [...doors].filter((k) => walls.has(k)) }), undoable) ? shift(key) : null;
   },
   /** take out a whole partition, from junction to junction */
   removeWall(t: PlanId, key: string) {
@@ -391,9 +412,11 @@ export const blocks = {
   clear(t: PlanId) { load(); edit(t, (x) => ({ ...fresh(x.step), L: x.L, D: x.D, use: x.use })); },
   /** back to the ready layout: the one-bedroom house, or an empty shell */
   reset(t: PlanId) { load(); edit(t, (x) => (t === 'H' ? houseDefault() : { ...fresh(), use: x.use })); },
+  /** forget the last refusal */
+  dismiss() { if (state.notice) { state = { ...state, notice: '', rev: state.rev + 1 }; listeners.forEach((l) => l()); } },
   /** one undo entry before a drag that makes many small edits */
   mark() { load(); past.push(state); if (past.length > 80) past.shift(); },
-  undo() { const p = past.pop(); if (p) set({ ...p }, false); },
+  undo() { const p = past.pop(); if (p) set({ ...p, notice: '' }, false); },
   canUndo: () => past.length > 0,
 };
 
@@ -437,8 +460,61 @@ export function fitBox(room: Room): [number, number, number, number] {
   return best;
 }
 
-/** what a room holds, placed in its largest rectangle: the head of a bed and the counters against the back wall (z0) */
-export function furnish(room: Room): Item[] {
+type Rect = [number, number, number, number];
+/** the floor a piece covers (an L-shaped sofa covers two strips, so a rug can sit in its corner) */
+function footprint(it: Item): Rect[] {
+  const turned = Math.round(it.r / 90) % 2 !== 0; const w = turned ? it.d : it.w, d = turned ? it.w : it.d;
+  const r: Rect = [it.x - w / 2, it.z - d / 2, it.x + w / 2, it.z + d / 2];
+  if (it.k === 'sofaL') return [[r[0], r[1], r[0] + 0.85, r[3]], [r[0], r[3] - 0.85, r[2], r[3]]];
+  return [r];
+}
+const hits = (a: Rect, b: Rect) => a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a[1] < b[3] - 0.01 && b[1] < a[3] - 0.01;
+/** the floor each door's leaf sweeps: furniture keeps clear of it */
+export function doorClearances(runs: Run[]): Rect[] {
+  return runs.flatMap((r) => r.openings.filter((o) => o.kind === 'door').map((o): Rect => {
+    const w = o.u1 - o.u0; return r.horiz ? [o.u0, r.at, o.u1, r.at + w] : [r.at, o.u0, r.at + w, o.u1];   // the side it opens into
+  }));
+}
+/** the default furniture for a whole plan, clear of the doors */
+export function furnishPlan(t: PlanId, b: BlockLayout, rooms = roomsOf(t, b)): Item[] {
+  const clear = doorClearances(runsOf(t, b));
+  return rooms.flatMap((r) => furnish(r, clear));
+}
+
+/**
+ * what a room holds, placed in its largest rectangle: the head of a bed and the counters against the back wall (z0).
+ * A piece that would overlap another, block a door or stand outside the room is left out (a rug may lie under its table).
+ */
+export function furnish(room: Room, keepOut: Rect[] = []): Item[] {
+  const box = fitBox(room); const kept: Item[] = [];
+  const fits = (it: Item) => {
+    const fp = footprint(it);
+    if (fp.some((r) => r[0] < box[0] - 0.01 || r[1] < box[1] - 0.01 || r[2] > box[2] + 0.01 || r[3] > box[3] + 0.01)) return false;
+    if (it.k !== 'rug' && fp.some((r) => keepOut.some((k) => hits(r, k)))) return false;
+    return !kept.some((o) => !mayShare(o.k, it.k) && footprint(o).some((a) => fp.some((c) => hits(a, c))));
+  };
+  let bedShift: [number, number] = [0, 0];
+  for (const p0 of place(room)) {
+    // side tables follow the bed; small pieces that are in the way are left out rather than moved
+    const it = p0.k === 'sidetable' ? { ...p0, x: p0.x + bedShift[0], z: p0.z + bedShift[1] } : p0;
+    if (fits(it)) { kept.push(it); continue; }
+    if (it.k === 'sidetable' || it.k === 'plant' || it.k === 'chair') continue;
+    // in the way: slide it along the room, nearest first, until it is clear
+    let moved: Item | null = null;
+    for (const d of [0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 1.25, -1.25, 1.5, -1.5, 2, -2, 2.5, -2.5]) {
+      for (const c of [{ ...it, x: it.x + d }, { ...it, z: it.z + d }]) if (!moved && fits(c)) moved = c;
+      if (moved) break;
+    }
+    if (moved) { kept.push(moved); if (it.k === 'bed') bedShift = [moved.x - it.x, moved.z - it.z]; }
+  }
+  return kept;
+}
+/** pieces that may share floor: a rug under its table, a sink or hob set in a counter, counters meeting at a corner */
+function mayShare(a: Kind, b: Kind) {
+  const p = new Set([a, b]);
+  return (p.has('rug') && p.has('coffee')) || (p.has('counter') && (p.has('sink') || p.has('hob') || p.size === 1));
+}
+function place(room: Room): Item[] {
   const [x0, z0, x1, z1] = fitBox(room); const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const it: Item[] = []; const add = (k: Kind, x: number, z: number, iw: number, id: number, r = 0) => it.push({ k, x, z, w: iw, d: id, r });
   switch (room.meta.type) {
@@ -455,11 +531,17 @@ export function furnish(room: Room): Item[] {
     case 'Living': {
       if (w < 2 || d < 2) break;
       const L = w >= 3 && d >= 2.6;
-      if (L) add('sofaL', x0 + 1.05, cz + 0.1, 1.9, Math.min(2.2, d - 0.5));
-      else add('sofa', cx, z0 + 0.48, Math.min(2.1, w - 0.4), 0.85);
-      add('rug', L ? x0 + 2.0 : cx, L ? cz + 0.1 : z0 + 1.55, 1.5, 1.1);
-      add('coffee', L ? x0 + 2.0 : cx, L ? cz + 0.1 : z0 + 1.55, 0.9, 0.5);
-      if (L) add('tv', x1 - 0.25, cz + 0.1, 0.4, 1.5, 0);
+      if (L) {
+        // the L-sofa in the front-left corner, the rug and table in its corner, the TV facing it on the right wall
+        const sd = Math.min(2.2, d - 0.5), sz = z1 - 0.1 - sd / 2;
+        add('sofaL', x0 + 0.1 + 0.95, sz, 1.9, sd);
+        const rx = x0 + 0.1 + 0.85 + 0.15 + 0.65, rz = sz + sd / 2 - 0.85 - 0.15 - 0.5;
+        add('rug', rx, rz, 1.3, 1.0); add('coffee', rx, rz, 0.8, 0.45);
+        add('tv', x1 - 0.25, rz, 0.4, 1.4, 0);
+      } else {
+        add('sofa', cx, z0 + 0.48, Math.min(2.1, w - 0.4), 0.85);
+        add('rug', cx, z0 + 1.55, 1.4, 1.0); add('coffee', cx, z0 + 1.55, 0.9, 0.5);
+      }
       add('plant', x0 + 0.32, z0 + 0.32, 0.45, 0.45);
       break;
     }

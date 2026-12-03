@@ -7,7 +7,7 @@
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blocks, colourHex, fitBox, furnish, gridOf,
+  FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blocks, colourHex, fitBox, furnishPlan, gridOf, MIN_ROOM,
   isOuter, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, type PlanId, type Run,
 } from '../../build/block';
 import { FloorPatterns, Piece } from './blockArt';
@@ -16,9 +16,19 @@ import { finishURL } from './finishes';
 // the 3D view (three.js) loads only when it is opened
 const Block3D = lazy(() => import('./Block3D'));
 
-type Tool = 'select' | 'wall' | 'door' | 'window';
+type Tool = 'select' | 'wall' | 'door' | 'window' | 'room' | 'view';
+/** the planner goes step by step: walls first, then doors and windows, then each room's finishes, then furniture */
+type Step = 'walls' | 'openings' | 'rooms' | 'furniture';
+const STEP_UI: { id: Step; label: string; tools: Tool[] }[] = [
+  { id: 'walls', label: 'Walls', tools: ['select', 'wall'] },
+  { id: 'openings', label: 'Doors & windows', tools: ['door', 'window'] },
+  { id: 'rooms', label: 'Rooms & finishes', tools: ['room'] },
+  { id: 'furniture', label: 'Furniture', tools: ['view'] },
+];
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
-  { id: 'select', label: 'Select', hint: 'Click a room to finish it, or a wall to move it: drag the wall, or type its distance.' },
+  { id: 'room', label: 'Rooms', hint: 'Click a room to say what it is, then choose its wall finish, wall colour and floor.' },
+  { id: 'view', label: 'View', hint: 'Our furniture for each kind of room, kept clear of the doors. Choosing your own pieces comes next.' },
+  { id: 'select', label: 'Move', hint: 'Click a wall to move it: drag it, or type its distance. A room can be no smaller than 1.2 m across.' },
   { id: 'wall', label: 'Walls', hint: 'Click a grid line to add a wall, click it again to remove it. Drag along the grid to draw several.' },
   { id: 'door', label: 'Doors', hint: 'Click a wall to put a door in it, again to take it out.' },
   { id: 'window', label: 'Windows', hint: 'Click an outer wall to add a window; each click moves through T1, T2, T3, T4 and none.' },
@@ -29,7 +39,10 @@ const m = (v: number) => `${v.toFixed(2)} m`;
 
 export default function BlockEditor() {
   const [plan, setPlan] = useState<PlanId>('H');
+  const [stepUI, setStepUI] = useState<Step>('walls');
   const [tool, setTool] = useState<Tool>('select');
+  const notice = useBlocks((s) => s.notice);
+  useEffect(() => { if (!notice) return; const id = setTimeout(() => blocks.dismiss(), 6000); return () => clearTimeout(id); }, [notice]);
   const [selRoom, setSelRoom] = useState<string | null>(null);
   const [selWall, setSelWall] = useState<string | null>(null);
   const [view, setView] = useState<'2d' | '3d'>('2d');
@@ -41,11 +54,13 @@ export default function BlockEditor() {
   const runs = useMemo(() => runsOf(plan, b), [plan, b]);
   const segs = useMemo(() => allSegments(plan, b), [plan, b]);
   const walls = useMemo(() => new Set(b.walls), [b.walls]);
-  const items = useMemo(() => rooms.flatMap(furnish), [rooms]);
+  const items = useMemo(() => (stepUI === 'furniture' ? furnishPlan(plan, b, rooms) : []), [stepUI, plan, b, rooms]);
   const room = rooms.find((r) => r.key === selRoom) ?? null;
   const part = selWall ? partitionOf(b, selWall) : null;
   useEffect(() => { if (selRoom && !room) setSelRoom(null); }, [room, selRoom]);
   const pick = (p: PlanId) => { setPlan(p); setSelRoom(null); setSelWall(null); };
+  const go = (s: Step) => { setStepUI(s); setTool(STEP_UI.find((x) => x.id === s)!.tools[0]); setSelRoom(null); setSelWall(null); };
+  const stepIdx = STEP_UI.findIndex((x) => x.id === stepUI);
 
   // drawing: the first segment decides add or remove, the rest follow while the pointer is down
   const drag = useRef<null | boolean>(null);
@@ -83,7 +98,7 @@ export default function BlockEditor() {
   };
   const usable = (k: string) => {
     const outer = isOuter(k, plan, b);
-    return tool === 'select' || tool === 'door' ? walls.has(k) : tool === 'wall' ? !outer : outer;
+    return tool === 'select' || tool === 'door' ? walls.has(k) : tool === 'wall' ? !outer : tool === 'window' ? outer : false;
   };
   const onRoom = (key: string) => { setSelRoom(key); setSelWall(null); };
 
@@ -121,6 +136,15 @@ export default function BlockEditor() {
 
   return (
     <div className="blk">
+      <ol className="blk__steps" aria-label="Steps">
+        {STEP_UI.map((x, i) => (
+          <li key={x.id}>
+            <button className={stepUI === x.id ? 'is-on' : i < stepIdx ? 'is-done' : ''} aria-current={stepUI === x.id ? 'step' : undefined} onClick={() => go(x.id)}>
+              <b>{i + 1}</b>{x.label}
+            </button>
+          </li>
+        ))}
+      </ol>
       <div className="blk__stage">
         <div className="blk__bar">
           <div className="blk__seg" role="group" aria-label="Plan">
@@ -135,11 +159,11 @@ export default function BlockEditor() {
               <button key={v} className={view === v ? 'is-on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{v.toUpperCase()}</button>
             ))}
           </div>
-          <div className="blk__seg" role="group" aria-label="Tool">
-            {TOOLS.map((x) => (
-              <button key={x.id} className={tool === x.id ? 'is-on' : ''} aria-pressed={tool === x.id} onClick={() => setTool(x.id)}>{x.label}</button>
+          {STEP_UI[stepIdx].tools.length > 1 && <div className="blk__seg" role="group" aria-label="Tool">
+            {TOOLS.filter((x) => STEP_UI[stepIdx].tools.includes(x.id)).map((x) => (
+              <button key={x.id} className={tool === x.id ? 'is-on' : ''} aria-pressed={tool === x.id} onClick={() => { setTool(x.id); setSelWall(null); }}>{x.label}</button>
             ))}
-          </div>
+          </div>}
           <div className="blk__seg blk__seg--quiet">
             <label className="blk__grid">
               Grid
@@ -157,7 +181,7 @@ export default function BlockEditor() {
           <div className="blk__3dwrap">
             <Suspense fallback={<div className="blk__3dwait">Building the 3D view…</div>}>
               <Block3D t={plan} b={b} cut={cut} tool={tool} usable={usable} onSeg={(k, s) => onSeg(k, s)} onRoom={onRoom}
-                selWall={part?.segs ?? []} selRoom={selRoom} dragging={() => drag.current !== null} />
+                selWall={part?.segs ?? []} selRoom={selRoom} dragging={() => drag.current !== null} furnished={stepUI === 'furniture'} />
             </Suspense>
             <button className="blk__cut" onClick={() => setCut((c) => !c)} aria-pressed={!cut}>{cut ? 'Show full height' : 'Cut the walls'}</button>
             <p className="blk__3dhint">Drag the floor to look around · scroll to zoom</p>
@@ -168,8 +192,8 @@ export default function BlockEditor() {
           <FloorPatterns />
           {/* rooms: their floor finish; a click with Select picks the room */}
           {rooms.map((r) => (
-            <g key={r.key} className={`blk__room ${selRoom === r.key ? 'is-sel' : ''}`} onClick={() => { if (tool === 'select') onRoom(r.key); }}>
-              {r.cells.map(([x, z]) => <rect key={`${x},${z}`} x={x * step - 0.002} y={z * step - 0.002} width={step + 0.004} height={step + 0.004} fill={`url(#flr-${r.meta.floor})`} />)}
+            <g key={r.key} className={`blk__room ${selRoom === r.key ? 'is-sel' : ''}`} onClick={() => { if (tool === 'room') onRoom(r.key); }}>
+              {r.cells.map(([x, z]) => <rect key={`${x},${z}`} x={x * step - 0.002} y={z * step - 0.002} width={step + 0.004} height={step + 0.004} fill={stepIdx >= 2 ? `url(#flr-${r.meta.floor})` : '#fbfaf6'} />)}
             </g>
           ))}
           {/* the grid */}
@@ -220,11 +244,16 @@ export default function BlockEditor() {
           </g>
         </svg>
         )}
+        {notice && <p className="blk__notice" role="status">{notice}<button onClick={() => blocks.dismiss()} aria-label="Dismiss">×</button></p>}
         <p className="blk__hint">{TOOLS.find((x) => x.id === tool)!.hint}</p>
+        <div className="blk__nav">
+          {stepIdx > 0 ? <button onClick={() => go(STEP_UI[stepIdx - 1].id)}>← {STEP_UI[stepIdx - 1].label}</button> : <span />}
+          {stepIdx < STEP_UI.length - 1 && <button className="is-next" onClick={() => go(STEP_UI[stepIdx + 1].id)}>Next: {STEP_UI[stepIdx + 1].label} →</button>}
+        </div>
       </div>
 
       <aside className="blk__side" aria-label="Plan, walls and rooms">
-        {plan === 'H' && (
+        {plan === 'H' && stepUI === 'walls' && (
           <div className="blk__size">
             <h3 className="blk__h">House size</h3>
             <div className="blk__fields">
@@ -252,7 +281,7 @@ export default function BlockEditor() {
             <p className="blk__note">Clear space: {m(wallInfo.before)} on one side, {m(wallInfo.after)} on the other.</p>
             <button className="blk__danger" onClick={() => { blocks.removeWall(plan, selWall!); setSelWall(null); }}>Remove this wall</button>
           </div>
-        ) : room ? (
+        ) : room && stepUI === 'rooms' ? (
           <div className="blk__edit">
             <h3 className="blk__h">{room.meta.type} <small>{room.area.toFixed(1)} m²</small></h3>
             <p className="blk__label-sm">Room</p>
@@ -279,13 +308,18 @@ export default function BlockEditor() {
               {FLOORS.map((f) => <button key={f.id} className={room.meta.floor === f.id ? 'is-on' : ''} onClick={() => blocks.setRoom(plan, room.key, { floor: f.id })}>{f.name}</button>)}
             </div>
           </div>
-        ) : <p className="blk__note">With Select, click a room to choose its walls and floor, or a wall to move it.</p>}
+        ) : <p className="blk__note">{{
+          walls: `Draw the walls first. Every room must be at least ${MIN_ROOM.width} m across and ${MIN_ROOM.area} m², so a wall that would make a room too small is refused.`,
+          openings: 'Put a door in each partition you want to walk through, and windows in the outer walls (T1 smallest to T4 largest).',
+          rooms: 'Click a room on the plan, or in the list, to choose what it is and how it is finished.',
+          furniture: 'Each room is furnished for its kind. Furniture is never placed in a door’s swing or over another piece.',
+        }[stepUI]}</p>}
 
         <h3 className="blk__h">Rooms</h3>
         <ul className="blk__rooms">
           {rooms.map((r) => (
             <li key={r.key}>
-              <button className={selRoom === r.key ? 'is-on' : ''} onClick={() => { onRoom(r.key); setTool('select'); }}>
+              <button className={selRoom === r.key ? 'is-on' : ''} onClick={() => { if (stepUI !== 'rooms') go('rooms'); onRoom(r.key); }}>
                 <i style={{ backgroundImage: `url(${finishURL(r.meta.finish, colourHex(r.meta.colour), 48)})` }} />{r.meta.type}<span>{r.area.toFixed(1)} m²</span>
               </button>
             </li>
