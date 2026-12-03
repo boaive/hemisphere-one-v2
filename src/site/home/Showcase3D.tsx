@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer, MeshReflectorMaterial, useGLTF } from '@react-three/drei';
+import { Environment, Lightformer, MeshReflectorMaterial, Sparkles, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { SERVICES } from '../content';
 import { navigate } from '../sitemap';
@@ -107,7 +107,15 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
   const heroes = useRef<Partial<Record<Id, THREE.Object3D[]>>>({});
   // the live products stand outside the mirrored room, so their labels read the right way round
   const live = useMemo(() => new THREE.Group(), []);
-  const floorGeo = useMemo(() => (scene.getObjectByName('FLOOR') as THREE.Mesh | undefined)?.geometry, [scene]);
+  // the floor, mirrored with the room in its geometry (a negative scale would flip the reflector's mirror plane)
+  const floorGeo = useMemo(() => {
+    const src = (scene.getObjectByName('FLOOR') as THREE.Mesh | undefined)?.geometry; if (!src) return undefined;
+    const g = src.clone(); g.scale(-1, 1, 1);
+    g.rotateX(Math.PI / 2);                     // lay it in local XY, facing +Z: the reflector takes its mirror plane from that
+    const ix = g.index;
+    if (ix) { for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, a); } ix.needsUpdate = true; }
+    return g;
+  }, [scene]);
   const [floorMap, setFloorMap] = useState<THREE.Texture | null>(null);
 
   // the baked look: each set shows its lightmap unlit; screens play their films
@@ -138,7 +146,7 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
       } else if (o.name === 'SHELL' && src.emissiveMap) {
         // the room's walls: the bake is deepened to a cool graphite (the site's ink), so the stations glow out of a
         // dark, glossy room
-        m.material = new THREE.MeshBasicMaterial({ map: src.emissiveMap, toneMapped: false, side: THREE.DoubleSide, color: new THREE.Color('#2f3a43') });
+        m.material = new THREE.MeshBasicMaterial({ map: src.emissiveMap, toneMapped: false, side: THREE.DoubleSide, color: new THREE.Color('#6b757d') });
       } else if (src.emissiveMap) {
         m.material = new THREE.MeshBasicMaterial({ map: src.emissiveMap, toneMapped: false, side: THREE.DoubleSide });
       } else {
@@ -235,13 +243,14 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
       <primitive object={scene} />
       <primitive object={live} />
       {floorGeo && (
-        <mesh geometry={floorGeo} position-y={0.001} scale-x={-1}>
+        <mesh geometry={floorGeo} position-y={0.001} rotation-x={-Math.PI / 2}>
           {/* glossy black floor: the products and screens mirror in it */}
-          <MeshReflectorMaterial map={floorMap ?? undefined} color="#161b1f" roughness={0.2} metalness={0.4} blur={[200, 60]} resolution={1024}
-            mixBlur={0.6} mixStrength={7} mixContrast={1.15} depthScale={0.5} minDepthThreshold={0.4} maxDepthThreshold={1.3} mirror={1} />
+          <MeshReflectorMaterial map={floorMap ?? undefined} color="#ffffff" roughness={0.2} metalness={0.4} envMapIntensity={0.06} blur={[0, 0]} resolution={1024}
+            mixBlur={0} mixStrength={2.6} mixContrast={1.1} depthScale={0} minDepthThreshold={0.4} maxDepthThreshold={1.3} mirror={1} />
         </mesh>
       )}
       <Workers />
+      <Cinema />
       {/* light for the live products only (the room is baked) */}
       <hemisphereLight args={['#ffffff', '#2b3238', 0.9]} />
       <directionalLight position={[-6, 9, -6]} intensity={2.4} color="#fff6e8" />
@@ -255,6 +264,54 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
         <Lightformer form="rect" intensity={0.8} color="#ffffff" scale={[10, 4, 1]} position={[0, 3, 8]} rotation-y={Math.PI} />
         <Lightformer form="rect" intensity={0.5} color="#fcd301" scale={[10, 0.4, 1]} position={[0, 0.6, -6]} />
       </Environment>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ cinematic light, one set per station
+// a beam falling from the ceiling onto each product (a real spot for the product, a soft cone for the visible shaft,
+// dust drifting in it) and a low H1-yellow rim from behind that edges the product against the dark room
+const BEAM_V = `varying float vH; varying vec3 vN; varying vec3 vV;
+void main() { vH = uv.y; vec4 w = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-w.xyz); gl_Position = projectionMatrix * w; }`;
+const BEAM_F = `uniform vec3 uColor; uniform float uOpacity; varying float vH; varying vec3 vN; varying vec3 vV;
+void main() { float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); float fall = smoothstep(0.0, 0.85, vH) * (0.35 + 0.65 * vH);
+  gl_FragColor = vec4(uColor, uOpacity * edge * fall); }`;
+
+function Beam({ from, to, radius, color, opacity }: { from: THREE.Vector3; to: THREE.Vector3; radius: number; color: string; opacity: number }) {
+  const { geo, pos, quat } = useMemo(() => {
+    const len = from.distanceTo(to);
+    const g = new THREE.CylinderGeometry(0.06, radius, len, 48, 1, true);       // narrow at the light, wide on the floor
+    const dir = new THREE.Vector3().subVectors(from, to).normalize();
+    return { geo: g, pos: new THREE.Vector3().addVectors(from, to).multiplyScalar(0.5), quat: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir) };
+  }, [from, to, radius]);
+  const mat = useMemo(() => new THREE.ShaderMaterial({ vertexShader: BEAM_V, fragmentShader: BEAM_F, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending, uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity } } }), [color, opacity]);
+  return <mesh geometry={geo} material={mat} position={pos} quaternion={quat} renderOrder={5} />;
+}
+
+function Spot({ at, from, color, intensity, angle, reach = 16 }: { at: THREE.Vector3; from: THREE.Vector3; color: string; intensity: number; angle: number; reach?: number }) {
+  // reach: the rims fade out just past the product, so they never streak across the glossy floor
+  const light = useMemo(() => { const l = new THREE.SpotLight(color, intensity, reach, angle, 0.75, 1.6); l.position.copy(from); l.target.position.copy(at); return l; }, [at, from, color, intensity, angle, reach]);
+  return <><primitive object={light} /><primitive object={light.target} /></>;
+}
+
+function Cinema() {
+  const rigs = useMemo(() => ORDER.map((_, i) => {
+    const x = -i * 13;                                                            // station centre, in the mirrored room
+    return { x, at: new THREE.Vector3(x, 0.8, 0), high: new THREE.Vector3(x, 1.4, -0.6), top: new THREE.Vector3(x - 0.9, 7.0, 1.4), floor: new THREE.Vector3(x, 0, 0.1),
+      rim: new THREE.Vector3(x + 1.6, 2.6, 3.2), kick: new THREE.Vector3(x - 2.4, 1.2, 2.6) };
+  }), []);
+  return (
+    <>
+      {rigs.map((r, i) => (
+        <group key={i}>
+          <Spot at={r.at} from={r.top} color="#fff3dd" intensity={70} angle={0.42} />
+          <Spot at={r.high} from={r.rim} color="#fcd301" intensity={20} angle={0.3} reach={4.8} />
+          <Spot at={r.high} from={r.kick} color="#bcd4ff" intensity={10} angle={0.32} reach={4.4} />
+          <Beam from={r.top} to={r.floor} radius={2.1} color="#fff1d6" opacity={0.42} />
+          <Sparkles position={[r.x - 0.45, 3.2, 0.7]} scale={[2.6, 5.5, 2.4]} count={44} size={4} speed={0.25} opacity={0.8} color="#fff4dc" noise={0.6} />
+        </group>
+      ))}
     </>
   );
 }

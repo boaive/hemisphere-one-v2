@@ -152,9 +152,16 @@ for i, p in enumerate(ORDER):
 x0, x1 = -12.0, (len(ORDER) - 1) * SPACING + 12.0
 bpy.ops.mesh.primitive_plane_add(size=1, location=((x0 + x1) / 2, 1.0, 0))
 floor = bpy.context.object; floor.name = 'FLOOR'; floor.scale = (x1 - x0, 24, 1); bpy.ops.object.transform_apply(scale=True)
-if floor_mat: floor.data.materials.append(floor_mat)
+# glossy black floor, to match the site's ink: near-black albedo, so the bake keeps only soft light pools and the site's
+# reflector adds the gloss
+floor_mat = bpy.data.materials.new('Black gloss floor')
+try: floor_mat.use_nodes = True
+except Exception: pass
+_fb = floor_mat.node_tree.nodes['Principled BSDF']
+_fb.inputs['Base Color'].default_value = (0.022, 0.025, 0.028, 1); _fb.inputs['Roughness'].default_value = 0.22
+floor.data.materials.append(floor_mat)
 
-# the room: warm umber walls, piers between the stations (each station reads as its own room), a dark ceiling
+# the room: graphite walls (the site's ink), piers between the stations (each station reads as its own room), a dark ceiling
 def textured_wall(name, color, rough=0.85):
     m = bpy.data.materials.new(name)
     try: m.use_nodes = True
@@ -164,8 +171,8 @@ def textured_wall(name, color, rough=0.85):
     mix = t.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'MULTIPLY'; mix.inputs['Factor'].default_value = 0.22
     mix.inputs['A'].default_value = (*color, 1); t.links.new(nz.outputs['Color'], mix.inputs['B']); t.links.new(mix.outputs['Result'], b.inputs['Base Color'])
     return m
-umber = textured_wall('Umber wall', (0.20, 0.125, 0.075))
-ceil_m = textured_wall('Ceiling', (0.035, 0.025, 0.018), 0.9)
+umber = textured_wall('Graphite wall', (0.055, 0.062, 0.068))
+ceil_m = textured_wall('Ceiling', (0.018, 0.02, 0.022), 0.9)
 shell = []
 def slab(cx, cy, cz, sx, sy, sz, m):
     bpy.ops.mesh.primitive_cube_add(size=1, location=(cx, cy, cz)); o = bpy.context.object
@@ -177,10 +184,10 @@ slab((xa + xb) / 2, 0.0, RH + 0.1, xb - xa, 2 * abs(YB) + 16, 0.2, ceil_m)      
 for xe in (xa - 0.1, xb + 0.1): slab(xe, 0.4, RH / 2, 0.2, 2 * abs(YB) + 1.6, RH, umber)   # end walls
 for k in range(len(ORDER) - 1):                                                       # piers between stations
     slab(k * SPACING + SPACING / 2, (YB - 2.4) / 2, RH / 2, 1.5, abs(YB + 2.4), RH, umber)
-# warm light: a pool over each product, a wash grazing each station's back wall
+# neutral light: a pool over each product, a wash grazing each station's back wall
 for i, p_ in enumerate(ORDER):
-    for (loc, aim_, en, sz, col) in (((i * SPACING, 0.6, 6.6), (i * SPACING, 0.0, 0.0), 900, 2.2, (1.0, 0.78, 0.55)),
-                                     ((i * SPACING, YB + 1.6, 6.8), (i * SPACING, YB, 2.0), 1100, 6.0, (1.0, 0.72, 0.45))):
+    for (loc, aim_, en, sz, col) in (((i * SPACING, 0.6, 6.6), (i * SPACING, 0.0, 0.0), 900, 2.2, (1.0, 0.95, 0.88)),
+                                     ((i * SPACING, YB + 1.6, 6.8), (i * SPACING, YB, 2.0), 1100, 6.0, (1.0, 0.93, 0.86))):
         ld = bpy.data.lights.new('warm', 'AREA'); ld.energy = en; ld.size = sz; ld.color = col
         lo_ = bpy.data.objects.new('warm', ld); lo_.location = loc; sc.collection.objects.link(lo_)
         lo_.rotation_euler = (Vector(aim_) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
@@ -188,7 +195,7 @@ for i, p_ in enumerate(ORDER):
 w = bpy.data.worlds.new('World'); sc.world = w
 try: w.use_nodes = True
 except Exception: pass
-w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.006, 0.005, 0.0045, 1)
+w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.004, 0.005, 0.006, 1)
 
 # ------------------------------------------------------------------ 2. the journey camera (measured rhythm)
 # per station: HOLD frames orbiting -30..+30 deg round the product, then TRAVEL frames sideways to the next
