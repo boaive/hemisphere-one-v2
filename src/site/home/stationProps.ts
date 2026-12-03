@@ -105,30 +105,39 @@ function rtarium() {
 }
 
 /**
- * Chemicals: a larger, quieter stage. The two cans stand on one polished graphite plinth with a thin H1-yellow inlay,
- * a soft ring of light on the floor marks the stage, and to the side a single vitrine on a column shows a concrete
- * core: the finish the admixtures are for. Kept to three pieces, so the cans stay the subject.
+ * Chemicals: a larger, premium stage, kept to a few pieces so the cans stay the subject. The cans stand on a pale
+ * honed-stone plinth with a gold inlay; a double ring of light on the floor marks the stage; to one side a lit glass
+ * case on a stone column shows a concrete core (the finish the admixtures are for); behind, brushed-gold columns of
+ * different heights flank the round screen.
  */
-export const CHEM_LIFT = 0.3;                                  // the cans stand this high, on the plinth
+export const CHEM_LIFT = 0.42;                                 // the cans stand this high, on the plinth
 function chemicals() {
   const g = new THREE.Group();
-  const graphite = new THREE.MeshPhysicalMaterial({ color: '#1c2126', roughness: 0.22, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const inlay = new THREE.MeshStandardMaterial({ color: '#fcd301', emissive: '#fcd301', emissiveIntensity: 0.6, roughness: 0.35, metalness: 0.6 });
-  // the plinth under both cans
-  const W = 2.7, D = 1.15, H = CHEM_LIFT;
-  g.add(mesh(new THREE.BoxGeometry(W, H, D), graphite, X(4, 0), H / 2, 0));
-  for (const z of [-D / 2, D / 2]) g.add(mesh(new THREE.BoxGeometry(W + 0.004, 0.012, 0.012), inlay, X(4, 0), H - 0.02, z));
-  for (const x of [-W / 2, W / 2]) g.add(mesh(new THREE.BoxGeometry(0.012, 0.012, D + 0.004), inlay, X(4, x), H - 0.02, 0));
-  // a ring of light on the floor round the stage
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.014, 8, 160), new THREE.MeshBasicMaterial({ color: '#fcd301', transparent: true, opacity: 0.55 }));
-  ring.rotation.x = Math.PI / 2; ring.position.set(X(4, 0), 0.006, 0.1); g.add(ring);
-  // the vitrine: a column, a glass case, a concrete core inside on a yellow foot
-  const v = new THREE.Group(); v.position.set(X(4, 2.15), 0, 1.35); g.add(v);
-  v.add(mesh(new THREE.BoxGeometry(0.46, 1.05, 0.46), graphite, 0, 0.525, 0));
-  v.add(mesh(new THREE.BoxGeometry(0.5, 0.02, 0.5), inlay, 0, 1.06, 0));
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#dfe9ef', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, clearcoat: 1, depthWrite: false });
-  v.add(mesh(new THREE.BoxGeometry(0.48, 0.52, 0.48), glass, 0, 1.33, 0));
-  v.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.34, 40), std('#b8b4ab', 0.55), 0, 1.24, 0));
+  const stone = new THREE.MeshPhysicalMaterial({ color: '#d9d2c4', roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+  const gold = new THREE.MeshStandardMaterial({ color: '#d2ad62', metalness: 1, roughness: 0.28, emissive: '#3a2a08', emissiveIntensity: 0.4 });
+  const glow = new THREE.MeshBasicMaterial({ color: '#fcd301', transparent: true, opacity: 0.9 });
+  // the plinth under both cans, a gold line round its top
+  const W = 2.8, D = 1.2, H = CHEM_LIFT;
+  g.add(mesh(new THREE.BoxGeometry(W, H, D), stone, X(4, 0), H / 2, 0));
+  for (const z of [-D / 2, D / 2]) g.add(mesh(new THREE.BoxGeometry(W + 0.006, 0.025, 0.012), gold, X(4, 0), H - 0.035, z));
+  for (const x of [-W / 2, W / 2]) g.add(mesh(new THREE.BoxGeometry(0.012, 0.025, D + 0.006), gold, X(4, x), H - 0.035, 0));
+  // a double ring of light on the floor
+  for (const [r, t, o] of [[2.3, 0.03, 0.95], [2.55, 0.012, 0.5]] as const) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, t, 8, 180), new THREE.MeshBasicMaterial({ color: '#fcd301', transparent: true, opacity: o }));
+    ring.rotation.x = Math.PI / 2; ring.position.set(X(4, 0), 0.01, 0.1); g.add(ring);
+  }
+  // the glass case on its column, lit from its foot, a concrete core inside
+  const v = new THREE.Group(); v.position.set(X(4, 2.25), 0, 1.2); g.add(v);
+  v.add(mesh(new THREE.BoxGeometry(0.5, 1.15, 0.5), stone, 0, 0.575, 0));
+  v.add(mesh(new THREE.BoxGeometry(0.54, 0.03, 0.54), gold, 0, 1.165, 0));
+  v.add(mesh(new THREE.BoxGeometry(0.4, 0.012, 0.4), glow, 0, 1.186, 0));
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#eaf2f6', roughness: 0.03, transparent: true, opacity: 0.2, clearcoat: 1, depthWrite: false });
+  v.add(mesh(new THREE.BoxGeometry(0.52, 0.62, 0.52), glass, 0, 1.49, 0));
+  v.add(mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.38, 48), std('#c4bfb5', 0.5), 0, 1.38, 0));
+  const lamp = new THREE.PointLight('#ffe3a0', 6, 2.2, 1.6); lamp.position.set(0, 1.3, 0); v.add(lamp);
+  // brushed-gold columns either side of the round screen
+  const cols: [number, number, number, number][] = [[3.2, 3.4, 0.32, 3.6], [2.6, 2.3, 0.24, 4.2], [-3.2, 3.0, 0.3, 3.7], [-2.6, 1.9, 0.22, 4.3]];
+  for (const [x, h, r, z] of cols) g.add(mesh(new THREE.CylinderGeometry(r, r, h, 64), gold, X(4, x), h / 2, z));
   return g;
 }
 

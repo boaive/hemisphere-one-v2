@@ -188,7 +188,7 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .film--intro .film__video.is-on { opacity: 1; }
 /* bottom only: the header sits on the picture with no band behind it (minimal header) */
 .film__scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(9, 13, 16, 0.62), rgba(9, 13, 16, 0) 45%); }
-.film--light .film__scrim { background: linear-gradient(to top, rgba(236, 241, 244, 0.72), rgba(236, 241, 244, 0) 46%), linear-gradient(to right, rgba(236, 241, 244, 0.62), rgba(236, 241, 244, 0) 42%); }
+.film--light .film__scrim { background: linear-gradient(to top, rgba(236, 241, 244, 0.86), rgba(236, 241, 244, 0.35) 14%, rgba(236, 241, 244, 0) 46%), linear-gradient(to right, rgba(236, 241, 244, 0.62), rgba(236, 241, 244, 0) 42%); }
 .film__cues { position: absolute; inset: 0; pointer-events: none; }
 /* the chapter's name sits in the page grid like any section label (no numbering) */
 .film__kicker { position: absolute; z-index: 2; left: var(--g); top: calc(var(--hdr) + 3vh); font-size: 11.5px; font-weight: 600; font-stretch: 84%; letter-spacing: 0.22em;
@@ -250,6 +250,12 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .film__stage { display: grid; gap: 9px; padding: 12px 0 0; cursor: pointer; background: none; border: 0; color: inherit; text-align: left; }
 .film__stage-name { font-size: 10.5px; font-weight: 600; font-stretch: 84%; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; opacity: 0.5; transition: opacity 0.3s; }
 .film__stage.is-on .film__stage-name, .film__stage:hover .film__stage-name { opacity: 1; }
+/* over the light films the bottom controls sit on pale buildings: full-ink type with a soft paper halo, firmer tracks */
+.film--light .film__stage-name, .film.is-bright .film__stage-name { opacity: 0.78; text-shadow: 0 0 10px rgba(240, 244, 247, 0.95), 0 0 2px rgba(240, 244, 247, 0.9); }
+.film--light .film__stage.is-on .film__stage-name, .film.is-bright .film__stage.is-on .film__stage-name { opacity: 1; }
+.film--light .film__track, .film.is-bright .film__track { background: color-mix(in srgb, currentColor 38%, transparent); box-shadow: 0 0 8px rgba(240, 244, 247, 0.9); }
+.film--light .film__skip, .film.is-bright .film__skip { opacity: 1; text-shadow: 0 0 10px rgba(240, 244, 247, 0.95), 0 0 2px rgba(240, 244, 247, 0.9); }
+.film--light .film__btn, .film.is-bright .film__btn { background: rgba(240, 244, 247, 0.55); }
 .film__track { position: relative; display: block; width: clamp(120px, 15vw, 240px); height: 2px; border-radius: 2px; background: color-mix(in srgb, currentColor 26%, transparent); overflow: hidden; transition: background-color 0.25s; }
 .film__track i { position: absolute; inset: 0; background: currentColor; transform-origin: left; transform: scaleX(0); }
 .film__stage.is-done .film__track i { transform: scaleX(1); }
