@@ -23,7 +23,7 @@ export interface Difference {
  */
 export const differenceCopy = {
   eyebrow: 'Key differences',
-  title: ['How is Hemisphere One', 'different?'],
+  title: ['How is Hemisphere', 'One different?'],
   lead: 'Six things that set a Hemisphere One building apart.',
   ours: 'Hemisphere One',
   others: 'Others',

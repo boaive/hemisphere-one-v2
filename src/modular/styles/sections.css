@@ -31,7 +31,8 @@
   justify-self: start;
 }
 .diff__title {
-  font-size: clamp(2.8rem, 1rem + 7.2vw, 7.75rem);
+  /* Sized for "How is Hemisphere One": a longer name than the source's, so it sits on two lines (data/difference.ts), not four. */
+  font-size: clamp(2.2rem, 0.6rem + 4.2vw, 5rem);
   font-weight: 640;
   font-stretch: 104%;
   line-height: 0.9;
