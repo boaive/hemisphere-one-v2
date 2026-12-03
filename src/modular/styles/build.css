@@ -1604,3 +1604,35 @@ html.is-cfg-full {
   .walk__stick { width: 84px; height: 84px; left: 12px; bottom: 46px; }
   .walk__knob { width: 36px; height: 36px; }
 }
+
+/* Phase 7: your designs in the assembler, and walking through the whole house */
+.cfg__view .cfg__walk { background: var(--btn); color: var(--btn-text); border-color: var(--btn); font-weight: 700; }
+.cfg__view .cfg__walk:disabled { opacity: 0.45; cursor: not-allowed; }
+.dsg { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
+.dsg__card { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.dsg__name { margin: 0 0 4px; font-weight: 700; font-size: 14px; }
+.dsg__name small { font-weight: 500; color: var(--mute); margin-left: 4px; }
+.dsg__use { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--text-2); margin-bottom: 6px; }
+.dsg__add { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 12px; color: var(--mute); }
+.dsg__add button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--text); background: var(--bg); }
+.dsg__add button:hover { border-color: var(--text); }
+.dsg__note { margin: 0 0 4px; font-size: 12px; line-height: 1.4; color: var(--mute); }
+.dsg__link { font-size: 12.5px; font-weight: 600; color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.dthumb { width: 112px; height: auto; display: block; background: #f6f4ee; border-radius: 8px; }
+.dthumb line { stroke-linecap: square; }
+.dthumb__outer { stroke: #1b2328; stroke-width: 0.2; }
+.dthumb__wall { stroke: #1b2328; stroke-width: 0.1; }
+.dthumb__win { stroke: #5aa7d6; stroke-width: 0.2; }
+
+.hwalk { position: fixed; inset: 0; z-index: 1000; background: #dfe7ea; }
+.hwalk--wait { display: grid; place-items: center; font-weight: 600; color: var(--text-2); }
+.hwalk canvas { touch-action: none; }
+.hwalk__bar { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 6px 6px 6px 16px; border-radius: 999px; background: rgba(252, 251, 246, 0.94); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); font-size: 13.5px; white-space: nowrap; max-width: calc(100vw - 24px); }
+.hwalk__floors { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--surface-2, #eceae3); }
+.hwalk__floors button { padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+.hwalk__floors button.is-on { background: var(--btn); color: var(--btn-text); }
+.hwalk__close { padding: 8px 16px; border-radius: 999px; background: var(--btn); color: var(--btn-text); font-weight: 700; font-size: 13px; }
+.hwalk__hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 7px 12px; border-radius: 999px; background: rgba(252, 251, 246, 0.9); font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+.hwalk__hint kbd { display: inline-block; min-width: 18px; padding: 1px 5px; margin: 0 1px; border-radius: 5px; border: 1px solid var(--line); background: #fff; font: 600 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
+.hwalk .walk__stick { bottom: 64px; left: 24px; }
+@media (max-width: 720px) { .hwalk__bar strong { display: none; } .hwalk__hint { white-space: normal; text-align: center; width: max-content; max-width: calc(100vw - 24px); } }

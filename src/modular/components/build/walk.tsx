@@ -13,6 +13,8 @@ export type { WalkInput } from './stick';
 export type Blocker = [number, number, number, number, number];
 export interface WalkStart { x: number; z: number; yaw: number; y?: number }
 
+/** walkers open now, the newest last: only the newest takes the keys (the planner's walk can still be on further up the page) */
+const walkers: object[] = [];
 const EYE = 1.6, R = 0.22, WALK = 1.5, RUN = 3, TURN = 1.8;
 
 /** pushes p out of every blocker it overlaps (a few passes, so corners settle) */
@@ -52,9 +54,11 @@ export function Walker({ blockers, start, bounds, input, floorY = 0 }: {
   useEffect(() => { pos.current.set(start.x, (start.y ?? floorY) + EYE, start.z); look.current.yaw = start.yaw; }, [start.x, start.z, start.yaw, start.y, floorY]);
 
   useEffect(() => {
+    const me = {}; walkers.push(me);
     const MOVE = ['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'];
     const kd = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest?.('input, select, textarea')) return;
+      if (walkers[walkers.length - 1] !== me) return;
       const k = e.key.toLowerCase(); if (!MOVE.includes(k)) return;
       e.preventDefault(); e.stopImmediatePropagation(); keys.current.add(k);
     };
@@ -75,6 +79,7 @@ export function Walker({ blockers, start, bounds, input, floorY = 0 }: {
     el.addEventListener('pointerdown', pd); el.addEventListener('pointermove', pm); el.addEventListener('pointerup', pu); el.addEventListener('pointercancel', pu);
     el.style.cursor = 'grab'; el.style.touchAction = 'none';
     return () => {
+      walkers.splice(walkers.indexOf(me), 1); keys.current.clear();
       removeEventListener('keydown', kd, true); removeEventListener('keyup', ku, true); removeEventListener('blur', blur);
       el.removeEventListener('pointerdown', pd); el.removeEventListener('pointermove', pm); el.removeEventListener('pointerup', pu); el.removeEventListener('pointercancel', pu);
       el.style.cursor = '';

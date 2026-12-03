@@ -249,6 +249,28 @@ function FloorText({ r, L, D, on }: { r: ReturnType<typeof roomsOf>[number]; L: 
   );
 }
 
+/** a block's floors, walls (cut round their doors and windows) and furniture, centred on its middle: for a placed shell */
+export function BlockBody({ t, b, H = 2.7, furnished = true }: { t: PlanId; b: BlockLayout; H?: number; furnished?: boolean }) {
+  const { L, D, step } = gridOf(t, b);
+  const rooms = useMemo(() => roomsOf(t, b), [t, b]);
+  const pieces = useMemo(() => wallPieces(t, b, H), [t, b, H]);
+  const items = useMemo(() => (furnished ? furnishPlan(t, b, rooms) : []), [furnished, t, b, rooms]);
+  return (
+    <>
+      {rooms.map((r) => r.cells.map(([cx, cz]) => {
+        const m = floorTexture(r.meta.floor).clone(); m.needsUpdate = true; m.repeat.set(step / TEX_M, step / TEX_M); m.offset.set((cx * step) / TEX_M, (cz * step) / TEX_M);
+        return (
+          <mesh key={`${r.key}${cx},${cz}`} position={[(cx + 0.5) * step - L / 2, 0.005, (cz + 0.5) * step - D / 2]} rotation-x={-Math.PI / 2} receiveShadow>
+            <planeGeometry args={[step, step]} /><meshStandardMaterial map={m} roughness={0.75} />
+          </mesh>
+        );
+      }))}
+      {pieces.map((w, i) => <WallMesh key={i} w={w} />)}
+      {items.map((it, i) => <Furniture key={i} it={it} L={L} D={D} />)}
+    </>
+  );
+}
+
 export default function Block3D(props: Block3DProps) {
   const { t, b } = props;
   const { L, D } = gridOf(t, b);

@@ -19,7 +19,10 @@ import {
   type Turn,
   type UnitSpec,
 } from '../../data/build';
-import { CELL, describe, floorName, totals, type Piece } from '../../build/model';
+import { CELL, check, describe, floorName, totals, type Piece } from '../../build/model';
+import { blocks as planner, useBlocks } from '../../build/block';
+import type { ShellType } from '../../data/build';
+import DesignThumb from './DesignThumb';
 import { estimate, formatPrice, quantities } from '../../build/price';
 import { loadRates, ratesVersion, useRates } from '../../build/rates';
 import { build, encode, presetLayout, useBuild } from '../../build/store';
@@ -32,6 +35,7 @@ import { requestEnquiry } from '../forms/prefill';
 import BuildPlan from './BuildPlan';
 
 const Scene = lazy(() => import('../../three/scenes/BuildScene'));
+const HouseWalk = lazy(() => import('./HouseWalk'));
 
 const SIDE_NAMES: { value: DeckSide; label: string }[] = [
   { value: 'auto', label: 'Auto' },
@@ -97,6 +101,8 @@ export default function Configurator() {
   /** A selected add-on, or the gallery and staircase that come with an upper floor. */
   const [piece, setPiece] = useState<Piece | null>(null);
   const [floor, setFloor] = useState(0);
+  const [walking, setWalking] = useState(false);
+  const designs = useBlocks((s) => s);
   const [status, setStatus] = useState('Choose a shell, then click the plot to place it. R rotates.');
   const [top, setTop] = useState(false);
   const [near, setNear] = useState(false);
@@ -183,6 +189,22 @@ export default function Configurator() {
       setFloor(spec.y);
     } else say(r.why);
   }, []);
+
+  /** one of the visitor's shell designs onto a floor: the ground takes the assembler's suggestion, an upper floor the first spot that stands on a shell */
+  const addTo = (t: ShellType, y: number) => {
+    if (y === 0) {
+      const r = build.add(t, turn);
+      if (r.ok) { say(`Your Shell ${t} design placed · Ground. Select it to rotate or move it.`); setFloor(0); } else say(r.why);
+      return;
+    }
+    const s = build.get();
+    for (const r of [turn, ((turn + 1) % 4) as Turn, ((turn + 2) % 4) as Turn, ((turn + 3) % 4) as Turn])
+      for (let z = 0; z < s.plot.z; z++) for (let x = 0; x < s.plot.x; x++) {
+        const spec: UnitSpec = { t, x, z, y, r };
+        if (check(s.units, spec, undefined, s.plot).ok) { pick(spec); return; }
+      }
+    say(`There is no room for a Shell ${t} on ${floorName(y)}: an upper floor stands on shells below it.`);
+  };
 
   const select = useCallback((id: number | null) => {
     setSelected(id);
@@ -598,6 +620,11 @@ export default function Configurator() {
 
   return (
     <div className={`cfg${full ? ' is-full' : ''}`} ref={root}>
+      {walking && (
+        <Suspense fallback={<div className="hwalk hwalk--wait">Building your house…</div>}>
+          <HouseWalk state={state} onClose={() => setWalking(false)} />
+        </Suspense>
+      )}
       <div className="cfg__main">
         <div
           className={`cfg__viewport${addOnTool ? ' is-placing' : ''}`}
@@ -730,6 +757,9 @@ export default function Configurator() {
             <button type="button" onClick={toggleTop} aria-pressed={top}>
               {top ? '3D view' : 'Top view'}
             </button>
+            <button type="button" className="cfg__walk" onClick={() => setWalking(true)} disabled={!units.length} title={units.length ? 'Walk through the house, shell by shell' : 'Place a shell first'}>
+              Walk through
+            </button>
             {!compact && (
               <button type="button" className="cfg__full" onClick={toggleFull} aria-pressed={full}>
                 <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -823,6 +853,43 @@ export default function Configurator() {
               </button>
             </div>
           </section>
+        )}
+
+        {group(
+          'Your designs',
+          'From the planner above',
+          <h3 className="cfg__h">Your designs <span className="cfg__tag">From the planner</span></h3>,
+          <>
+            <ul className="dsg">
+              {(['A', 'B'] as ShellType[]).map((k) => (
+                <li key={k} className="dsg__card">
+                  <DesignThumb t={k} b={designs[k]} />
+                  <div className="dsg__body">
+                    <p className="dsg__name">Shell {k} <small>{k === 'A' ? '6 × 3 m' : '3 × 3 m'}</small></p>
+                    <label className="dsg__use">
+                      <input type="checkbox" checked={designs[k].use} onChange={(e) => planner.setUse(k, e.target.checked)} />
+                      Inside every Shell {k}
+                    </label>
+                    <div className="dsg__add" role="group" aria-label={`Add a Shell ${k} to`}>
+                      <span>Add to</span>
+                      {Array.from({ length: Math.min(t.floors + (units.length ? 1 : 0), MAX_FLOORS) || 1 }, (_, y) => (
+                        <button key={y} type="button" onClick={() => addTo(k, y)}>{y === 0 ? 'Ground' : `Floor ${y}`}</button>
+                      ))}
+                    </div>
+                  </div>
+                </li>
+              ))}
+              <li className="dsg__card dsg__card--house">
+                <DesignThumb t="H" b={designs.H} />
+                <div className="dsg__body">
+                  <p className="dsg__name">House <small>{designs.H.L ?? 9} × {designs.H.D ?? 6} m</small></p>
+                  <p className="dsg__note">A single-block design. The house here is built from 3 m shells, so use your Shell A and Shell B designs to assemble it.</p>
+                  <a className="dsg__link" href="#block">Open the planner</a>
+                </div>
+              </li>
+            </ul>
+            <p className="cfg__note">Edit the designs in the planner above; every shell of that type here takes the change. Upper floors stand on the shells below.</p>
+          </>,
         )}
 
         {group(
