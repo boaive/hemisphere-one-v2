@@ -1576,3 +1576,13 @@ html.is-cfg-full {
 .blk__panhint { position: absolute; left: 12px; bottom: 12px; margin: 0; padding: 6px 10px; border-radius: 999px; background: rgba(251, 250, 246, 0.9); font-size: 12px; color: var(--text-2); pointer-events: none; }
 .blk__paper-hit { cursor: grab; }
 .blk__plan .blk__room rect { cursor: grab; } .blk__plan--room .blk__room rect, .blk__plan--view .blk__room rect { cursor: pointer; }
+
+/* Planner at 3 : 2 (taller, so the house draws bigger); one slim footer row: back · hint · next */
+.blk:not(.blk--full) .blk__plan { aspect-ratio: 3 / 2; height: auto; max-height: calc(100vh - 110px); }
+.blk:not(.blk--full) .blk__3dwrap { aspect-ratio: 3 / 2; height: auto; max-height: calc(100vh - 110px); }
+.blk__nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.blk__nav .blk__hint { margin: 0; font-size: 12.5px; line-height: 1.4; text-align: center; }
+@media (max-width: 720px) {
+  .blk__nav { grid-template-columns: auto auto; justify-content: space-between; }
+  .blk__nav .blk__hint { grid-column: 1 / -1; grid-row: 1; text-align: left; }
+}

@@ -457,10 +457,10 @@ export default function BlockEditor() {
             <span className="blk__keys"><kbd>V</kbd> move <kbd>W</kbd> walls <kbd>D</kbd> doors <kbd>N</kbd> windows <kbd>R</kbd> rooms <kbd>F</kbd> furniture <kbd>2</kbd>/<kbd>3</kbd> view <kbd>Del</kbd> remove <kbd>Ctrl Z</kbd> undo · wheel zoom · Space-drag pan</span>
           </div>
         )}
-        <p className="blk__hint">{TOOLS.find((x) => x.id === tool)!.hint}</p>
         <div className="blk__nav">
           {stepIdx > 0 ? <button onClick={() => go(STEP_UI[stepIdx - 1].id)}>← {STEP_UI[stepIdx - 1].label}</button> : <span />}
-          {stepIdx < STEP_UI.length - 1 && <button className="is-next" onClick={() => go(STEP_UI[stepIdx + 1].id)}>Next: {STEP_UI[stepIdx + 1].label} →</button>}
+          <p className="blk__hint">{TOOLS.find((x) => x.id === tool)!.hint}</p>
+          {stepIdx < STEP_UI.length - 1 ? <button className="is-next" onClick={() => go(STEP_UI[stepIdx + 1].id)}>Next: {STEP_UI[stepIdx + 1].label} →</button> : <span />}
         </div>
       </div>
 
