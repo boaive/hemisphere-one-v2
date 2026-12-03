@@ -923,3 +923,5 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .hdr::before { transition: opacity 0.45s var(--e-out), background 0.4s, border-color 0.4s; }
 .hdr--bare::before { opacity: 0; }
 .hdr--bare .hdr__nav, .hdr--bare .hdr__menu { text-shadow: 0 1px 14px rgba(0, 0, 0, 0.18); }
+/* no blur work at all while the header is bare over the film (backdrop blur over moving video is costly) */
+.hdr--bare::before { -webkit-backdrop-filter: none; backdrop-filter: none; }

@@ -161,12 +161,17 @@ export default function Showcase3D({ id }: { id: string }) {
   const time = useRef({ target: 0, now: 0 });
   const glow = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
+  // (2026-12-03) the room renders only while it is on screen: mounted early (near) so it is ready, but idle while the
+  // intro film plays above it, so the film never stutters
+  const [live, setLive] = useState(false);
   const [at, setAt] = useState({ i: 0, u: 0 });
   const total = J_LAST * PX_PER_STATION;
 
   useEffect(() => {
     const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: '60% 0px' });
     if (wrap.current) io.observe(wrap.current);
+    const io2 = new IntersectionObserver(([e]) => setLive(e.isIntersecting), { rootMargin: '0px' });
+    if (wrap.current) io2.observe(wrap.current);
     const onScroll = () => {
       const el = wrap.current; if (!el) return;
       const r = el.getBoundingClientRect();
@@ -174,7 +179,7 @@ export default function Showcase3D({ id }: { id: string }) {
       time.current.target = p * J_LAST;
     };
     onScroll(); addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll);
-    return () => { io.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); };
+    return () => { io.disconnect(); io2.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); };
   }, []);
 
   // Explore, as a match cut: the product's own view opens over the room with the product drawn exactly where, as large
@@ -214,7 +219,7 @@ export default function Showcase3D({ id }: { id: string }) {
     <section ref={wrap} id={id} className="show3d" data-theme="dark" style={{ height: `calc(${Math.round(total)}px + 100svh)` }} aria-label="Product showcase">
       <div className="show3d__sticky">
         {near && (
-          <Canvas className="show3d__canvas" dpr={[1, 1.6]} gl={{ antialias: true, powerPreference: 'high-performance' }}
+          <Canvas className="show3d__canvas" frameloop={live ? 'always' : 'never'} dpr={[1, 1.6]} gl={{ antialias: true, powerPreference: 'high-performance' }}
             onCreated={({ gl }) => { gl.toneMapping = THREE.AgXToneMapping; gl.outputColorSpace = THREE.SRGBColorSpace; }}>
             <color attach="background" args={['#070b0e']} />
             <fog attach="fog" args={['#0b1217', 13, 38]} />
@@ -869,13 +874,13 @@ useGLTF.preload('/home/showcase/showcase.glb', '/draco/');
  */
 // (2026-12-03) the frames hang on an arc round a point in front of the camera, so the row curves round the view like
 // a panorama; low enough that the title above never touches them
-const FIN = { w: 1.9, h: 2.5, gap: 0.62, y: 1.78, b: 0.09, pivot: 5, r: 8.2 };
+const FIN = { w: 2.3, h: 1.75, gap: 0.45, y: 1.85, b: 0.08, pivot: 3.7, r: 9.5 };   // landscape: each set shows whole
 function Finale({ g, onPick }: { g: React.RefObject<THREE.Group>; onPick: (id: Id) => void }) {
   const pics = useTexture(SHOW.map((s) => s.stage ?? '/home/stages/h1.webp'));
   useMemo(() => pics.forEach((t) => {
-    // cover-crop the 16:9 stills into the portrait frame
-    t.colorSpace = THREE.SRGBColorSpace; const r = (FIN.w / FIN.h) / (16 / 9);
-    t.repeat.set(r, 1); t.offset.set((1 - r) / 2, 0); t.anisotropy = 8; t.needsUpdate = true;
+    // cover-crop the 16:9 stills into the frame, dropping the dark ceiling band at the top so the set fills it
+    t.colorSpace = THREE.SRGBColorSpace; const ry = 0.86, rx = (FIN.w / FIN.h) * (ry * 9 / 16);
+    t.repeat.set(rx, ry); t.offset.set((1 - rx) / 2, 0.02); t.anisotropy = 8; t.needsUpdate = true;
   }), [pics]);
   const labels = useMemo(() => SHOW.map((s, i) => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d')!;
@@ -899,14 +904,13 @@ function Finale({ g, onPick }: { g: React.RefObject<THREE.Group>; onPick: (id: I
               <group position={[0, FIN.y + (on ? 0.06 : 0), FIN.r]} rotation-y={Math.PI}
                 onPointerOver={(e) => { e.stopPropagation(); setHover(i); }} onPointerOut={() => setHover((h) => (h === i ? -1 : h))}
                 onClick={(e) => { e.stopPropagation(); onPick(ORDER[i]); }}>
-                {/* the frame: dark wood, a hairline of gold round the picture, wires up into the dark */}
+                {/* the frame: dark wood round the picture, wires up into the dark */}
                 <mesh position-z={-0.05}><boxGeometry args={[FIN.w + FIN.b * 2, FIN.h + FIN.b * 2, 0.08]} /><meshStandardMaterial color="#1d1915" roughness={0.55} metalness={0.2} /></mesh>
-                <mesh position-z={-0.004}><planeGeometry args={[FIN.w + 0.03, FIN.h + 0.03]} /><meshBasicMaterial color={on ? '#fcd301' : '#8a7432'} toneMapped={false} /></mesh>
                 <mesh><planeGeometry args={[FIN.w, FIN.h]} /><meshBasicMaterial map={pics[i]} color={on ? '#ffffff' : '#d4d4d4'} toneMapped={false} fog={false} /></mesh>
-                {[-0.55, 0.55].map((wx) => (
+                {[-0.75, 0.75].map((wx) => (
                   <mesh key={wx} position={[wx, FIN.h / 2 + 3, -0.05]}><cylinderGeometry args={[0.006, 0.006, 6, 6]} /><meshBasicMaterial color="#5a554c" /></mesh>
                 ))}
-                <mesh position={[0, -FIN.h / 2 - 0.38, 0]}><planeGeometry args={[2.3, 0.575]} /><meshBasicMaterial map={labels[i]} transparent toneMapped={false} depthWrite={false} fog={false} /></mesh>
+                <mesh position={[0, -FIN.h / 2 - 0.36, 0]}><planeGeometry args={[2.3, 0.575]} /><meshBasicMaterial map={labels[i]} transparent toneMapped={false} depthWrite={false} fog={false} /></mesh>
               </group>
             </group>
           );
