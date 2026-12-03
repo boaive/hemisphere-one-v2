@@ -23,6 +23,7 @@ import { CELL, check, describe, floorName, totals, type Piece } from '../../buil
 import { blocks as planner, useBlocks } from '../../build/block';
 import type { ShellType } from '../../data/build';
 import DesignThumb from './DesignThumb';
+import OrderSheet from './OrderSheet';
 import { estimate, formatPrice, quantities } from '../../build/price';
 import { loadRates, ratesVersion, useRates } from '../../build/rates';
 import { build, encode, presetLayout, useBuild } from '../../build/store';
@@ -102,6 +103,7 @@ export default function Configurator() {
   const [piece, setPiece] = useState<Piece | null>(null);
   const [floor, setFloor] = useState(0);
   const [walking, setWalking] = useState(false);
+  const [ordering, setOrdering] = useState(false);
   const designs = useBlocks((s) => s);
   const [status, setStatus] = useState('Choose a shell, then click the plot to place it. R rotates.');
   const [top, setTop] = useState(false);
@@ -329,7 +331,8 @@ export default function Configurator() {
     say(`${presets.find((p) => p.id === id)?.name} loaded. Change anything.`);
   };
 
-  const quote = () => {
+  /** the enquiry, prefilled; the order sheet hands its own message (the house, the cost, the route) */
+  const quote = (order?: unknown) => {
     const s = build.get();
     const names = s.addOnMode === 'manual' ? [...new Set(s.manual.map((m) => manualKinds.find((k) => k.id === m.k)?.name))] : s.addOns.map((a) => addOnInfo[a].name);
     const shell = shellFinishes.find((f) => f.id === s.shell)?.name;
@@ -342,7 +345,8 @@ export default function Configurator() {
     requestEnquiry({
       category: 'Modular Home',
       build: s.units.length ? { link, quantities: counted, total: price.total, pricingVersion: ratesVersion() } : undefined,
-      message: s.units.length
+      message: typeof order === 'string' ? `${order}\n\n${link}`
+        : s.units.length
         ? `My configuration: ${describe(s.units)}.\nPlot: ${s.plot.x * CELL} m × ${s.plot.z * CELL} m.\nFoundation: ${foundation}.\nAdd-ons: ${names.length ? names.join(', ') : 'none'}.\nFinish (indicative): ${shell} shell, ${deck} deck, ${trim} trim.\nEstimate shown (indicative, excl. GST): ${formatPrice(price.total)}.\n${link}\n\nSite location: `
         : 'I would like to discuss a modular home.\n\nSite location: ',
     });
@@ -620,6 +624,7 @@ export default function Configurator() {
 
   return (
     <div className={`cfg${full ? ' is-full' : ''}`} ref={root}>
+      {ordering && <OrderSheet state={state} price={price} onClose={() => setOrdering(false)} onRequest={(m) => { setOrdering(false); quote(m); }} />}
       {walking && (
         <Suspense fallback={<div className="hwalk hwalk--wait">Building your house…</div>}>
           <HouseWalk state={state} onClose={() => setWalking(false)} />
@@ -1075,7 +1080,10 @@ export default function Configurator() {
         )}
 
         <div className="cfg__cta">
-          <a className="btn" href="/#enquire-modular" onClick={quote}>
+          <button type="button" className="btn" onClick={() => setOrdering(true)} disabled={!units.length}>
+            Order and ship
+          </button>
+          <a className="btn btn--ghost" href="/#enquire-modular" onClick={quote}>
             Request a quote
           </a>
           <a className="btn btn--ghost btn--down" href="#your-house">
