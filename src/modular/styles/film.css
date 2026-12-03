@@ -2787,3 +2787,9 @@ button.film__tag:focus-visible::before {
   }
 
 }
+
+/* (2026-12-03) the opening's words a size smaller on wide screens: the headline and its line no longer crowd the scene */
+@media (min-width: 901px) {
+  .film--hero .film__title { font-size: clamp(2.2rem, 0.9rem + 3.4vw, 4.3rem); }
+  .film--hero .film__body { font-size: clamp(0.98rem, 0.92rem + 0.22vw, 1.12rem); max-width: 28rem; }
+}

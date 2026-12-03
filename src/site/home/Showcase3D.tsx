@@ -1,6 +1,6 @@
 import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer, MeshReflectorMaterial, Sparkles, useGLTF } from '@react-three/drei';
+import { Environment, Lightformer, MeshReflectorMaterial, Sparkles, useGLTF, useTexture } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette, Noise } from '@react-three/postprocessing';
 import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
@@ -30,6 +30,10 @@ type Id = (typeof ORDER)[number];
 // after the last station comes round to H1 again. Two places face each other across the room; station k stands in
 // place k % 2, and only the station in front and the one behind it are set at any time.
 const J_END = ORDER.length;
+// (2026-12-03) the last turn no longer comes round to H1: it comes to the finale, all five products framed side by
+// side on the far wall, and the journey ends there after a short push in
+const FINALE = ORDER.length;                                   // the finale's visit
+const J_LAST = FINALE + 0.34;
 const HOLD = 0.62;                                             // of each station's unit; the rest is the turn
 const PX_PER_STATION = 3000;                                   // of scroll
 // as authored for the straight gallery (tools/stage/gallery.py): the camera holds 10.9 m in front of a station's
@@ -148,8 +152,8 @@ const TURN: Record<Id, number> = { h1: -32, formwork: -24, rtarium: -24, premix:
 
 /** where we are on the journey: the station, its local progress through the hold (0..1; beyond it while turning) */
 function stationAt(J: number) {
-  const k = Math.floor(J + (1 - HOLD) / 2);                     // the visit (5 is H1 again, after the last turn)
-  return { i: k % ORDER.length, u: (J - k) / HOLD };
+  const k = Math.floor(J + (1 - HOLD) / 2);                     // the visit (5 is the finale, after the last turn)
+  return { i: Math.min(k, FINALE), u: (J - k) / HOLD };
 }
 
 export default function Showcase3D({ id }: { id: string }) {
@@ -158,7 +162,7 @@ export default function Showcase3D({ id }: { id: string }) {
   const glow = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [at, setAt] = useState({ i: 0, u: 0 });
-  const total = J_END * PX_PER_STATION;
+  const total = J_LAST * PX_PER_STATION;
 
   useEffect(() => {
     const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: '60% 0px' });
@@ -167,7 +171,7 @@ export default function Showcase3D({ id }: { id: string }) {
       const el = wrap.current; if (!el) return;
       const r = el.getBoundingClientRect();
       const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
-      time.current.target = p * J_END;
+      time.current.target = p * J_LAST;
     };
     onScroll(); addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll);
     return () => { io.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); };
@@ -202,8 +206,9 @@ export default function Showcase3D({ id }: { id: string }) {
     return () => removeEventListener('popstate', fromHash);
   }, []);
 
-  const s = SHOW[at.i];
-  const vis = (at.u > -0.12 && at.u < 1.1) && !detail;          // the station's words show through its hold
+  const fin = at.i >= FINALE;
+  const s = SHOW[Math.min(at.i, SHOW.length - 1)];
+  const vis = (fin ? at.u > -0.12 : at.u > -0.12 && at.u < 1.1) && !detail;   // the station's words show through its hold
   const go = (e: React.MouseEvent) => { e.preventDefault(); open(ORDER[at.i]); };
   return (
     <section ref={wrap} id={id} className="show3d" data-theme="dark" style={{ height: `calc(${Math.round(total)}px + 100svh)` }} aria-label="Product showcase">
@@ -214,7 +219,7 @@ export default function Showcase3D({ id }: { id: string }) {
             <color attach="background" args={['#070b0e']} />
             <fog attach="fog" args={['#0b1217', 13, 38]} />
             <Suspense fallback={null}>
-              <Room time={time} measure={measure} onStation={setAt} glow={glow} burst={burst} exploring={detail?.id ?? null} />
+              <Room time={time} measure={measure} onStation={setAt} glow={glow} burst={burst} exploring={detail?.id ?? null} onPick={open} />
             </Suspense>
             {/* (2026-12-03) the grade: contact shadows (AO) ground the models, a soft bloom on the screens and light lines,
                 AgX, then a vignette and a fine grain */}
@@ -230,16 +235,28 @@ export default function Showcase3D({ id }: { id: string }) {
         <div className="show__scrim" aria-hidden="true" />
         <div ref={glow} className="show3d__turn" aria-hidden="true" />
         <div className={`show3d__copy ${vis ? 'is-on' : ''}`} aria-live="polite">
-          <div className="show__head">
-            <p className="show__kicker"><span>{String(at.i + 1).padStart(2, '0')} / {String(SHOW.length).padStart(2, '0')}</span>{s.family}</p>
-            <h2 className="show__title">{s.name}</h2>
-          </div>
-          <div className="show__foot">
-            <p className="show__line">{s.line}</p>
-            <a className="show__cta" href={`#/explore/${ORDER[at.i]}`} onClick={go}>
-              Explore <span aria-hidden="true">→</span>
-            </a>
-          </div>
+          {fin ? (
+            <>
+              <div className="show__head">
+                <p className="show__kicker">Products and services</p>
+                <h2 className="show__title">Under one roof</h2>
+              </div>
+              <div className="show__foot"><p className="show__line">All five, side by side. Choose a frame to explore it.</p></div>
+            </>
+          ) : (
+            <>
+              <div className="show__head">
+                <p className="show__kicker"><span>{String(at.i + 1).padStart(2, '0')} / {String(SHOW.length).padStart(2, '0')}</span>{s.family}</p>
+                <h2 className="show__title">{s.name}</h2>
+              </div>
+              <div className="show__foot">
+                <p className="show__line">{s.line}</p>
+                <a className="show__cta" href={`#/explore/${ORDER[at.i]}`} onClick={go}>
+                  Explore <span aria-hidden="true">→</span>
+                </a>
+              </div>
+            </>
+          )}
         </div>
       </div>
       {detail && <ShowcaseDetail key={detail.id} service={SHOW[ORDER.indexOf(detail.id)]} index={ORDER.indexOf(detail.id)} total={ORDER.length} make={MAKE[detail.id]} from={detail.from} onClose={() => close()} onOpenPage={(href) => { close(true); history.replaceState(null, '', location.pathname); navigate(href); }} />}
@@ -251,7 +268,7 @@ export default function Showcase3D({ id }: { id: string }) {
 function unmirror(t: THREE.Texture) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; t.needsUpdate = true; return t; }
 
 type Ease = React.MutableRefObject<{ target: number; now: number }>;
-function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease; measure: React.MutableRefObject<(() => From | null) | null>; onStation: (s: { i: number; u: number }) => void; glow: React.RefObject<HTMLDivElement>; burst: React.MutableRefObject<((id: Id) => boolean) | null>; exploring: Id | null }) {
+function Room({ time, measure, onStation, glow, burst, exploring, onPick }: { onPick: (id: Id) => void; time: Ease; measure: React.MutableRefObject<(() => From | null) | null>; onStation: (s: { i: number; u: number }) => void; glow: React.RefObject<HTMLDivElement>; burst: React.MutableRefObject<((id: Id) => boolean) | null>; exploring: Id | null }) {
   // where the workers stand to work on a product (named ANCHOR_<key> in the product, or made here)
   const anchors = useMemo(() => new Map<string, THREE.Object3D>(), []);
   const { scene } = useGLTF('/home/showcase/showcase.glb', '/draco/');
@@ -481,24 +498,28 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
   const drumMat = useRef<THREE.MeshBasicMaterial>(null);
   const floorMat = useRef<THREE.MeshStandardMaterial & { color: THREE.Color }>(null) as React.MutableRefObject<any>;
   const themes = useMemo(() => ORDER.map((id) => ({ floor: new THREE.Color(THEME[id].floor), wall: new THREE.Color(THEME[id].wall), fog: new THREE.Color(THEME[id].fog) })), []);
+  const finTheme = useMemo(() => ({ floor: new THREE.Color('#e9e2d2'), wall: new THREE.Color('#3a352c'), fog: new THREE.Color('#100f0c') }), []);
+  const finale = useRef<THREE.Group>(null);
   const tc = useMemo(() => new THREE.Color(), []);
   const rim = useRef<THREE.DirectionalLight>(null);
   useFrame((_, dt) => {
     const T = time.current;
     T.now += (T.target - T.now) * (1 - Math.exp(-dt * 5.5));          // the ~1 s glide after scrolling stops
     // the camera: in the middle of the room, orbiting the station in front, turning round to the next
-    const J = Math.min(J_END, Math.max(0, T.now));
+    const J = Math.min(J_LAST, Math.max(0, T.now));
     const turn = poseAt(J, cam3.pos, cam3.look);
     // set the room: the station in front (visit c) and the next one behind; the rest are put away
     const c = Math.floor(J), n = ORDER.length;
     rings.forEach((r, k) => {
       const v = k === c % n ? c : k === (c + 1) % n ? c + 1 : -1;
-      r.outer.visible = v >= 0; if (v >= 0) setPlace(r, v % 2);
+      r.outer.visible = v >= 0 && v < FINALE; if (r.outer.visible) setPlace(r, v % 2);
     });
+    if (finale.current) finale.current.visible = c + 1 >= FINALE;
     for (const w of walls.current) if (rings[w.i].outer.visible && w.v.readyState >= 2) drawWall(w);
     // the room takes the colours of the station in front, cross-fading through the turn to the next
     {
-      const a = themes[c % n], b = themes[(c + 1) % n], f = THREE.MathUtils.smoothstep(J - c, 0.31, 0.69);
+      const th = (v: number) => (v >= FINALE ? finTheme : themes[v % n]);
+      const a = th(c), b = th(c + 1), f = THREE.MathUtils.smoothstep(J - c, 0.31, 0.69);
       if (floorMat.current) floorMat.current.color.copy(a.floor).lerp(b.floor, f);
       if (drumMat.current) drumMat.current.color.copy(a.wall).lerp(b.wall, f);
       if (rim.current) rim.current.color.copy(a.floor).lerp(b.floor, f);
@@ -555,6 +576,7 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
         </mesh>
       )}
       <Workers anchors={anchors} rings={rings} />
+      <Finale g={finale} onPick={onPick} />
       <Cinema rings={rings} />      {/* light for the live products only (the room is baked) */}
       <hemisphereLight args={['#ffffff', '#2b3238', 0.9]} />
       <directionalLight position={[-6, 9, -6]} intensity={2.4} color="#fff6e8" />
@@ -839,3 +861,54 @@ function Workers({ anchors, rings }: { anchors: Map<string, THREE.Object3D>; rin
 }
 
 useGLTF.preload('/home/showcase/showcase.glb', '/draco/');
+
+/**
+ * (2026-12-03) The finale: after the last station the camera turns once more, to the five products framed side by
+ * side on the far wall (the place opposite Chemicals), each with its name under it; a frame opens its Explore view.
+ * Sized to fit the authored lens's width with room either side, so the frames never crowd or overlap.
+ */
+const FIN = { w: 2.1, h: 2.8, gap: 0.66, y: 2.15, z: 2.2, b: 0.09 };
+function Finale({ g, onPick }: { g: React.RefObject<THREE.Group>; onPick: (id: Id) => void }) {
+  const pics = useTexture(SHOW.map((s) => s.stage ?? '/home/stages/h1.webp'));
+  useMemo(() => pics.forEach((t) => {
+    // cover-crop the 16:9 stills into the portrait frame
+    t.colorSpace = THREE.SRGBColorSpace; const r = (FIN.w / FIN.h) / (16 / 9);
+    t.repeat.set(r, 1); t.offset.set((1 - r) / 2, 0); t.anisotropy = 8; t.needsUpdate = true;
+  }), [pics]);
+  const labels = useMemo(() => SHOW.map((s, i) => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d')!;
+    x.textAlign = 'center'; x.fillStyle = 'rgba(236, 230, 216, 0.62)'; x.font = '600 38px "Helvetica Neue", Arial, sans-serif';
+    x.fillText(`${String(i + 1).padStart(2, '0')} · ${s.family.toUpperCase()}`.split('').join(String.fromCharCode(8202)), 512, 84);
+    x.fillStyle = '#f2ede2'; x.font = '500 82px "Helvetica Neue", Arial, sans-serif'; x.fillText(s.name, 512, 190);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  }), []);
+  const [hover, setHover] = useState(-1);
+  useEffect(() => { document.body.style.cursor = hover >= 0 ? 'pointer' : ''; return () => { document.body.style.cursor = ''; }; }, [hover]);
+  const span = SHOW.length * FIN.w + (SHOW.length - 1) * FIN.gap;
+  return (
+    // the place opposite the last station (place 1), facing the middle; local +z after the half turn faces the camera
+    <group ref={g} visible={false} position={[0, 0, -R0]} rotation-y={Math.PI}>
+      <group position-z={FIN.z} rotation-y={Math.PI}>
+        {SHOW.map((s, i) => {
+          const x = -span / 2 + FIN.w / 2 + i * (FIN.w + FIN.gap), on = hover === i;
+          return (
+            <group key={s.id} position={[x, FIN.y + (on ? 0.06 : 0), 0]}
+              onPointerOver={(e) => { e.stopPropagation(); setHover(i); }} onPointerOut={() => setHover((h) => (h === i ? -1 : h))}
+              onClick={(e) => { e.stopPropagation(); onPick(ORDER[i]); }}>
+              {/* the frame: dark wood, a hairline of gold round the picture, wires up into the dark */}
+              <mesh position-z={-0.05}><boxGeometry args={[FIN.w + FIN.b * 2, FIN.h + FIN.b * 2, 0.08]} /><meshStandardMaterial color="#1d1915" roughness={0.55} metalness={0.2} /></mesh>
+              <mesh position-z={-0.004}><planeGeometry args={[FIN.w + 0.03, FIN.h + 0.03]} /><meshBasicMaterial color={on ? '#fcd301' : '#8a7432'} toneMapped={false} /></mesh>
+              <mesh><planeGeometry args={[FIN.w, FIN.h]} /><meshBasicMaterial map={pics[i]} color={on ? '#ffffff' : '#d4d4d4'} toneMapped={false} fog={false} /></mesh>
+              {[-0.55, 0.55].map((wx) => (
+                <mesh key={wx} position={[wx, FIN.h / 2 + 3, -0.05]}><cylinderGeometry args={[0.006, 0.006, 6, 6]} /><meshBasicMaterial color="#5a554c" /></mesh>
+              ))}
+              <mesh position={[0, -FIN.h / 2 - 0.42, 0]}><planeGeometry args={[2.4, 0.6]} /><meshBasicMaterial map={labels[i]} transparent toneMapped={false} depthWrite={false} fog={false} /></mesh>
+            </group>
+          );
+        })}
+        {/* a gold line on the floor under the row */}
+        <mesh position={[0, 0.006, 0.9]} rotation-x={-Math.PI / 2}><planeGeometry args={[span + 0.8, 0.025]} /><meshBasicMaterial color="#fcd301" toneMapped={false} /></mesh>
+      </group>
+    </group>
+  );
+}
