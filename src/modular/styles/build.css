@@ -1315,16 +1315,16 @@ html.is-cfg-full {
 .blk__grid { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--mute); padding: 0 6px; }
 .blk__grid select { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; }
 .blk__plan { width: 100%; height: auto; display: block; background: var(--bg); border-radius: 18px; touch-action: none; user-select: none; }
-.blk__gline { stroke: var(--line-strong); stroke-width: 0.012; stroke-dasharray: 0.06 0.06; }
+.blk__gline { stroke: rgba(15, 26, 32, 0.22); stroke-width: 0.01; stroke-dasharray: 0.05 0.07; pointer-events: none; }
 .blk__room rect { stroke: none; }
 .blk__plan--rooms .blk__room { cursor: pointer; }
 .blk__room.is-sel rect { filter: brightness(0.94); }
-.blk__shell { fill: none; stroke: var(--ink); stroke-width: 0.2; }
+.blk__shell { fill: none; stroke: #111; stroke-width: 0.2; }
 .blk__front { stroke: var(--accent-line); stroke-width: 0.06; stroke-linecap: round; }
-.blk__wall { stroke: var(--ink); stroke-width: 0.12; stroke-linecap: square; }
+.blk__wall { stroke: #111; stroke-width: 0.14; stroke-linecap: square; }
 .blk__door { fill: none; stroke: var(--ink); stroke-width: 0.025; }
-.blk__win line { stroke: var(--bg); stroke-width: 0.22; }
-.blk__win .blk__win-glass { stroke: #6aa7d8; stroke-width: 0.07; }
+.blk__win line { stroke: #fff; stroke-width: 0.205; }
+.blk__win .blk__win-glass { stroke: #5f6b73; stroke-width: 0.015; }
 .blk__win text { font-weight: 700; font-size: 0.2px; fill: #2e6f9e; text-anchor: middle; }
 .blk__fix { fill: rgba(255, 255, 255, 0.55); stroke: var(--text-2); stroke-width: 0.02; pointer-events: none; }
 .blk__label { pointer-events: none; }
@@ -1362,3 +1362,10 @@ html.is-cfg-full {
 @media (max-width: 900px) {
   .blk { grid-template-columns: 1fr; }
 }
+.blk__band { stroke-width: 0.1; pointer-events: none; }
+.blk__furniture { pointer-events: none; }
+.blk__label text { paint-order: stroke; stroke: rgba(255, 255, 255, 0.85); stroke-width: 0.05px; }
+.blk__3dwrap { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #efece4; }
+.blk__3d { position: absolute !important; inset: 0; }
+.blk__3dwait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); font-size: 14px; }
+.blk__3dhint { position: absolute; left: 14px; bottom: 12px; margin: 0; font-size: 12px; color: var(--text-2); background: rgba(252, 251, 246, 0.85); padding: 6px 10px; border-radius: 999px; }

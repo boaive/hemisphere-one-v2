@@ -3,12 +3,16 @@
  * drag along a line to draw several); doors go in partitions, windows (T1-T4) on the outer walls; the rooms the walls
  * make get a type, a wall colour and a floor. The house below is then built from this block (build/block.ts).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { ShellType } from '../../data/build';
 import {
-  FLOORS, ROOM_TYPES, STEPS, WALL_COLOURS, WINDOWS, allSegments, blocks, colourHex, gridOf, isOuter, roomsOf, segEnds, useBlocks,
+  FLOORS, ROOM_TYPES, STEPS, WALL_COLOURS, WINDOWS, allSegments, blocks, cellRooms, colourHex, furnish, gridOf, isOuter, roomsOf, segEnds, useBlocks,
   type Room, type WinType,
 } from '../../build/block';
+import { FloorPatterns, Piece } from './blockArt';
+
+// the 3D view (three.js) loads only when it is opened
+const Block3D = lazy(() => import('./Block3D'));
 
 type Tool = 'wall' | 'door' | 'window' | 'rooms';
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
@@ -23,6 +27,7 @@ export default function BlockEditor() {
   const [shell, setShell] = useState<ShellType>('A');
   const [tool, setTool] = useState<Tool>('wall');
   const [sel, setSel] = useState<string | null>(null);
+  const [view, setView] = useState<'2d' | '3d'>('2d');
   const b = useBlocks((s) => s[shell]);
   useBlocks((s) => s.rev);
   const { L, D, step } = gridOf(shell, b.step);
@@ -31,6 +36,19 @@ export default function BlockEditor() {
   const walls = useMemo(() => new Set(b.walls), [b.walls]);
   const doors = useMemo(() => new Set(b.doors), [b.doors]);
   const room = rooms.find((r) => r.key === sel) ?? null;
+  const items = useMemo(() => rooms.flatMap(furnish), [rooms]);
+  // each room's wall colour as a band along the inside of its walls
+  const bands = useMemo(() => {
+    const by = cellRooms(rooms); const out: { x1: number; y1: number; x2: number; y2: number; c: string }[] = []; const e = 0.05;
+    for (const r of rooms) for (const [x, z] of r.cells) {
+      const c = colourHex(r.meta.colour); const same = (qx: number, qz: number) => by.get(`${qx},${qz}`) === r;
+      if (!same(x, z - 1) && !doors.has(`h,${x},${z}`)) out.push({ x1: x * step, y1: z * step + e, x2: (x + 1) * step, y2: z * step + e, c });
+      if (!same(x, z + 1) && !doors.has(`h,${x},${z + 1}`)) out.push({ x1: x * step, y1: (z + 1) * step - e, x2: (x + 1) * step, y2: (z + 1) * step - e, c });
+      if (!same(x - 1, z) && !doors.has(`v,${x},${z}`)) out.push({ x1: x * step + e, y1: z * step, x2: x * step + e, y2: (z + 1) * step, c });
+      if (!same(x + 1, z) && !doors.has(`v,${x + 1},${z}`)) out.push({ x1: (x + 1) * step - e, y1: z * step, x2: (x + 1) * step - e, y2: (z + 1) * step, c });
+    }
+    return out;
+  }, [rooms, step, doors]);
 
   // drag-to-draw: the first segment decides add or remove, the rest follow while the pointer is down
   const drag = useRef<null | boolean>(null);
@@ -68,9 +86,14 @@ export default function BlockEditor() {
               </button>
             ))}
           </div>
+          <div className="blk__seg" role="group" aria-label="View">
+            {(['2d', '3d'] as const).map((v) => (
+              <button key={v} className={view === v ? 'is-on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{v.toUpperCase()}</button>
+            ))}
+          </div>
           <div className="blk__seg" role="group" aria-label="Tool">
             {TOOLS.map((x) => (
-              <button key={x.id} className={tool === x.id ? 'is-on' : ''} aria-pressed={tool === x.id} onClick={() => setTool(x.id)}>{x.label}</button>
+              <button key={x.id} className={view === '2d' && tool === x.id ? 'is-on' : ''} aria-pressed={tool === x.id} onClick={() => { setTool(x.id); setView('2d'); }}>{x.label}</button>
             ))}
           </div>
           <div className="blk__seg blk__seg--quiet">
@@ -85,17 +108,28 @@ export default function BlockEditor() {
           </div>
         </div>
 
+        {view === '3d' ? (
+          <div className="blk__3dwrap">
+            <Suspense fallback={<div className="blk__3dwait">Building the 3D view…</div>}>
+              <Block3D t={shell} b={b} />
+            </Suspense>
+            <p className="blk__3dhint">Drag to look around · scroll to zoom · edit in 2D</p>
+          </div>
+        ) : (
         <svg className={`blk__plan blk__plan--${tool}`} viewBox={`${-pad} ${-pad} ${L + 2 * pad} ${D + 2 * pad}`} role="group"
           aria-label={`Floor plan of Shell ${shell}, ${L} by ${D} metres, grid every ${step} metres: ${rooms.length} room${rooms.length === 1 ? '' : 's'}`}>
-          {/* rooms: each a field of its wall colour; clickable with the Rooms tool */}
+          <FloorPatterns />
+          {/* rooms: their floor finish; clickable with the Rooms tool */}
           {rooms.map((r) => (
             <g key={r.key} className={`blk__room ${sel === r.key ? 'is-sel' : ''}`} onClick={() => { if (tool === 'rooms') setSel(r.key); }}>
-              {r.cells.map(([x, z]) => <rect key={`${x},${z}`} x={x * step} y={z * step} width={step} height={step} fill={colourHex(r.meta.colour)} />)}
+              {r.cells.map(([x, z]) => <rect key={`${x},${z}`} x={x * step - 0.002} y={z * step - 0.002} width={step + 0.004} height={step + 0.004} fill={`url(#flr-${r.meta.floor})`} />)}
             </g>
           ))}
+          {/* each room's wall colour, along the inside of its walls */}
+          {bands.map((l, i) => <line key={`b${i}`} className="blk__band" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.c} />)}
           {/* the grid lines */}
           {segs.map((k) => { const [x1, y1, x2, y2] = segEnds(k, step); return <line key={`g${k}`} className="blk__gline" x1={x1} y1={y1} x2={x2} y2={y2} />; })}
-          {rooms.map((r) => <Fixtures key={`f${r.key}`} room={r} />)}
+          <g className="blk__furniture" aria-hidden="true">{items.map((it, i) => <Piece key={i} it={it} />)}</g>
           {/* the shell's outer walls, with their windows; the glazed front is z = D */}
           <rect className="blk__shell" x={0} y={0} width={L} height={D} />
           <line className="blk__front" x1={0.2} y1={D + 0.16} x2={L - 0.2} y2={D + 0.16} />
@@ -148,6 +182,7 @@ export default function BlockEditor() {
             <text className="blk__frontlabel" x={L / 2} y={D + 0.52}>Glazed front</text>
           </g>
         </svg>
+        )}
         <p className="blk__hint">{TOOLS.find((x) => x.id === tool)!.hint}</p>
       </div>
 
@@ -193,38 +228,4 @@ export default function BlockEditor() {
       </aside>
     </div>
   );
-}
-
-/** what a bathroom or kitchen holds, drawn in the room's bounding box */
-function Fixtures({ room }: { room: Room }) {
-  const [x0, z0, x1, z1] = room.box; const w = x1 - x0, d = z1 - z0;
-  if (room.meta.type === 'Bathroom' && w >= 1 && d >= 1) {
-    return (
-      <g className="blk__fix" aria-hidden="true">
-        <rect x={x0 + 0.12} y={z0 + 0.12} width={0.4} height={0.55} rx={0.12} />
-        <ellipse cx={x0 + 0.32} cy={z0 + 0.52} rx={0.17} ry={0.2} />
-        <rect x={x1 - 0.62} y={z0 + 0.12} width={0.5} height={0.38} rx={0.06} />
-        <rect x={x1 - 0.95} y={z1 - 0.95} width={0.83} height={0.83} />
-        <line x1={x1 - 0.95} y1={z1 - 0.95} x2={x1 - 0.12} y2={z1 - 0.12} /><line x1={x1 - 0.12} y1={z1 - 0.95} x2={x1 - 0.95} y2={z1 - 0.12} />
-      </g>
-    );
-  }
-  if (room.meta.type === 'Kitchen' && w >= 1.2) {
-    return (
-      <g className="blk__fix" aria-hidden="true">
-        <rect x={x0 + 0.06} y={z0 + 0.06} width={w - 0.12} height={0.6} />
-        <circle cx={x0 + w * 0.3} cy={z0 + 0.36} r={0.12} /><circle cx={x0 + w * 0.3 + 0.3} cy={z0 + 0.36} r={0.12} />
-        <rect x={x1 - 0.7} y={z0 + 0.16} width={0.45} height={0.36} rx={0.08} />
-      </g>
-    );
-  }
-  if (room.meta.type === 'Bedroom' && w >= 2 && d >= 2) {
-    return (
-      <g className="blk__fix" aria-hidden="true">
-        <rect x={x0 + (w - 1.5) / 2} y={z0 + 0.1} width={1.5} height={1.9} rx={0.06} />
-        <rect x={x0 + (w - 1.5) / 2 + 0.12} y={z0 + 0.18} width={0.56} height={0.32} rx={0.06} /><rect x={x0 + (w - 1.5) / 2 + 0.82} y={z0 + 0.18} width={0.56} height={0.32} rx={0.06} />
-      </g>
-    );
-  }
-  return null;
 }
