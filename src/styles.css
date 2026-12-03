@@ -916,3 +916,6 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 /* (2026-12-03) every solution's photograph in the same frame as Modular's: 16:10, cropped to fill */
 .sol--image .sol__media { align-self: start; min-height: 0; aspect-ratio: 16 / 10; }
 .sol__media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* (2026-12-03) a slimmer frosted bar: 60px, so it covers less of what passes under it */
+.hdr { height: 60px; }
+@media (max-width: 900px) { .hdr { height: 54px; } }
