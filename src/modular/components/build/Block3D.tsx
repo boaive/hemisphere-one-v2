@@ -34,6 +34,39 @@ function floorTexture(id: string) {
   return t;
 }
 
+/**
+ * Textures are shared, one per finish: each piece's texture coordinates are its own position in metres, so the finish runs on
+ * unbroken from piece to piece (a copy of the texture per piece cost the graphics card hundreds of uploads and showed as stripes).
+ */
+function metricBox(s: [number, number, number], p: [number, number, number], m: number) {
+  const g = new THREE.BoxGeometry(...s); const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const X = pos.getX(i) + p[0], Y = pos.getY(i) + p[1], Z = pos.getZ(i) + p[2];
+    const [u, v] = Math.abs(nor.getY(i)) > 0.5 ? [X, Z] : Math.abs(nor.getX(i)) > 0.5 ? [Z, Y] : [X, Y];
+    uv.setXY(i, u / m, v / m);
+  }
+  return g;
+}
+/** one floor cell, laid flat, its texture coordinates in metres */
+const cellGeo = new Map<string, THREE.PlaneGeometry>();
+function floorCell(step: number, cx: number, cz: number) {
+  const k = `${step}|${cx}|${cz}`; let g = cellGeo.get(k);
+  if (!g) {
+    g = new THREE.PlaneGeometry(step, step); const pos = g.attributes.position, uv = g.attributes.uv;
+    // the plane lies turned flat: its x is the plan's x, its y the plan's -z
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, ((cx + 0.5) * step + pos.getX(i)) / TEX_M, (pos.getY(i) - (cz + 0.5) * step) / TEX_M);
+    cellGeo.set(k, g);
+  }
+  return g;
+}
+function FloorCell({ step, cx, cz, floor, L, D }: { step: number; cx: number; cz: number; floor: string; L: number; D: number }) {
+  return (
+    <mesh position={[(cx + 0.5) * step - L / 2, 0.005, (cz + 0.5) * step - D / 2]} rotation-x={-Math.PI / 2} receiveShadow geometry={floorCell(step, cx, cz)}>
+      <meshStandardMaterial map={floorTexture(floor)} roughness={0.75} />
+    </mesh>
+  );
+}
+
 /** furniture as simple solids, after the plan's pieces */
 function Furniture({ it, L, D }: { it: Item; L: number; D: number }) {
   const { w, d } = it; const B = (p: [number, number, number], s: [number, number, number], c: string, rough = 0.7) => (
@@ -90,7 +123,7 @@ type Piece = { p: [number, number, number]; s: [number, number, number]; finish?
 const LEAF = '#d9cfbf', FRAME = '#f3f1ec';
 
 /** walls as boxes: each run cut round its openings, split along its segments so each room finishes its own side */
-function wallPieces(t: PlanId, b: BlockLayout, H: number): Piece[] {
+export function wallPieces(t: PlanId, b: BlockLayout, H: number): Piece[] {
   const { step, L, D } = gridOf(t, b);
   const byCell = cellRooms(roomsOf(t, b));
   const sideOf = (cell: string | null) => {
@@ -199,18 +232,14 @@ export function walkStartOf(t: PlanId, b: BlockLayout, ox = 0, oz = 0): WalkStar
 }
 
 function WallMesh({ w }: { w: Piece }) {
-  const map = useMemo(() => {
-    if (!w.finish) return null;
-    const m = finishTexture(w.finish, w.hex).clone(); m.needsUpdate = true;
-    m.repeat.set((w.len ?? 1) / FINISH_M, w.s[1] / FINISH_M); m.offset.set((w.u ?? 0) / FINISH_M, w.p[1] / FINISH_M);
-    return m;
-  }, [w.finish, w.hex, w.len, w.u, w.s, w.p]);
-  useEffect(() => () => map?.dispose(), [map]);
+  const geo = useMemo(() => (w.finish ? metricBox(w.s, w.p, FINISH_M) : new THREE.BoxGeometry(...w.s)), [w.finish, w.s, w.p]);
+  useEffect(() => () => geo.dispose(), [geo]);
   return (
-    <mesh position={w.p} rotation-y={w.rot ?? 0} castShadow={!w.glass} receiveShadow>
-      <boxGeometry args={w.s} />
-      {w.glass ? <meshPhysicalMaterial color={w.hex} transparent opacity={0.32} roughness={0.05} />
-        : map ? <meshStandardMaterial map={map} roughness={w.finish === 'paint' ? 0.85 : 0.95} /> : <meshStandardMaterial color={w.hex} roughness={0.8} />}
+    <mesh position={w.p} rotation-y={w.rot ?? 0} castShadow={!w.glass} receiveShadow geometry={geo}>
+      {/* keyed by kind: a material built without a texture never picks one up later (that showed as plain stripes) */}
+      {w.glass ? <meshPhysicalMaterial key="glass" color={w.hex} transparent opacity={0.32} roughness={0.05} />
+        : w.finish ? <meshStandardMaterial key="finish" map={finishTexture(w.finish, w.hex)} roughness={w.finish === 'paint' ? 0.85 : 0.95} />
+        : <meshStandardMaterial key="plain" color={w.hex} roughness={0.8} />}
     </mesh>
   );
 }
@@ -266,14 +295,7 @@ export function BlockBody({ t, b, H = 2.7, furnished = true }: { t: PlanId; b: B
   const items = useMemo(() => (furnished ? furnishPlan(t, b, rooms) : []), [furnished, t, b, rooms]);
   return (
     <>
-      {rooms.map((r) => r.cells.map(([cx, cz]) => {
-        const m = floorTexture(r.meta.floor).clone(); m.needsUpdate = true; m.repeat.set(step / TEX_M, step / TEX_M); m.offset.set((cx * step) / TEX_M, (cz * step) / TEX_M);
-        return (
-          <mesh key={`${r.key}${cx},${cz}`} position={[(cx + 0.5) * step - L / 2, 0.005, (cz + 0.5) * step - D / 2]} rotation-x={-Math.PI / 2} receiveShadow>
-            <planeGeometry args={[step, step]} /><meshStandardMaterial map={m} roughness={0.75} />
-          </mesh>
-        );
-      }))}
+      {rooms.map((r) => r.cells.map(([cx, cz]) => <FloorCell key={`${r.key}${cx},${cz}`} step={step} cx={cx} cz={cz} floor={r.meta.floor} L={L} D={D} />))}
       {pieces.map((w, i) => <WallMesh key={i} w={w} />)}
       {items.map((it, i) => <Furniture key={i} it={it} L={L} D={D} />)}
     </>
@@ -335,15 +357,7 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
       {/* floors, cell by cell in each room's finish; a click picks the room */}
       {rooms.map((r) => (
         <group key={r.key} onClick={(e) => { if ((tool === 'room' || tool === 'view') && !dragging()) { e.stopPropagation(); onRoom(r.key); } }}>
-          {r.cells.map(([cx, cz]) => {
-            const map = floorTexture(r.meta.floor);
-            const m = map.clone(); m.needsUpdate = true; m.repeat.set(step / TEX_M, step / TEX_M); m.offset.set((cx * step) / TEX_M, (cz * step) / TEX_M);
-            return (
-              <mesh key={`${cx},${cz}`} position={[(cx + 0.5) * step - L / 2, 0.005, (cz + 0.5) * step - D / 2]} rotation-x={-Math.PI / 2} receiveShadow>
-                <planeGeometry args={[step, step]} /><meshStandardMaterial map={m} roughness={0.75} />
-              </mesh>
-            );
-          })}
+          {r.cells.map(([cx, cz]) => <FloorCell key={`${cx},${cz}`} step={step} cx={cx} cz={cz} floor={r.meta.floor} L={L} D={D} />)}
           {selRoom === r.key && r.cells.map(([cx, cz]) => (
             <mesh key={`s${cx},${cz}`} position={[(cx + 0.5) * step - L / 2, 0.02, (cz + 0.5) * step - D / 2]} rotation-x={-Math.PI / 2}>
               <planeGeometry args={[step, step]} /><meshBasicMaterial color="#fcd301" transparent opacity={0.22} depthWrite={false} />
