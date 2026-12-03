@@ -34,10 +34,11 @@
   --btn: #0f1a20;
   --btn-text: #f7f4eb;
   /* On paper: the yellow for marks, a deep gold of it for text (5 to 1 on the paper). */
-  --accent: #8a6a00;
-  --accent-ink: #7a5d00;
+  /* (2026-12-03) the deep gold read as a muddy mustard on paper: text accents are ink-slate now, the yellow stays for marks */
+  --accent: #0f1a20;
+  --accent-ink: #36434b;
   --accent-line: #e6be00;
-  --title: #7a5d00;
+  --title: #36434b;
   /* Text and icons on a fill of the accent. */
   --on-accent: #fff;
   --error: #b8320c;

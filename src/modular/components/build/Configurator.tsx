@@ -1008,7 +1008,7 @@ export default function Configurator() {
         )}
 
         <div className="cfg__cta">
-          <a className="btn" href="#contact" onClick={quote}>
+          <a className="btn" href="/#enquire" onClick={quote}>
             Request a quote
           </a>
           <a className="btn btn--ghost btn--down" href="#your-house">

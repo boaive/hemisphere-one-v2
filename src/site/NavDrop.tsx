@@ -13,6 +13,7 @@ export function NavDrop({
   triggerClass,
   current,
   onGo,
+  onTrigger,
 }: {
   label: string;
   items: NavLink[];
@@ -21,6 +22,8 @@ export function NavDrop({
   current?: string;
   /** internal navigation (the home page's router); external links open in a new tab */
   onGo?: (href: string, e: MouseEvent) => void;
+  /** when given, a click on the label goes somewhere (Products → the home showcase) instead of toggling the list; hover still opens it */
+  onTrigger?: (e: MouseEvent) => void;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -62,7 +65,10 @@ export function NavDrop({
         aria-expanded={open}
         aria-controls={id}
         aria-current={current && items.some((i) => i.href === current) ? 'page' : undefined}
-        onClick={() => setOpen((o) => (o && performance.now() - hoveredAt.current < 600 ? true : !o))}
+        onClick={(e) => {
+          if (onTrigger) { setOpen(false); onTrigger(e); return; }
+          setOpen((o) => (o && performance.now() - hoveredAt.current < 600 ? true : !o));
+        }}
       >
         {label}
         <svg className="navdrop__chev" viewBox="0 0 12 12" aria-hidden="true">

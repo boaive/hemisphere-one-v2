@@ -39,6 +39,27 @@ export function Home() {
     return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on); clearInterval(t); if (raf) cancelAnimationFrame(raf); };
   }, []);
 
+  // the Modular page's Enquire / Contact links (/#enquire): open the inquiry panel
+  useEffect(() => {
+    if (location.hash !== '#enquire') return;
+    const t = setTimeout(() => { window.dispatchEvent(new CustomEvent('h1:inquiry')); history.replaceState(history.state, '', '/'); }, 400);
+    return () => clearTimeout(t);
+  }, []);
+  // arriving from another page's Products link (/#showcase): land on the showcase once it has mounted and the page has its height
+  useEffect(() => {
+    if (location.hash !== '#showcase') return;
+    let n = 0;
+    const t = setInterval(() => {
+      const el = document.getElementById('showcase');
+      if ((el && el.offsetHeight > innerHeight * 1.5) || ++n > 60) {
+        clearInterval(t);
+        el?.scrollIntoView({ behavior: 'auto' });
+        history.replaceState(history.state, '', '/');
+      }
+    }, 100);
+    return () => clearInterval(t);
+  }, []);
+
   return (
     <>
       <Loader />

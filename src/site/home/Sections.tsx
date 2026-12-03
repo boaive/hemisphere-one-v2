@@ -72,7 +72,7 @@ export function Header({ theme, page = 'home' }: { theme: 'light' | 'dark'; page
         </a>
         <nav className="hdr__nav" aria-label="Primary">
           <a className="hdr__link" href="/" aria-current={home ? 'page' : undefined} onClick={toHome('story')}>Home</a>
-          <NavDrop label="Products" items={PRODUCTS} triggerClass="hdr__link" onGo={goTo} />
+          <NavDrop label="Products" items={PRODUCTS} triggerClass="hdr__link" onGo={goTo} onTrigger={() => { if (home) go('showcase'); else navigate('/#showcase'); }} />
           <NavDrop label="Solutions" items={SOLUTIONS} triggerClass="hdr__link" onGo={goTo} current={page === 'solutions' ? '/solutions' : undefined} />
           <a className="hdr__link" href="#contact" onClick={(e) => { e.preventDefault(); go('contact'); }}>Contact us</a>
         </nav>

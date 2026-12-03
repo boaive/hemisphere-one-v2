@@ -52,7 +52,7 @@ export const primaryNav: NavItem[] = [
   { label: 'RTARIUM', href: 'https://rtarium.com', note: 'Basalt 3D spacer mesh', line: true },
   { label: 'Concrete', href: '/concrete', note: 'Premix and chemicals', line: true },
   { label: 'Modular', href: '/modular/', note: 'Modular house', line: true },
-  { label: 'Contact', href: '#contact', note: 'Enquire' },
+  { label: 'Contact', href: '/#enquire', note: 'Enquire' },
 ];
 
 /** The bottom band: the other Applications and the company's own pages. */
@@ -94,7 +94,6 @@ const chapters: { id: string; label: string; show?: boolean }[] = [
   { id: 'installation', label: 'On site' },
   { id: 'catalogue', label: 'Catalogue', show: shown.catalogue },
   { id: 'gallery', label: 'Photo gallery' },
-  { id: 'contact', label: 'Enquire' },
 ];
 
 export const sections = chapters.filter((c) => c.show !== false).map((c, i) => ({ id: c.id, n: String(i + 1).padStart(2, '0'), label: c.label }));

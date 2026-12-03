@@ -69,6 +69,15 @@ export function Sidebar({ open, view, onClose, onView }: { open: boolean; view: 
   );
 }
 
+/** a message the Modular page's configurator left for this form (its build, priced); read once */
+let prefill: string | undefined | null = null;     // read once per page load (StrictMode renders twice)
+function takePrefill() {
+  if (prefill === null) {
+    try { prefill = sessionStorage.getItem('h1:enquiry-message') ?? undefined; sessionStorage.removeItem('h1:enquiry-message'); } catch { prefill = undefined; }
+  }
+  return prefill;
+}
+
 function InquiryForm({ onBack }: { onBack: () => void }) {
   const [sent, setSent] = useState(false);
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -104,7 +113,7 @@ function InquiryForm({ onBack }: { onBack: () => void }) {
       <label><span>Interested in</span>
         <select name="interest" defaultValue={INTERESTS[0]}>{INTERESTS.map((i) => <option key={i}>{i}</option>)}</select>
       </label>
-      <label><span>Message</span><textarea name="message" rows={4} /></label>
+      <label><span>Message</span><textarea name="message" rows={4} defaultValue={takePrefill()} /></label>
       <button className="btn btn--accent side__send" type="submit">Send inquiry</button>
       <p className="side__fine">Opens your email app with the message ready to send to {CONTACT.email}.</p>
     </form>

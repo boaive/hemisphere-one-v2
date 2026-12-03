@@ -318,3 +318,102 @@
     grid-template-columns: 1fr;
   }
 }
+
+/*
+ * (2026-12-03) The header over the films: the bare header put its links straight onto busy 3D frames (light buildings,
+ * dark steel), where they broke up. The links now sit in one frosted capsule in the header's own theme, the same height
+ * as the Contact pill, so the pair reads as one control on any frame; the blur is the capsule's size, not a band.
+ */
+.hdr__lines {
+  min-height: 2.6rem;
+  padding-inline: 0.3rem;
+  border-radius: 999px;
+  background: rgb(var(--scrim) / 0.68);
+  box-shadow: inset 0 0 0 1px var(--line), 0 6px 24px -12px rgba(15, 26, 32, 0.35);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  backdrop-filter: saturate(1.4) blur(14px);
+  transition: background-color 0.4s var(--ease);
+}
+.hdr__lines .hdr__link--line { min-height: 2.6rem; }
+.hdr__lines .hdr__link--line::after { bottom: 0.55rem; }
+.hdr.is-solid:not(.is-bare) .hdr__lines { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.hdr__nav { gap: 0.6rem; }
+.hdr__link--cta { min-height: 2.6rem; padding-inline: 1.2rem; }
+.hdr__link--cta:hover { background: var(--yellow); color: var(--ink); }
+/* the brand over a film: a soft halo of the theme so the wordmark holds on bright or busy frames */
+.hdr .brand__h1 { filter: drop-shadow(0 0 10px rgb(var(--scrim) / 0.75)); }
+/* (2026-12-03) the header's underline: a plain line in the type's own colour (ink on paper), not yellow */
+.hdr .hdr__link--line::after,
+.hdr .hdr__link[aria-current='page']::after,
+.hdr .navdrop__btn[aria-current='page']::after {
+  background: currentColor;
+  height: 1.5px;
+}
+
+/*
+ * (2026-12-03) A finished, quieter finish for the controls: the client found the yellow fills cheap. Monochrome first
+ * (ink on paper, paper on ink), hairlines and soft glass; the yellow kept only as a small mark (a dot, a tick).
+ */
+/* header: the capsule as a hairline glass ring; Contact as a solid pill in the type's colour */
+.hdr__lines {
+  box-shadow: inset 0 0 0 1px rgb(var(--scrim) / 0), inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), 0 10px 30px -18px rgba(0, 0, 0, 0.45);
+}
+.hdr__lines .hdr__link--line { font-weight: 500; }
+.hdr__link--cta {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.5);
+}
+.hdr__link--cta:hover { background: var(--text); color: var(--bg); opacity: 0.86; }
+
+/* the chips beside the films (add-ons, layers): sentence-case sans, soft rectangles, inverted when in play */
+.film__tags { gap: 0.45rem; }
+.film__tag {
+  min-height: 2.15rem;
+  padding: 0.35rem 0.85rem 0.35rem 0.75rem;
+  border-radius: 8px;
+  border-color: color-mix(in srgb, var(--text) 16%, transparent);
+  background: rgb(var(--scrim) / 0.5);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+.film__tag::before { width: 6px; height: 6px; border: 0; background: color-mix(in srgb, var(--text) 30%, transparent); }
+.film__tag.is-on { border-color: color-mix(in srgb, var(--text) 34%, transparent); }
+.film__tag.is-on::before { background: var(--yellow); }
+.film__tag.is-now,
+button.film__tag:hover,
+button.film__tag:focus-visible {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+.film__tag.is-now::before,
+button.film__tag:hover::before,
+button.film__tag:focus-visible::before { background: var(--yellow); border: 0; }
+
+/* the 3D call-outs: an ink glass card with a hairline, the kind in yellow small caps, a fine yellow tick to the part */
+.lbl--box > span {
+  padding: 0.55rem 0.85rem 0.5rem;
+  border-radius: 6px;
+  background: rgba(15, 26, 32, 0.84);
+  border: 1px solid rgba(247, 244, 235, 0.16);
+  box-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.6);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: #f7f4eb;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+.lbl--box small { color: var(--yellow); opacity: 1; font-size: 0.56rem; letter-spacing: 0.2em; text-transform: uppercase; }
+.lbl--box::before { background: rgba(247, 244, 235, 0.75); }
+.lbl--box::after { left: -3.5px; top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 2px rgba(15, 26, 32, 0.6); }
