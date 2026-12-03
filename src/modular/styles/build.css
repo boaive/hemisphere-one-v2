@@ -1369,3 +1369,48 @@ html.is-cfg-full {
 .blk__3d { position: absolute !important; inset: 0; }
 .blk__3dwait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); font-size: 14px; }
 .blk__3dhint { position: absolute; left: 14px; bottom: 12px; margin: 0; font-size: 12px; color: var(--text-2); background: rgba(252, 251, 246, 0.85); padding: 6px 10px; border-radius: 999px; }
+
+/* ---- block planner, step one: walls (minimal drawing, after the site's line style) ---- */
+.blk__plan { background: #fbfaf6; }
+.blk__grid-lines line { stroke: rgba(15, 26, 32, 0.07); stroke-width: 0.008; pointer-events: none; }
+.blk__plan--wall .blk__grid-lines line, .blk__plan--door .blk__grid-lines line, .blk__plan--window .blk__grid-lines line { stroke: rgba(15, 26, 32, 0.16); }
+.blk__plan--select .blk__room { cursor: pointer; }
+.blk__room.is-sel rect { filter: brightness(0.93) saturate(1.2); }
+.blk__solid { fill: #1f272c; }
+.blk__selwall { fill: #e2b400; pointer-events: none; }
+.blk__win rect { fill: #fbfaf6; stroke: #1f272c; stroke-width: 0.012; }
+.blk__win line { stroke: #1f272c; stroke-width: 0.01; }
+.blk__win text { font-weight: 600; font-size: 0.16px; fill: var(--mute); text-anchor: middle; }
+.blk__door line, .blk__door path { fill: none; stroke: #1f272c; stroke-width: 0.014; }
+.blk__door path { stroke-dasharray: 0.04 0.03; stroke-width: 0.01; }
+.blk__furniture :is(rect, path, ellipse, circle) { fill: #fdfcfa; stroke: #8a9398; stroke-width: 0.01; }
+.blk__furniture line { stroke: #8a9398; stroke-width: 0.01; }
+.blk__label text { font-weight: 600; font-size: 0.17px; letter-spacing: 0.012px; text-transform: uppercase; fill: #1f272c; paint-order: stroke; stroke: rgba(251, 250, 246, 0.9); stroke-width: 0.05px; }
+.blk__label .blk__area { font-weight: 500; font-size: 0.13px; text-transform: none; letter-spacing: 0; fill: var(--text-2); }
+.blk__dim line { stroke: #6f7a80; stroke-width: 0.008; }
+.blk__dim .blk__tick { stroke-width: 0.014; }
+.blk__dim text { font-weight: 500; font-size: 0.14px; fill: #4c565b; text-anchor: middle; }
+.blk__chain text { font-size: 0.12px; fill: var(--mute); }
+.blk__dim--live line { stroke: #b08600; }
+.blk__dim--live text { fill: #8a6a00; font-weight: 700; }
+.blk__dim .blk__frontlabel { fill: var(--mute); font-size: 0.13px; letter-spacing: 0.04px; text-transform: uppercase; }
+.blk__plan--select .blk__hit { cursor: grab; }
+.blk__plan--select .blk__hit:active { cursor: grabbing; }
+.blk__plan--select .blk__hit:hover { stroke: rgba(252, 211, 1, 0.45); }
+.blk__h small { font-size: 13px; font-weight: 500; color: var(--mute); margin-left: 6px; }
+.blk__size { display: grid; gap: 10px; }
+.blk__fields { display: flex; align-items: flex-end; gap: 10px; }
+.blk__fields > span { padding-bottom: 10px; color: var(--mute); }
+.blk__field { display: grid; gap: 6px; font-size: 13px; color: var(--mute); }
+.blk__num { display: inline-flex; align-items: center; gap: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.blk__num input { width: 64px; font: inherit; font-size: 15px; font-weight: 600; color: var(--text); background: transparent; border: 0; text-align: right; padding: 4px 2px; }
+.blk__num em { font-style: normal; color: var(--mute); padding-right: 8px; }
+.blk__num button { width: 30px; height: 30px; border-radius: 9px; font-size: 18px; line-height: 1; color: var(--text); background: var(--surface); border: 1px solid var(--line); }
+.blk__danger { justify-self: start; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(184, 50, 12, 0.35); color: #a1300d; font-size: 13px; font-weight: 600; }
+.blk__finishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.blk__finishes button { display: grid; gap: 6px; padding: 5px 5px 8px; border-radius: 12px; border: 1px solid var(--line); font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center; color: var(--text-2); }
+.blk__finishes img { width: 100%; height: 54px; object-fit: cover; border-radius: 8px; display: block; }
+.blk__finishes button.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); color: var(--text); }
+.blk__swatches { flex-wrap: wrap; }
+.blk__rooms button i { background-size: cover; }
+.blk__cut { position: absolute; right: 12px; top: 12px; padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; background: rgba(252, 251, 246, 0.92); border: 1px solid var(--line); }

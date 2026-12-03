@@ -1,22 +1,24 @@
 /**
- * The block in 3D, as a cutaway (no roof), after the client's reference: walls 2.7 m high painted in each room's
- * colour on its own side, door openings with lintels, windows with sills and glass, timber / tile / concrete floors
- * and the same furniture as the plan (build/block.ts furnish). Drag to orbit, scroll to zoom.
+ * The block in 3D, as a cutaway (no roof), after the client's reference: walls in each room's finish and colour on its
+ * own side, door openings, windows with sills and glass, timber / tile / concrete floors and the plan's furniture.
+ * Walls are drawn and changed here too: the grid lies on the floor, and the tool in hand works on its lines as in 2D.
+ * Drag the empty floor to orbit, scroll to zoom.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import type { ShellType } from '../../data/build';
+import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import {
-  cellRooms, colourHex, furnish, gridOf, isOuter, roomsOf, segEnds, segSides, allSegments, type BlockLayout, type Item, type WinType,
+  colourHex, furnish, gridOf, roomsOf, runsOf, segEnds, segSides, cellRooms, solidOf,
+  type BlockLayout, type Item, type PlanId, type Run,
 } from '../../build/block';
+import { FINISH_M, drawFinish } from './finishes';
 
-// walls cut at 1.5 m, like a dollhouse, so the rooms show from above (doors and window heads sit above the cut)
-const H = 1.5, DOOR_H = 2.1, SILL = 0.9, HEAD = 2.1;
-const T_OUT = 0.2, T_IN = 0.14;
-const SHELL = '#e9e7e1';
-const WIN_W: Record<WinType, number> = { T1: 0.42, T2: 0.6, T3: 0.78, T4: 0.96 };
+const DOOR_H = 2.1, SILL = 0.9, HEAD = 2.1;
+const T_OUT = 0.2, T_IN = 0.1;
+const EXTERIOR = { finish: 'plaster', hex: '#e9e7e1' };
+const CAP = '#2b3136';
 
 // ---------------------------------------------------------------- floor textures (drawn once)
 function canvasTex(draw: (x: CanvasRenderingContext2D, s: number) => void) {
@@ -48,51 +50,6 @@ function floorTextures() {
       for (let k = 0; k < 900; k++) { x.fillStyle = `rgba(90,85,78,${Math.random() * 0.18})`; x.fillRect(Math.random() * s, Math.random() * s, 2, 2); }
     }),
   } as Record<string, THREE.Texture>;
-}
-
-type Box = { p: [number, number, number]; s: [number, number, number]; c: string; glass?: boolean };
-
-/** walls: one piece per grid segment, split in two halves so each room paints its own side */
-function wallPieces(t: ShellType, b: BlockLayout): Box[] {
-  const { step, L, D } = gridOf(t, b.step);
-  const rooms = roomsOf(t, b); const byCell = cellRooms(rooms);
-  const walls = new Set(b.walls), doors = new Set(b.doors);
-  const out: Box[] = [];
-  const colourOf = (cell: string | null) => (cell ? colourHex(byCell.get(cell)!.meta.colour) : SHELL);
-  for (const k of allSegments(t, b.step)) {
-    const outer = isOuter(k, t, b.step);
-    if (!outer && !walls.has(k)) continue;
-    const th = outer ? T_OUT : T_IN;
-    const [x1, z1, x2, z2] = segEnds(k, step);
-    const horiz = z1 === z2; const [sa, sb] = segSides(k, t, b.step);
-    const ca = colourOf(sa), cb = colourOf(sb);
-    // a run along the segment from u0 to u1 (metres from its start), between heights y0 and y1, both halves
-    const run = (u0: number, u1: number, y0: number, y1: number) => {
-      const len = u1 - u0; if (len <= 0.001) return;
-      const um = (u0 + u1) / 2;
-      for (const [sgn, c] of [[-1, ca], [1, cb]] as const) {
-        const off = (sgn * th) / 4;
-        const cx = horiz ? x1 + um : x1 + off, cz = horiz ? z1 + off : z1 + um;
-        let ax = cx - (horiz ? len / 2 : th / 4), bx = cx + (horiz ? len / 2 : th / 4);
-        let az = cz - (horiz ? th / 4 : len / 2), bz = cz + (horiz ? th / 4 : len / 2);
-        // a room's half stays inside the shell, so its colour never shows on the outside at a corner
-        if (c !== SHELL || !outer) { ax = Math.max(ax, 0); bx = Math.min(bx, L); az = Math.max(az, 0); bz = Math.min(bz, D); }
-        if (bx - ax <= 0.001 || bz - az <= 0.001 || y1 <= y0) continue;
-        out.push({ p: [(ax + bx) / 2 - L / 2, (y0 + y1) / 2, (az + bz) / 2 - D / 2], s: [bx - ax, y1 - y0, bz - az], c });
-      }
-    };
-    const ext = th / 2;   // overlap at the joints
-    if (doors.has(k)) {
-      const gw = Math.min(0.9, step * 0.8), a = (step - gw) / 2;
-      run(-ext, a, 0, H); run(a + gw, step + ext, 0, H); if (DOOR_H < H) run(a, a + gw, DOOR_H, H);
-    } else if (outer && b.windows[k]) {
-      const ww = step * WIN_W[b.windows[k]], a = (step - ww) / 2;
-      run(-ext, a, 0, H); run(a + ww, step + ext, 0, H); run(a, a + ww, 0, SILL); if (HEAD < H) run(a, a + ww, HEAD, H);
-      const cx = horiz ? x1 + step / 2 : x1, cz = horiz ? z1 : z1 + step / 2;
-      out.push({ p: [cx - L / 2, (SILL + Math.min(HEAD, H)) / 2, cz - D / 2], s: horiz ? [ww, Math.min(HEAD, H) - SILL, 0.03] : [0.03, Math.min(HEAD, H) - SILL, ww], c: '#a9d3ef', glass: true });
-    } else run(-ext, step + ext, 0, H);
-  }
-  return out;
 }
 
 /** furniture as simple solids, after the plan's pieces */
@@ -134,40 +91,188 @@ function Furniture({ it, L, D }: { it: Item; L: number; D: number }) {
   return <group position={[it.x - L / 2, 0, it.z - D / 2]} rotation-y={-THREE.MathUtils.degToRad(it.r)}>{body}</group>;
 }
 
-export default function Block3D({ t, b }: { t: ShellType; b: BlockLayout }) {
-  const { L, D, step } = gridOf(t, b.step);
+// ---------------------------------------------------------------- wall finishes as textures (one per finish and colour)
+const wallTex = new Map<string, THREE.Texture>();
+function finishTexture(finish: string, hex: string) {
+  const k = `${finish}|${hex}`; let t = wallTex.get(k);
+  if (!t) {
+    const c = document.createElement('canvas'); c.width = c.height = 512; drawFinish(c.getContext('2d')!, 512, finish, hex);
+    t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    wallTex.set(k, t);
+  }
+  return t;
+}
+
+type Piece = { p: [number, number, number]; s: [number, number, number]; finish?: string; hex: string; glass?: boolean; u?: number; len?: number };
+
+/** walls as boxes: each run cut round its openings, split along its segments so each room finishes its own side */
+function wallPieces(t: PlanId, b: BlockLayout, H: number): Piece[] {
+  const { step, L, D } = gridOf(t, b);
+  const byCell = cellRooms(roomsOf(t, b));
+  const sideOf = (cell: string | null) => {
+    const r = cell ? byCell.get(cell) : null;
+    return r ? { finish: r.meta.finish, hex: colourHex(r.meta.colour) } : EXTERIOR;
+  };
+  const out: Piece[] = [];
+  const at = (r: Run, u: number, off: number): [number, number] => (r.horiz ? [u, r.at + off] : [r.at + off, u]);
+  for (const r of runsOf(t, b)) {
+    const th = r.outer ? T_OUT : T_IN; const ext = r.outer ? th / 2 : 0;
+    // a stretch [a, c] of the run between heights y0 and y1, both halves, cut at the segment joints
+    const put = (a: number, c: number, y0: number, y1: number) => {
+      if (c - a < 0.002 || y1 - y0 < 0.002) return;
+      const cuts = [a]; for (let u = Math.ceil(a / step + 1e-6) * step; u < c - 1e-6; u += step) cuts.push(u); cuts.push(c);
+      for (let n = 0; n < cuts.length - 1; n++) {
+        const u0 = cuts[n], u1 = cuts[n + 1]; const um = (u0 + u1) / 2;
+        const segIdx = Math.min(r.segs.length - 1, Math.max(0, Math.floor((um - r.u0) / step)));
+        const [sa, sb] = segSides(r.segs[segIdx], t, b);
+        for (const [sgn, side] of [[-1, sideOf(sa)], [1, sideOf(sb)]] as const) {
+          let [ax, az] = at(r, u0, (sgn * th) / 2), [bx, bz] = at(r, u1, 0);
+          if (ax > bx) [ax, bx] = [bx, ax]; if (az > bz) [az, bz] = [bz, az];
+          // a room's half stays inside the plan, so its finish never shows outside at a corner
+          if (side !== EXTERIOR) { ax = Math.max(ax, 0); bx = Math.min(bx, L); az = Math.max(az, 0); bz = Math.min(bz, D); }
+          if (bx - ax < 0.002 || bz - az < 0.002) continue;
+          out.push({ p: [(ax + bx) / 2 - L / 2, (y0 + y1) / 2, (az + bz) / 2 - D / 2], s: [bx - ax, y1 - y0, bz - az], finish: side.finish, hex: side.hex, u: u0, len: u1 - u0 });
+        }
+      }
+    };
+    const cap = (a: number, c: number) => {
+      const [ax, az] = at(r, a, -th / 2), [bx, bz] = at(r, c, th / 2);
+      out.push({ p: [(ax + bx) / 2 - L / 2, H + 0.004, (az + bz) / 2 - D / 2], s: [Math.abs(bx - ax), 0.008, Math.abs(bz - az)], hex: CAP });
+    };
+    for (const [a0, c0] of solidOf(r)) {
+      const a = a0 <= r.u0 + 1e-6 ? a0 - ext : a0, c = c0 >= r.u1 - 1e-6 ? c0 + ext : c0;
+      put(a, c, 0, H); cap(a, c);
+    }
+    for (const o of r.openings) {
+      if (o.kind === 'door') { if (DOOR_H < H) { put(o.u0, o.u1, DOOR_H, H); cap(o.u0, o.u1); } continue; }
+      const top = Math.min(HEAD, H);
+      put(o.u0, o.u1, 0, SILL); if (HEAD < H) { put(o.u0, o.u1, HEAD, H); cap(o.u0, o.u1); }
+      const [ax, az] = at(r, o.u0, -0.015), [bx, bz] = at(r, o.u1, 0.015);
+      out.push({ p: [(ax + bx) / 2 - L / 2, (SILL + top) / 2, (az + bz) / 2 - D / 2], s: [Math.abs(bx - ax), top - SILL, Math.abs(bz - az)], hex: '#bcdcef', glass: true });
+      const [sx, sz] = at(r, o.u0 - 0.03, -th / 2 - 0.03), [ex, ez] = at(r, o.u1 + 0.03, th / 2 + 0.03);
+      out.push({ p: [(sx + ex) / 2 - L / 2, SILL + 0.015, (sz + ez) / 2 - D / 2], s: [Math.abs(ex - sx), 0.03, Math.abs(ez - sz)], hex: '#f1efea' });
+    }
+  }
+  return out;
+}
+
+function WallMesh({ w }: { w: Piece }) {
+  const map = useMemo(() => {
+    if (!w.finish) return null;
+    const m = finishTexture(w.finish, w.hex).clone(); m.needsUpdate = true;
+    m.repeat.set((w.len ?? 1) / FINISH_M, w.s[1] / FINISH_M); m.offset.set((w.u ?? 0) / FINISH_M, w.p[1] / FINISH_M);
+    return m;
+  }, [w.finish, w.hex, w.len, w.u, w.s, w.p]);
+  useEffect(() => () => map?.dispose(), [map]);
+  return (
+    <mesh position={w.p} castShadow={!w.glass} receiveShadow>
+      <boxGeometry args={w.s} />
+      {w.glass ? <meshPhysicalMaterial color={w.hex} transparent opacity={0.32} roughness={0.05} />
+        : map ? <meshStandardMaterial map={map} roughness={w.finish === 'paint' ? 0.85 : 0.95} /> : <meshStandardMaterial color={w.hex} roughness={0.8} />}
+    </mesh>
+  );
+}
+
+export interface Block3DProps {
+  t: PlanId; b: BlockLayout; cut: boolean; tool: string;
+  usable: (k: string) => boolean; onSeg: (k: string, start: boolean) => void; onRoom: (key: string) => void;
+  selWall: string[]; selRoom: string | null; dragging: () => boolean;
+}
+
+export default function Block3D(props: Block3DProps) {
+  const { t, b } = props;
+  const { L, D } = gridOf(t, b);
+  const span = Math.max(L, D);
+  return (
+    <Canvas key={t} className="blk__3d" shadows dpr={[1, 2]} camera={{ position: [L * 0.06, 4.2 + span * 0.78, D / 2 + 1.6 + span * 0.18], fov: 36 }}
+      gl={{ antialias: true }} onCreated={({ gl }) => { gl.toneMapping = THREE.AgXToneMapping; }}>
+      <Scene {...props} />
+    </Canvas>
+  );
+}
+
+function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragging }: Block3DProps) {
+  const { L, D, step, nx, nz } = gridOf(t, b);
+  const H = cut ? 1.5 : 2.7;
+  const span = Math.max(L, D);
   const tex = useMemo(floorTextures, []);
   const rooms = useMemo(() => roomsOf(t, b), [t, b]);
-  const pieces = useMemo(() => wallPieces(t, b), [t, b]);
+  const pieces = useMemo(() => wallPieces(t, b, H), [t, b, H]);
   const items = useMemo(() => rooms.flatMap(furnish), [rooms]);
+  const segs = useMemo(() => {
+    const o: string[] = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i < nx; i++) o.push(`h,${i},${j}`);
+    for (let i = 0; i <= nx; i++) for (let j = 0; j < nz; j++) o.push(`v,${i},${j}`);
+    return o;
+  }, [nx, nz]);
+  const grid = useMemo(() => {
+    const p: number[] = [];
+    for (let i = 0; i <= nx; i++) p.push(i * step - L / 2, 0.012, -D / 2, i * step - L / 2, 0.012, D / 2);
+    for (let j = 0; j <= nz; j++) p.push(-L / 2, 0.012, j * step - D / 2, L / 2, 0.012, j * step - D / 2);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g;
+  }, [nx, nz, step, L, D]);
+  const [hover, setHover] = useState<string | null>(null);
+  const controls = useRef<OrbitImpl>(null);
+  useEffect(() => {
+    const up = () => { if (controls.current) controls.current.enabled = true; };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    return () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+  }, []);
+  const selSet = useMemo(() => new Set(selWall), [selWall]);
+  const drawing = tool !== 'select';
+  const walls = useMemo(() => new Set(b.walls), [b.walls]);
+
   return (
-    <Canvas className="blk__3d" shadows dpr={[1, 2]} camera={{ position: [L * 0.08 + 0.4, 8.6, D / 2 + 2.8], fov: 34 }}
-      gl={{ antialias: true }} onCreated={({ gl }) => { gl.toneMapping = THREE.AgXToneMapping; }}>
+    <>
       <color attach="background" args={['#efece4']} />
       <hemisphereLight args={['#fffaf0', '#cfc6b6', 1.1]} />
-      <directionalLight position={[4, 9, 6]} intensity={2.2} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
-        shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} />
-      {/* floors, cell by cell in each room's finish */}
-      {rooms.flatMap((r) => r.cells.map(([cx, cz]) => {
-        const map = tex[r.meta.floor] ?? tex.wood;
-        const m = map.clone(); m.needsUpdate = true; m.repeat.set(step / TEX_M, step / TEX_M); m.offset.set((cx * step) / TEX_M, (cz * step) / TEX_M);
+      <directionalLight position={[span * 0.4, 9, span * 0.6]} intensity={2.2} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
+        shadow-camera-left={-span} shadow-camera-right={span} shadow-camera-top={span} shadow-camera-bottom={-span} />
+      {/* floors, cell by cell in each room's finish; a click picks the room */}
+      {rooms.map((r) => (
+        <group key={r.key} onClick={(e) => { if (tool === 'select' && !dragging()) { e.stopPropagation(); onRoom(r.key); } }}>
+          {r.cells.map(([cx, cz]) => {
+            const map = tex[r.meta.floor] ?? tex.wood;
+            const m = map.clone(); m.needsUpdate = true; m.repeat.set(step / TEX_M, step / TEX_M); m.offset.set((cx * step) / TEX_M, (cz * step) / TEX_M);
+            return (
+              <mesh key={`${cx},${cz}`} position={[(cx + 0.5) * step - L / 2, 0.005, (cz + 0.5) * step - D / 2]} rotation-x={-Math.PI / 2} receiveShadow>
+                <planeGeometry args={[step, step]} /><meshStandardMaterial map={m} roughness={0.75} />
+              </mesh>
+            );
+          })}
+          {selRoom === r.key && r.cells.map(([cx, cz]) => (
+            <mesh key={`s${cx},${cz}`} position={[(cx + 0.5) * step - L / 2, 0.02, (cz + 0.5) * step - D / 2]} rotation-x={-Math.PI / 2}>
+              <planeGeometry args={[step, step]} /><meshBasicMaterial color="#fcd301" transparent opacity={0.22} depthWrite={false} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      <lineSegments geometry={grid}><lineBasicMaterial color="#1b2328" transparent opacity={drawing ? 0.22 : 0.08} /></lineSegments>
+      {/* the slab under it all */}
+      <mesh position={[0, -0.08, 0]} receiveShadow><boxGeometry args={[L + 0.4, 0.15, D + 0.4]} /><meshStandardMaterial color="#d9d5cc" /></mesh>
+      {pieces.map((w, i) => <WallMesh key={i} w={w} />)}
+      {items.map((it, i) => <Furniture key={i} it={it} L={L} D={D} />)}
+      {/* the selected wall, marked along its top */}
+      {selWall.map((k) => {
+        const [x1, z1, x2, z2] = segEnds(k, step); const horiz = z1 === z2;
+        return <mesh key={`sw${k}`} position={[(x1 + x2) / 2 - L / 2, H + 0.02, (z1 + z2) / 2 - D / 2]}><boxGeometry args={horiz ? [step, 0.03, 0.16] : [0.16, 0.03, step]} /><meshBasicMaterial color="#fcd301" /></mesh>;
+      })}
+      {/* hit targets for the tool in hand: one per grid line segment it can work on */}
+      {segs.filter(usable).map((k) => {
+        const [x1, z1, x2, z2] = segEnds(k, step); const horiz = z1 === z2;
+        const on = hover === k; const isWall = walls.has(k) || selSet.has(k);
         return (
-          <mesh key={`${r.key}-${cx},${cz}`} position={[(cx + 0.5) * step - L / 2, 0.005, (cz + 0.5) * step - D / 2]} rotation-x={-Math.PI / 2} receiveShadow>
-            <planeGeometry args={[step, step]} /><meshStandardMaterial map={m} roughness={0.75} />
+          <mesh key={`h${k}`} position={[(x1 + x2) / 2 - L / 2, (H + 0.06) / 2, (z1 + z2) / 2 - D / 2]}
+            onPointerDown={(e) => { e.stopPropagation(); if (controls.current) controls.current.enabled = false; onSeg(k, true); }}
+            onPointerOver={(e) => { e.stopPropagation(); setHover(k); if (dragging()) onSeg(k, false); }}
+            onPointerOut={() => setHover((h) => (h === k ? null : h))}>
+            <boxGeometry args={horiz ? [step * 0.96, H + 0.06, 0.3] : [0.3, H + 0.06, step * 0.96]} />
+            <meshBasicMaterial color={tool === 'wall' && isWall ? '#b8320c' : '#fcd301'} transparent opacity={on ? 0.45 : 0} depthWrite={false} />
           </mesh>
         );
-      }))}
-      {/* the shell's slab under it all */}
-      <mesh position={[0, -0.08, 0]} receiveShadow><boxGeometry args={[L + 0.4, 0.15, D + 0.4]} /><meshStandardMaterial color="#d9d5cc" /></mesh>
-      {pieces.map((p, i) => (
-        <mesh key={i} position={p.p} castShadow={!p.glass} receiveShadow>
-          <boxGeometry args={p.s} />
-          {p.glass ? <meshPhysicalMaterial color={p.c} transparent opacity={0.35} roughness={0.05} /> : <meshStandardMaterial color={p.c} roughness={0.85} />}
-        </mesh>
-      ))}
-      {items.map((it, i) => <Furniture key={i} it={it} L={L} D={D} />)}
-      <ContactShadows position={[0, -0.16, 0]} scale={L + 6} blur={2.4} opacity={0.35} far={4} />
-      <OrbitControls makeDefault target={[0, 0.6, 0]} enablePan={false} minDistance={3} maxDistance={16} maxPolarAngle={1.35} />
-    </Canvas>
+      })}
+      <ContactShadows position={[0, -0.16, 0]} scale={span + 6} blur={2.4} opacity={0.35} far={4} />
+      <OrbitControls ref={controls} makeDefault target={[0, 0.6, 0]} enablePan={false} minDistance={3} maxDistance={span * 3 + 6} maxPolarAngle={1.35} />
+    </>
   );
 }

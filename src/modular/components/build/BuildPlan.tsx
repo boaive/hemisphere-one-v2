@@ -156,7 +156,7 @@ export default function BuildPlan({ units, addOns, deckSide, manual, plot, floor
 function BlockInside({ u, blocks }: { u: Unit; blocks: BlocksState }) {
   const b = blocks[u.t];
   if (!b.use || (!b.walls.length && !Object.keys(b.rooms).length)) return null;
-  const { step } = gridOf(u.t, b.step);
+  const { step } = gridOf(u.t, b);
   const at = toPlot(u.t, u.r, u.x * CELL, u.z * CELL);
   const poly = (pts: [number, number][]) => pts.map((p) => p.join(',')).join(' ');
   return (

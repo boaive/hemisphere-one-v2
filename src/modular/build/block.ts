@@ -1,35 +1,54 @@
 /**
- * The block: one shell's floor plan, designed before the house is built from shells (developer sketch, 2026-12-03:
- * "first we make the block, then we use that block or the default shell to form the house").
+ * The block: a floor plan drawn on grid lines, designed before the house is assembled (developer sketch, 2026-12-03:
+ * "first we make the block, then we use that block or the default shell to form the house"; 2026-12-03 later: "first
+ * we must build the walls, with a default size a usual house would be, and the user can edit the sizes").
  *
- * The plan is a grid of lines at a fixed spacing (the "default space between each wall"). A wall is one grid segment
- * between two neighbouring grid points, so walls are added one by one and every layout stays buildable. The shell's
- * outer walls are fixed and carry the windows (T1-T4); partition walls can carry a door. Rooms are found from the walls:
- * the cells a person could walk between without passing a wall (a door counts as wall, it separates rooms). Each room
- * has a type, a wall colour and a floor finish.
+ * Three plans: the House (its own size, opening on a ready one-bedroom layout) and one per shell (Shell A 6 x 3 m,
+ * Shell B 3 x 3 m, fixed sizes). A wall is one grid segment between two neighbouring grid points, so walls are added
+ * one by one and every layout stays buildable; a straight partition from junction to junction can be moved as one
+ * (dragged, or a distance typed), and the walls that end on it stretch to follow. The outer walls are fixed and carry
+ * the windows; partitions carry the doors. Rooms are found from the walls: the cells a person could walk between
+ * without passing a wall. Each room has a type, a wall finish and colour, and a floor.
  *
- * Local coordinates are metres: x along the shell's length (0..L), z across it (0..D), z = D being the glazed front.
+ * Local coordinates are metres: x along the plan's length (0..L), z across it (0..D), z = D being the front.
  * A tiny external store (get / subscribe / actions, undo), persisted per browser, like build/store.ts.
  */
 import { useSyncExternalStore } from 'react';
 import type { ShellType } from '../data/build';
 
+export type PlanId = 'H' | ShellType;
 export const SHELL_SIZE: Record<ShellType, { L: number; D: number }> = { A: { L: 6, D: 3 }, B: { L: 3, D: 3 } };
-/** grid spacings offered; 1.5 m until the client confirms the module (four positions along Shell A, as sketched) */
-export const STEPS = [0.5, 0.75, 1, 1.5] as const;
-export const DEFAULT_STEP = 1.5;
+/** the house plan opens at a usual one-bedroom size; its size can be changed within these limits */
+export const HOUSE_SIZE = { L: 9, D: 6, min: 3, maxL: 18, maxD: 12 };
+/** grid spacings offered */
+export const STEPS = [0.25, 0.5, 0.75, 1, 1.5] as const;
+export const DEFAULT_STEP = 1.5;   // shells: four positions along Shell A, as sketched
+export const HOUSE_STEP = 0.5;
 
 export type WinType = 'T1' | 'T2' | 'T3' | 'T4';
 export const WINDOWS: WinType[] = ['T1', 'T2', 'T3', 'T4'];
+/** window widths in metres; placeholders until the client gives the T1-T4 sizes */
+export const WIN_W: Record<WinType, number> = { T1: 0.6, T2: 0.9, T3: 1.2, T4: 1.5 };
+export const DOOR_W = 0.9;
+
 export const ROOM_TYPES = ['Living', 'Bedroom', 'Kitchen', 'Dining', 'Bathroom', 'Store', 'Utility'] as const;
 export type RoomType = (typeof ROOM_TYPES)[number];
 export const WALL_COLOURS = [
-  { id: 'chalk', name: 'Chalk', hex: '#f1ede4' },
+  { id: 'white', name: 'White', hex: '#f6f5f1' },
+  { id: 'chalk', name: 'Chalk', hex: '#ece6da' },
   { id: 'sand', name: 'Sand', hex: '#e3d4ba' },
   { id: 'sage', name: 'Sage', hex: '#b8c3ab' },
   { id: 'clay', name: 'Clay', hex: '#cf9a78' },
   { id: 'mist', name: 'Mist', hex: '#bccbd2' },
   { id: 'slate', name: 'Slate', hex: '#7d8c94' },
+  { id: 'charcoal', name: 'Charcoal', hex: '#4b5154' },
+] as const;
+export const WALL_FINISHES = [
+  { id: 'paint', name: 'Paint' },
+  { id: 'plaster', name: 'Lime plaster' },
+  { id: 'brick', name: 'Exposed brick' },
+  { id: 'panel', name: 'Wood panelling' },
+  { id: 'stone', name: 'Stone cladding' },
 ] as const;
 export const FLOORS = [
   { id: 'wood', name: 'Wood' },
@@ -37,27 +56,31 @@ export const FLOORS = [
   { id: 'concrete', name: 'Polished concrete' },
 ] as const;
 
-export interface RoomMeta { type: RoomType; colour: string; floor: string }
+export interface RoomMeta { type: RoomType; colour: string; floor: string; finish: string }
 /** the floor a room gets unless chosen: wet rooms tiled, the rest timber */
 export const floorFor = (t: RoomType) => (t === 'Bathroom' || t === 'Kitchen' || t === 'Utility' ? 'tile' : t === 'Store' ? 'concrete' : 'wood');
 export interface BlockLayout {
   step: number;
+  L?: number; D?: number;             // the house plan's size (shells have fixed sizes)
   walls: string[];                    // interior wall segments (see segKey)
   doors: string[];                    // interior segments that carry a door (each is also a wall)
   windows: Record<string, WinType>;   // outer segments that carry a window
   rooms: Record<string, RoomMeta>;    // by room key (its first cell)
-  use: boolean;                       // use this block for every shell of its type in the house
+  use: boolean;                       // shells: use this block for every shell of its type in the house
 }
-export interface BlocksState { A: BlockLayout; B: BlockLayout; rev: number }
+export interface BlocksState { H: BlockLayout; A: BlockLayout; B: BlockLayout; rev: number }
+type Dims = Pick<BlockLayout, 'step' | 'L' | 'D'>;
 
-const fresh = (): BlockLayout => ({ step: DEFAULT_STEP, walls: [], doors: [], windows: {}, rooms: {}, use: true });
-const EMPTY: BlocksState = { A: fresh(), B: fresh(), rev: 0 };
+const fresh = (step = DEFAULT_STEP): BlockLayout => ({ step, walls: [], doors: [], windows: {}, rooms: {}, use: true });
 
 // ---------------------------------------------------------------- grid geometry
+export function sizeOf(t: PlanId, b: { L?: number; D?: number }) {
+  return t === 'H' ? { L: b.L ?? HOUSE_SIZE.L, D: b.D ?? HOUSE_SIZE.D } : SHELL_SIZE[t];
+}
 /** grid lines across each direction */
-export function gridOf(t: ShellType, step: number) {
-  const { L, D } = SHELL_SIZE[t];
-  return { L, D, nx: Math.round(L / step), nz: Math.round(D / step), step };
+export function gridOf(t: PlanId, b: Dims) {
+  const { L, D } = sizeOf(t, b);
+  return { L, D, nx: Math.round(L / b.step), nz: Math.round(D / b.step), step: b.step };
 }
 /** a segment: 'h,i,j' runs from point (i,j) to (i+1,j); 'v,i,j' runs from (i,j) to (i,j+1) */
 export const segKey = (d: 'h' | 'v', i: number, j: number) => `${d},${i},${j}`;
@@ -65,12 +88,18 @@ export function segEnds(key: string, step: number): [number, number, number, num
   const [d, a, b] = key.split(','); const i = +a, j = +b;
   return d === 'h' ? [i * step, j * step, (i + 1) * step, j * step] : [i * step, j * step, i * step, (j + 1) * step];
 }
-export function isOuter(key: string, t: ShellType, step: number) {
-  const { nx, nz } = gridOf(t, step); const [d, a, b] = key.split(',');
-  return d === 'h' ? +b === 0 || +b === nz : +a === 0 || +a === nx;
+export function isOuter(key: string, t: PlanId, b: Dims) {
+  const { nx, nz } = gridOf(t, b); const [d, a, c] = key.split(',');
+  return d === 'h' ? +c === 0 || +c === nz : +a === 0 || +a === nx;
 }
-export function allSegments(t: ShellType, step: number) {
-  const { nx, nz } = gridOf(t, step); const out: string[] = [];
+/** whether a segment lies on the grid, and is inside it (interior) or on its edge (outer) */
+function onGrid(key: string, nx: number, nz: number, outer: boolean) {
+  const [d, a, c] = key.split(','); const i = +a, j = +c;
+  if (d === 'h') return i >= 0 && i < nx && (outer ? j === 0 || j === nz : j > 0 && j < nz);
+  return j >= 0 && j < nz && (outer ? i === 0 || i === nx : i > 0 && i < nx);
+}
+export function allSegments(t: PlanId, b: Dims) {
+  const { nx, nz } = gridOf(t, b); const out: string[] = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i < nx; i++) out.push(segKey('h', i, j));
   for (let i = 0; i <= nx; i++) for (let j = 0; j < nz; j++) out.push(segKey('v', i, j));
   return out;
@@ -78,8 +107,8 @@ export function allSegments(t: ShellType, step: number) {
 
 export interface Room { key: string; cells: [number, number][]; area: number; meta: RoomMeta; centre: [number, number]; box: [number, number, number, number] }
 /** rooms: flood fill over the grid cells, walls (and doors) separate them */
-export function roomsOf(t: ShellType, b: BlockLayout): Room[] {
-  const { nx, nz, step } = gridOf(t, b.step);
+export function roomsOf(t: PlanId, b: BlockLayout): Room[] {
+  const { nx, nz, step } = gridOf(t, b);
   const wall = new Set(b.walls);
   const seen = new Set<string>(); const rooms: Room[] = [];
   for (let cj = 0; cj < nz; cj++) for (let ci = 0; ci < nx; ci++) {
@@ -100,14 +129,69 @@ export function roomsOf(t: ShellType, b: BlockLayout): Room[] {
     const xs = cells.map((c) => c[0]), zs = cells.map((c) => c[1]);
     const box: [number, number, number, number] = [Math.min(...xs) * step, Math.min(...zs) * step, (Math.max(...xs) + 1) * step, (Math.max(...zs) + 1) * step];
     const cx = cells.reduce((s, c) => s + c[0] + 0.5, 0) / cells.length * step, cz = cells.reduce((s, c) => s + c[1] + 0.5, 0) / cells.length * step;
-    const i = rooms.length;
-    const t0: RoomType = i === 0 ? 'Living' : 'Bedroom';
-    const meta = b.rooms[key] ?? { type: t0, colour: WALL_COLOURS[0].id, floor: floorFor(t0) };
+    const t0: RoomType = rooms.length === 0 ? 'Living' : 'Bedroom';
+    const meta: RoomMeta = { type: t0, colour: 'white', floor: floorFor(t0), finish: 'paint', ...(b.rooms[key] as Partial<RoomMeta> | undefined) };
     rooms.push({ key, cells, area: cells.length * step * step, meta, centre: [cx, cz], box });
   }
   return rooms;
 }
 export const colourHex = (id: string) => WALL_COLOURS.find((c) => c.id === id)?.hex ?? WALL_COLOURS[0].hex;
+
+/** a straight run of wall along one grid line, with its door and window openings (metres along the run) */
+export interface Opening { kind: 'door' | 'window'; key: string; u0: number; u1: number; win?: WinType }
+export interface Run { horiz: boolean; at: number; u0: number; u1: number; outer: boolean; segs: string[]; openings: Opening[] }
+/** every wall as straight runs: the outer walls and the partitions, merged where segments meet end to end */
+export function runsOf(t: PlanId, b: BlockLayout): Run[] {
+  const { nx, nz, step } = gridOf(t, b);
+  const walls = new Set(b.walls), doors = new Set(b.doors);
+  const out: Run[] = [];
+  const close = (horiz: boolean, line: number, start: number, segs: string[], outer: boolean) => {
+    const u0 = start * step, u1 = (start + segs.length) * step; const openings: Opening[] = [];
+    for (let n = 0; n < segs.length; n++) {
+      const k = segs[n]; const mid = (start + n + 0.5) * step;
+      const want = doors.has(k) ? DOOR_W : b.windows[k] ? WIN_W[b.windows[k]] : 0; if (!want) continue;
+      const w = Math.min(want, u1 - u0 - (doors.has(k) ? 0.2 : 0.3));
+      let a = mid - w / 2; a = Math.max(u0 + 0.1, Math.min(a, u1 - 0.1 - w));
+      openings.push(doors.has(k) ? { kind: 'door', key: k, u0: a, u1: a + w } : { kind: 'window', key: k, u0: a, u1: a + w, win: b.windows[k] });
+    }
+    out.push({ horiz, at: line * step, u0, u1, outer, segs, openings });
+  };
+  for (const horiz of [true, false]) {
+    const lines = horiz ? nz : nx, along = horiz ? nx : nz;
+    for (let line = 0; line <= lines; line++) {
+      const outer = line === 0 || line === lines; let cur: string[] = []; let start = 0;
+      for (let u = 0; u <= along; u++) {
+        const k = u < along ? (horiz ? segKey('h', u, line) : segKey('v', line, u)) : null;
+        if (k && (outer || walls.has(k))) { if (!cur.length) start = u; cur.push(k); }
+        else if (cur.length) { close(horiz, line, start, cur, outer); cur = []; }
+      }
+    }
+  }
+  return out;
+}
+/** the stretches of a run left solid between its openings */
+export function solidOf(r: Run): [number, number][] {
+  const out: [number, number][] = []; let a = r.u0;
+  for (const o of [...r.openings].sort((p, q) => p.u0 - q.u0)) { if (o.u0 > a) out.push([a, o.u0]); a = Math.max(a, o.u1); }
+  if (r.u1 > a) out.push([a, r.u1]);
+  return out;
+}
+
+/** the partition a wall segment belongs to: the straight wall it is part of, from junction to junction */
+export interface Partition { segs: string[]; horiz: boolean; line: number; lo: number; hi: number }
+export function partitionOf(b: BlockLayout, key: string): Partition | null {
+  const walls = new Set(b.walls); if (!walls.has(key)) return null;
+  const [d, a, c] = key.split(','); const horiz = d === 'h';
+  const line = horiz ? +c : +a, at = horiz ? +a : +c;
+  const seg = (u: number) => (horiz ? segKey('h', u, line) : segKey('v', line, u));
+  const perp = (p: number) => (horiz ? walls.has(segKey('v', p, line - 1)) || walls.has(segKey('v', p, line))
+    : walls.has(segKey('h', line - 1, p)) || walls.has(segKey('h', line, p)));
+  let lo = at, hi = at;
+  while (walls.has(seg(lo - 1)) && !perp(lo)) lo--;
+  while (walls.has(seg(hi + 1)) && !perp(hi + 1)) hi++;
+  const segs: string[] = []; for (let u = lo; u <= hi; u++) segs.push(seg(u));
+  return { segs, horiz, line, lo, hi };
+}
 
 /** a block drawn in plan space for one placed shell: local (x along L, z across D, z = D the front) turned like the unit */
 export function toPlot(t: ShellType, turn: number, x0: number, z0: number) {
@@ -122,6 +206,74 @@ export function toPlot(t: ShellType, turn: number, x0: number, z0: number) {
   };
 }
 
+// ---------------------------------------------------------------- the ready house: a one-bedroom home, 9 x 6 m
+function houseDefault(): BlockLayout {
+  const step = HOUSE_STEP; const g = (m: number) => Math.round(m / step);
+  const H = (z: number, x0: number, x1: number) => { const o: string[] = []; for (let i = g(x0); i < g(x1); i++) o.push(segKey('h', i, g(z))); return o; };
+  const V = (x: number, z0: number, z1: number) => { const o: string[] = []; for (let j = g(z0); j < g(z1); j++) o.push(segKey('v', g(x), j)); return o; };
+  const hs = (x: number, z: number) => segKey('h', g(x), g(z)), vs = (x: number, z: number) => segKey('v', g(x), g(z));
+  return {
+    step, L: HOUSE_SIZE.L, D: HOUSE_SIZE.D, use: true,
+    // kitchen and utility and bathroom at the back, living and bedroom at the front
+    walls: [...V(5, 0, 6), ...H(2.5, 0, 9), ...V(7, 0, 2.5)],
+    doors: [hs(3.5, 2.5), vs(5, 4.5), hs(8, 2.5), vs(5, 1)],
+    windows: { [hs(2, 6)]: 'T4', [hs(7, 6)]: 'T3', [vs(0, 1)]: 'T2', [hs(2, 0)]: 'T2', [vs(9, 1)]: 'T1' },
+    rooms: {
+      '0,0': { type: 'Kitchen', colour: 'white', floor: 'tile', finish: 'paint' },
+      [`${g(5)},0`]: { type: 'Utility', colour: 'chalk', floor: 'tile', finish: 'paint' },
+      [`${g(7)},0`]: { type: 'Bathroom', colour: 'mist', floor: 'tile', finish: 'plaster' },
+      [`0,${g(2.5)}`]: { type: 'Living', colour: 'sand', floor: 'wood', finish: 'paint' },
+      [`${g(5)},${g(2.5)}`]: { type: 'Bedroom', colour: 'sage', floor: 'wood', finish: 'panel' },
+    },
+  };
+}
+const EMPTY: BlocksState = { H: houseDefault(), A: fresh(), B: fresh(), rev: 0 };
+
+// ---------------------------------------------------------------- keeping rooms' settings through an edit
+/** after the walls change, each new room takes the settings of the old room it mostly covers */
+function carry(t: PlanId, prev: BlockLayout, next: BlockLayout): BlockLayout {
+  const old = roomsOf(t, prev); const at = new Map<string, Room>();
+  for (const r of old) for (const [x, z] of r.cells) at.set(`${x},${z}`, r);
+  const rooms: Record<string, RoomMeta> = {};
+  for (const r of roomsOf(t, { ...next, rooms: {} })) {
+    const tally = new Map<Room, number>();
+    for (const [x, z] of r.cells) {
+      const ox = Math.floor(((x + 0.5) * next.step) / prev.step), oz = Math.floor(((z + 0.5) * next.step) / prev.step);
+      const o = at.get(`${ox},${oz}`); if (o) tally.set(o, (tally.get(o) ?? 0) + 1);
+    }
+    let best: Room | null = null; let n = 0;
+    for (const [o, c] of tally) if (c > n) { best = o; n = c; }
+    if (best) rooms[r.key] = best.meta;
+  }
+  return { ...next, rooms };
+}
+
+/** the plan on a new grid spacing: walls, doors and windows kept wherever the new grid lines meet them */
+function regrid(t: PlanId, b: BlockLayout, step: number): BlockLayout {
+  const isInt = (v: number) => Math.abs(v - Math.round(v)) < 1e-6;
+  let { L, D } = sizeOf(t, b);
+  if (t === 'H') { L = Math.max(HOUSE_SIZE.min, Math.round(L / step) * step); D = Math.max(HOUSE_SIZE.min, Math.round(D / step) * step); }
+  const next: BlockLayout = { ...b, step, walls: [], doors: [], windows: {}, ...(t === 'H' ? { L, D } : {}) };
+  const { nx, nz } = gridOf(t, next);
+  // the segment of a grid (spacing s) containing the point (x, z) on a line of the given direction
+  const segAt = (s: number, horiz: boolean, x: number, z: number) => {
+    if (horiz) { const j = z / s; return isInt(j) ? segKey('h', Math.floor(x / s + 1e-9), Math.round(j)) : null; }
+    const i = x / s; return isInt(i) ? segKey('v', Math.round(i), Math.floor(z / s + 1e-9)) : null;
+  };
+  const mid = (k: string, s: number) => { const [x1, z1, x2, z2] = segEnds(k, s); return [(x1 + x2) / 2, (z1 + z2) / 2, z1 === z2 ? 1 : 0] as const; };
+  const old = new Set(b.walls);
+  for (const k of allSegments(t, next)) {
+    if (!onGrid(k, nx, nz, false)) continue;
+    const [x, z, h] = mid(k, step); const o = segAt(b.step, !!h, x, z); if (o && old.has(o)) next.walls.push(k);
+  }
+  const walls = new Set(next.walls);
+  for (const k of b.doors) { const [x, z, h] = mid(k, b.step); const n = segAt(step, !!h, x, z); if (n && walls.has(n)) next.doors.push(n); }
+  for (const [k, w] of Object.entries(b.windows)) {
+    const [x, z, h] = mid(k, b.step); const n = segAt(step, !!h, x, z); if (n && onGrid(n, nx, nz, true)) next.windows[n] = w;
+  }
+  return carry(t, b, next);
+}
+
 // ---------------------------------------------------------------- the store
 const KEY = 'h1.modular.blocks/v1';
 let state: BlocksState = EMPTY;
@@ -134,16 +286,18 @@ function load() {
   loaded = true;
   try {
     const j = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (j && j.A && j.B) state = { A: { ...fresh(), ...j.A }, B: { ...fresh(), ...j.B }, rev: 0 };
+    if (j && j.A && j.B) state = { H: j.H ? { ...fresh(HOUSE_STEP), ...j.H } : houseDefault(), A: { ...fresh(), ...j.A }, B: { ...fresh(), ...j.B }, rev: 0 };
   } catch { /* a broken save starts afresh */ }
 }
 function set(next: BlocksState, undoable = true) {
-  if (undoable) { past.push(state); if (past.length > 60) past.shift(); }
+  if (undoable) { past.push(state); if (past.length > 80) past.shift(); }
   state = { ...next, rev: state.rev + 1 };
-  try { localStorage.setItem(KEY, JSON.stringify({ A: state.A, B: state.B })); } catch { /* private mode */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ H: state.H, A: state.A, B: state.B })); } catch { /* private mode */ }
   listeners.forEach((l) => l());
 }
-const edit = (t: ShellType, f: (b: BlockLayout) => BlockLayout, undoable = true) => set({ ...state, [t]: f(state[t]) }, undoable);
+const edit = (t: PlanId, f: (b: BlockLayout) => BlockLayout, undoable = true) => set({ ...state, [t]: f(state[t]) }, undoable);
+/** an edit that changes the walls: rooms keep their settings */
+const editWalls = (t: PlanId, f: (b: BlockLayout) => BlockLayout, undoable = true) => edit(t, (b) => carry(t, b, f(b)), undoable);
 const toggle = (list: string[], k: string, on?: boolean) => {
   const has = list.includes(k); const want = on ?? !has;
   return want === has ? list : want ? [...list, k] : list.filter((x) => x !== k);
@@ -153,33 +307,92 @@ export const blocks = {
   get: () => { load(); return state; },
   subscribe: (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; },
   /** add or remove one wall (interior segments only); removing a wall also removes its door */
-  setWall(t: ShellType, key: string, on?: boolean) {
-    load(); const b = state[t]; if (isOuter(key, t, b.step)) return;
+  setWall(t: PlanId, key: string, on?: boolean, undoable = true) {
+    load(); const b = state[t]; if (isOuter(key, t, b)) return;
     const walls = toggle(b.walls, key, on); if (walls === b.walls) return;
-    edit(t, (x) => ({ ...x, walls, doors: walls.includes(key) ? x.doors : x.doors.filter((d) => d !== key) }));
+    editWalls(t, (x) => ({ ...x, walls, doors: walls.includes(key) ? x.doors : x.doors.filter((d) => d !== key) }), undoable);
   },
   /** a door in a partition: only on a wall */
-  toggleDoor(t: ShellType, key: string) {
+  toggleDoor(t: PlanId, key: string) {
     load(); const b = state[t]; if (!b.walls.includes(key)) return;
     edit(t, (x) => ({ ...x, doors: toggle(x.doors, key) }));
   },
   /** windows on the outer walls: none -> T1 -> T2 -> T3 -> T4 -> none */
-  cycleWindow(t: ShellType, key: string) {
-    load(); const b = state[t]; if (!isOuter(key, t, b.step)) return;
+  cycleWindow(t: PlanId, key: string) {
+    load(); const b = state[t]; if (!isOuter(key, t, b)) return;
     const cur = b.windows[key]; const next = cur ? WINDOWS[WINDOWS.indexOf(cur) + 1] : 'T1';
     const windows = { ...b.windows }; if (next) windows[key] = next; else delete windows[key];
     edit(t, (x) => ({ ...x, windows }));
   },
-  setRoom(t: ShellType, key: string, patch: Partial<RoomMeta>) {
+  /**
+   * move a partition (the straight wall `key` is part of) by `by` grid steps across itself; walls that end on it
+   * stretch or shorten to follow, its doors move with it. Returns the moved segment's new key, or null if it cannot go.
+   */
+  moveWall(t: PlanId, key: string, by: number, undoable = true): string | null {
+    load(); const b = state[t]; const p = partitionOf(b, key); if (!p) return null; if (!by) return key;
+    const { nx, nz } = gridOf(t, b); const to = p.line + by; if (to <= 0 || to >= (p.horiz ? nz : nx)) return null;
+    const walls = new Set(b.walls), doors = new Set(b.doors);
+    const shift = (k: string) => { const [d, a, c] = k.split(','); return d === 'h' ? segKey('h', +a, +c + by) : segKey('v', +a + by, +c); };
+    for (const k of p.segs) walls.delete(k);
+    const end = p.horiz ? nx : nz;
+    for (let q = p.lo; q <= p.hi + 1; q++) {
+      if (q === 0 || q === end) continue;   // the outer walls stay
+      const pk = (f: number) => (p.horiz ? segKey('v', q, f) : segKey('h', f, q));   // the crossing segment from line f to f + 1
+      const low = walls.has(pk(p.line - 1)), high = walls.has(pk(p.line));
+      if (low === high) continue;   // a wall crossing it, or none
+      const grow = low ? by > 0 : by < 0;
+      for (let f = Math.min(p.line, to); f < Math.max(p.line, to); f++) {
+        if (grow) walls.add(pk(f)); else { walls.delete(pk(f)); doors.delete(pk(f)); }
+      }
+    }
+    for (const k of p.segs) { walls.add(shift(k)); if (doors.has(k)) { doors.delete(k); doors.add(shift(k)); } }
+    editWalls(t, (x) => ({ ...x, walls: [...walls], doors: [...doors].filter((k) => walls.has(k)) }), undoable);
+    return shift(key);
+  },
+  /** take out a whole partition, from junction to junction */
+  removeWall(t: PlanId, key: string) {
+    load(); const b = state[t]; const p = partitionOf(b, key); if (!p) return;
+    const gone = new Set(p.segs);
+    editWalls(t, (x) => ({ ...x, walls: x.walls.filter((k) => !gone.has(k)), doors: x.doors.filter((k) => !gone.has(k)) }));
+  },
+  /** the house plan's size, on its grid; walls and windows outside the new size go */
+  setSize(t: PlanId, L: number, D: number) {
+    load(); if (t !== 'H') return; const b = state.H; const s = b.step;
+    const fit = (v: number, max: number) => Math.min(max, Math.max(HOUSE_SIZE.min, Math.round(v / s) * s));
+    const next = { ...b, L: fit(L, HOUSE_SIZE.maxL), D: fit(D, HOUSE_SIZE.maxD) };
+    if (next.L === sizeOf('H', b).L && next.D === sizeOf('H', b).D) return;
+    const { nx: ox, nz: oz } = gridOf('H', b); const { nx, nz } = gridOf('H', next);
+    // the right and front walls move: partitions that met them stretch (or shorten) to meet them again,
+    // and their windows go with them
+    const grown = new Set(b.walls);
+    for (const k of b.walls) {
+      const [d, a, c] = k.split(','); const i = +a, j = +c;
+      if (d === 'h' && i === ox - 1) for (let u = ox; u < nx; u++) grown.add(segKey('h', u, j));
+      if (d === 'v' && j === oz - 1) for (let u = oz; u < nz; u++) grown.add(segKey('v', i, u));
+    }
+    const walls = [...grown].filter((k) => onGrid(k, nx, nz, false));
+    const windows: Record<string, WinType> = {};
+    for (const [k, w] of Object.entries(b.windows)) {
+      const [d, a, c] = k.split(','); const i = +a, j = +c;
+      const moved = d === 'v' && i === ox ? segKey('v', nx, j) : d === 'h' && j === oz ? segKey('h', i, nz) : k;
+      if (onGrid(moved, nx, nz, true)) windows[moved] = w;
+    }
+    editWalls('H', () => ({ ...next, walls, doors: b.doors.filter((k) => walls.includes(k)), windows }));
+  },
+  setRoom(t: PlanId, key: string, patch: Partial<RoomMeta>) {
     load(); const room = roomsOf(t, state[t]).find((r) => r.key === key); if (!room) return;
     const next = { ...room.meta, ...patch };
     if (patch.type && !patch.floor && room.meta.floor === floorFor(room.meta.type)) next.floor = floorFor(patch.type);
     edit(t, (x) => ({ ...x, rooms: { ...x.rooms, [key]: next } }));
   },
-  /** a new grid spacing starts the plan afresh (walls live on the old grid) */
-  setStep(t: ShellType, step: number) { load(); edit(t, () => ({ ...fresh(), step, use: state[t].use })); },
-  setUse(t: ShellType, use: boolean) { load(); edit(t, (x) => ({ ...x, use }), false); },
-  clear(t: ShellType) { load(); edit(t, (x) => ({ ...fresh(), step: x.step, use: x.use })); },
+  /** a new grid spacing keeps the walls wherever the new grid lines meet them */
+  setStep(t: PlanId, step: number) { load(); edit(t, (x) => regrid(t, x, step)); },
+  setUse(t: PlanId, use: boolean) { load(); edit(t, (x) => ({ ...x, use }), false); },
+  clear(t: PlanId) { load(); edit(t, (x) => ({ ...fresh(x.step), L: x.L, D: x.D, use: x.use })); },
+  /** back to the ready layout: the one-bedroom house, or an empty shell */
+  reset(t: PlanId) { load(); edit(t, (x) => (t === 'H' ? houseDefault() : { ...fresh(), use: x.use })); },
+  /** one undo entry before a drag that makes many small edits */
+  mark() { load(); past.push(state); if (past.length > 80) past.shift(); },
   undo() { const p = past.pop(); if (p) set({ ...p }, false); },
   canUndo: () => past.length > 0,
 };
@@ -195,12 +408,13 @@ export function cellRooms(rooms: Room[]) {
   for (const r of rooms) for (const [x, z] of r.cells) m.set(`${x},${z}`, r);
   return m;
 }
-/** the two cells either side of a segment ('h': above / below, 'v': left / right); null outside the shell */
-export function segSides(key: string, t: ShellType, step: number): [string | null, string | null] {
-  const { nx, nz } = gridOf(t, step); const [d, a, b] = key.split(','); const i = +a, j = +b;
+/** the two cells either side of a segment ('h': above / below, 'v': left / right); null outside the plan */
+export function segSides(key: string, t: PlanId, b: Dims): [string | null, string | null] {
+  const { nx, nz } = gridOf(t, b); const [d, a, c] = key.split(','); const i = +a, j = +c;
   const cell = (x: number, z: number) => (x < 0 || z < 0 || x >= nx || z >= nz ? null : `${x},${z}`);
   return d === 'h' ? [cell(i, j - 1), cell(i, j)] : [cell(i - 1, j), cell(i, j)];
 }
+
 
 /** a piece of furniture or a fixture, in the block's local metres: centre, size, turn (degrees) */
 export type Kind = 'bed' | 'sidetable' | 'wardrobe' | 'sofa' | 'sofaL' | 'rug' | 'coffee' | 'tv' | 'table' | 'chair' | 'counter' | 'sink' | 'hob' | 'fridge'
@@ -208,7 +422,7 @@ export type Kind = 'bed' | 'sidetable' | 'wardrobe' | 'sofa' | 'sofaL' | 'rug' |
 export interface Item { k: Kind; x: number; z: number; w: number; d: number; r: number }
 
 /** the largest rectangle of whole cells inside a room, so an L-shaped room keeps its furniture inside its walls */
-function fitBox(room: Room): [number, number, number, number] {
+export function fitBox(room: Room): [number, number, number, number] {
   const step = Math.sqrt(room.area / room.cells.length);
   const has = new Set(room.cells.map(([x, z]) => `${x},${z}`));
   const xs = room.cells.map((c) => c[0]), zs = room.cells.map((c) => c[1]);

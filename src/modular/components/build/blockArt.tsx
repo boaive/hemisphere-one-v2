@@ -9,21 +9,21 @@ export function FloorPatterns() {
   return (
     <defs>
       <pattern id="flr-wood" width="0.9" height="0.2" patternUnits="userSpaceOnUse">
-        <rect width="0.9" height="0.2" fill="#c8995f" />
-        <rect y="0.1" width="0.9" height="0.1" fill="#bf8f55" />
-        <line x1="0" y1="0" x2="0.9" y2="0" stroke="#a87a45" strokeWidth="0.008" />
-        <line x1="0" y1="0.1" x2="0.9" y2="0.1" stroke="#a87a45" strokeWidth="0.008" />
-        <line x1="0.3" y1="0" x2="0.3" y2="0.1" stroke="#a87a45" strokeWidth="0.008" />
-        <line x1="0.72" y1="0.1" x2="0.72" y2="0.2" stroke="#a87a45" strokeWidth="0.008" />
-        <path d="M0.05 0.05 Q0.2 0.035 0.28 0.055 M0.4 0.15 Q0.55 0.135 0.66 0.155" stroke="#b5874f" strokeWidth="0.006" fill="none" />
+        <rect width="0.9" height="0.2" fill="#ecdfca" />
+        <rect y="0.1" width="0.9" height="0.1" fill="#e7d8c0" />
+        <line x1="0" y1="0" x2="0.9" y2="0" stroke="#d8c4a3" strokeWidth="0.008" />
+        <line x1="0" y1="0.1" x2="0.9" y2="0.1" stroke="#d8c4a3" strokeWidth="0.008" />
+        <line x1="0.3" y1="0" x2="0.3" y2="0.1" stroke="#d8c4a3" strokeWidth="0.008" />
+        <line x1="0.72" y1="0.1" x2="0.72" y2="0.2" stroke="#d8c4a3" strokeWidth="0.008" />
+        <path d="M0.05 0.05 Q0.2 0.035 0.28 0.055 M0.4 0.15 Q0.55 0.135 0.66 0.155" stroke="#e0cfb2" strokeWidth="0.006" fill="none" />
       </pattern>
       <pattern id="flr-tile" width="0.4" height="0.4" patternUnits="userSpaceOnUse">
-        <rect width="0.4" height="0.4" fill="#f1efea" />
-        <path d="M0 0 H0.4 M0 0 V0.4" stroke="#cfcac0" strokeWidth="0.012" />
+        <rect width="0.4" height="0.4" fill="#f7f6f2" />
+        <path d="M0 0 H0.4 M0 0 V0.4" stroke="#e2ded5" strokeWidth="0.012" />
       </pattern>
       <pattern id="flr-concrete" width="0.6" height="0.6" patternUnits="userSpaceOnUse">
-        <rect width="0.6" height="0.6" fill="#bdb9b1" />
-        {[[0.1, 0.12], [0.42, 0.08], [0.25, 0.4], [0.5, 0.48], [0.08, 0.5], [0.36, 0.26]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={0.012} fill="#a9a49b" />)}
+        <rect width="0.6" height="0.6" fill="#e6e4df" />
+        {[[0.1, 0.12], [0.42, 0.08], [0.25, 0.4], [0.5, 0.48], [0.08, 0.5], [0.36, 0.26]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={0.012} fill="#d4d1ca" />)}
       </pattern>
     </defs>
   );

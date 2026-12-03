@@ -21,10 +21,10 @@ export function BlockSection() {
             <b>{numberOf('block')}</b> Design the block
           </p>
           <h2 className="t-h2" id="block-heading" data-reveal>
-            Plan the shell, wall by wall.
+            Plan your home, wall by wall.
           </h2>
           <p className="t-lead" data-reveal style={v(1)}>
-            Lay out one shell on the grid: add the walls one by one, put in doors and windows, then give each room its colour. The house below is built from it.
+            Start from a ready one-bedroom plan or a single shell. Move the walls, change the size, add doors and windows, and choose each room’s wall finish and floor, in 2D or 3D.
           </p>
         </header>
         <Suspense fallback={<div style={{ minHeight: '60vh' }} />}>
