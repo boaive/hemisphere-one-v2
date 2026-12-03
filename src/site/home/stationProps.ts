@@ -83,10 +83,10 @@ function rtarium() {
     }
     p.add(mesh(new THREE.BoxGeometry(W, H, 0.07), eps, 0, 0.08 + H / 2, 0));
   };
-  panel(2.05, 0.35, -0.35, false);
-  panel(2.75, 0.55, -0.42, true);
+  panel(3.75, 0.2, -0.5, false);                                       // spread out to the room's empty sides (2026-12-03)
+  panel(4.55, 0.5, -0.6, true);
   // the facade unit, on the screen's right: a thin concrete skin over a glazed band, in its mounting frame
-  const f = new THREE.Group(); f.position.set(cx - 2.6, 0, 0.6); f.rotation.y = 0.38; g.add(f);
+  const f = new THREE.Group(); f.position.set(cx - 4.2, 0, 0.5); f.rotation.y = 0.5; g.add(f);
   f.add(mesh(new THREE.BoxGeometry(1.3, 0.06, 0.24), dark, 0, 0.03, 0));
   for (const x of [-0.62, 0.62]) f.add(mesh(new THREE.BoxGeometry(0.05, 2.2, 0.08), dark, x, 1.13, 0));
   f.add(mesh(new THREE.BoxGeometry(1.29, 0.05, 0.08), dark, 0, 2.23, 0));
@@ -94,7 +94,7 @@ function rtarium() {
   f.add(mesh(new THREE.BoxGeometry(1.2, 0.86, 0.02), glass, 0, 0.5, -0.01));
   f.add(mesh(new THREE.BoxGeometry(1.2, 0.02, 0.04), basalt, 0, 0.94, -0.02));
   // the advanced floor, front right: a hollow-core slab section with a 20 mm overlay
-  const fl = new THREE.Group(); fl.position.set(cx - 1.75, 0, -1.15); fl.rotation.y = 0.25; g.add(fl);
+  const fl = new THREE.Group(); fl.position.set(cx - 2.7, 0, -1.4); fl.rotation.y = 0.3; g.add(fl);
   fl.add(mesh(new THREE.BoxGeometry(1.1, 0.2, 0.6), std('#a8a49b', 0.9), 0, 0.1, 0));
   for (const x of [-0.36, -0.12, 0.12, 0.36]) {                        // the slab's hollow cores, open at the cut ends
     const c = mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.602, 20), dark, x, 0.1, 0); c.rotation.x = Math.PI / 2; fl.add(c);
@@ -203,7 +203,7 @@ function rtariumFrame() {
   const basalt = std('#23272a', 0.5, 0.2), bronze = new THREE.MeshStandardMaterial({ color: '#b08a5a', metalness: 1, roughness: 0.32, emissive: '#2a1a08', emissiveIntensity: 0.5 });
   const glow = light('#e8b878', 0.85), plate = std('#2b3034', 0.5, 0.3);
   for (const [side, H] of [[-1, 3.7], [1, 3.2]] as const) {
-    const s = new THREE.Group(); s.position.set(X(2, side * 4.0), 0, 4.55); s.rotation.y = side * 0.22; g.add(s);
+    const s = new THREE.Group(); s.position.set(X(2, side * 5.6), 0, 3.9); s.rotation.y = side * 0.4; g.add(s);
     const W = 0.9, T = 0.22;
     s.add(mesh(new THREE.BoxGeometry(W, H, T), basalt, 0, H / 2, 0));
     // the mesh: a bronze grid in the face to the room
@@ -211,7 +211,7 @@ function rtariumFrame() {
     for (let x = -W / 2 + 0.08; x <= W / 2 - 0.08 + 1e-6; x += (W - 0.16) / 4) s.add(mesh(new THREE.BoxGeometry(0.012, H - 0.3, 0.01), bronze, x, H / 2, -T / 2 - 0.004));
     s.add(mesh(new THREE.BoxGeometry(0.02, H - 0.2, 0.02), glow, -side * (W / 2 + 0.012), H / 2, -T / 2));
   }
-  inlay(g, X(2, 0), 0.2, 5.8, 3.0, plate, bronze);
+  inlay(g, X(2, 0), 0.1, 10.2, 3.4, plate, bronze);
   return g;
 }
 

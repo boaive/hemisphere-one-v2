@@ -563,7 +563,7 @@ const CREW: Hand[] = [
   { fig: 'builder', clip: 'read_tablet', station: 0, x: -2.3, z: -0.6, yaw: Math.PI * 0.86, watch: 'h1_pour' },  // H1: tablet in hand, watching over the man pouring at the hopper
   { fig: 'worker_plaster', clip: 'pour_bag', station: 0, x: 0, z: 0, yaw: 0, anchor: 'h1_pour' },         // H1: on the step, a premix bag through the hopper grate
   { fig: 'worker_shutter', clip: 'place_panel', station: 1, x: 0, z: 0, yaw: 0, anchor: 'jet' },          // JET: fitting the last panel of the wall
-  { fig: 'builder', clip: 'read_tablet', station: 2, x: 2.9, z: -0.5, yaw: -Math.PI * 0.75 },           // RTARIUM: checking the spec, beside the facade unit
+  { fig: 'builder', clip: 'read_tablet', station: 2, x: 5.1, z: -0.7, yaw: -Math.PI * 0.75 },           // RTARIUM: checking the spec, beside the facade unit
   { fig: 'worker_plaster', clip: 'apply_plaster', station: 3, x: 2.0, z: 1.0, yaw: -Math.PI * 0.08, wall: true },  // Premix: rendering the wall
   { fig: 'worker_mason', clip: 'mix_mortar', station: 3, x: -1.6, z: 0.9, yaw: -Math.PI * 0.45 },        // Premix: mixing mortar in a tub
   { fig: 'builder', clip: 'pour_can', station: 4, x: -3.3, z: -0.7, yaw: Math.PI / 2 },                    // Chemicals: dosing admixture into a bucket
