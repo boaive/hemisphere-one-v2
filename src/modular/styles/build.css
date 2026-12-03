@@ -1473,9 +1473,8 @@ html.is-cfg-full {
 .blk__checks ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; line-height: 1.4; color: #6b2a14; }
 .blk__checks button { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(107, 42, 20, 0.35); text-underline-offset: 2px; }
 
-/* the green cutting mat: deep green with light ruled lines, a brighter line every metre, 45° guides and arcs */
+/* the green grid: deep green with light ruled lines, a brighter line every metre */
 .blk__plan--mat { --paper: #2f6e4e; --paper-minor: rgba(222, 240, 226, 0.2); --paper-major: rgba(236, 248, 238, 0.62); --paper-snap: rgba(255, 255, 255, 0.55); }
-.blk__mat line, .blk__mat path { fill: none; stroke: rgba(236, 248, 238, 0.4); stroke-width: 0.012; }
 .blk__paper .is-mat { background: linear-gradient(rgba(236,248,238,.6) 1px, transparent 1px) 0 0 / 6px 6px, linear-gradient(90deg, rgba(236,248,238,.6) 1px, transparent 1px) 0 0 / 6px 6px, #2f6e4e; }
 .blk__plan--mat .blk__door line, .blk__plan--mat .blk__door path { stroke: #f2f7f2; }
 .blk__plan--mat .blk__dim line { stroke: rgba(242, 247, 242, 0.75); }

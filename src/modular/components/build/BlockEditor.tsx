@@ -18,27 +18,7 @@ import { floorURL } from './floors';
 const Block3D = lazy(() => import('./Block3D'));
 
 type Paper = 'mat' | 'green' | 'blue';
-const PAPERS: { id: Paper; name: string }[] = [{ id: 'mat', name: 'Green cutting mat' }, { id: 'green', name: 'Green grid paper' }, { id: 'blue', name: 'Blue grid paper' }];
-/** a cutting mat's printed guides: 45° diagonals from the corners and protractor arcs with degree ticks */
-function MatGuides({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
-  const r = Math.min(w, h) * 0.32;
-  const arc = (cx: number, cy: number, sx: number, sy: number) => (
-    <g>
-      {[r, r * 0.6].map((rr) => <path key={rr} d={`M${cx + sx * rr} ${cy} A${rr} ${rr} 0 0 ${sx * sy > 0 ? 1 : 0} ${cx} ${cy + sy * rr}`} />)}
-      {Array.from({ length: 19 }, (_, n) => { const a = (n * 5 * Math.PI) / 180; const l = n % 3 === 0 ? 0.22 : 0.11;
-        return <line key={n} x1={cx + sx * Math.cos(a) * r} y1={cy + sy * Math.sin(a) * r} x2={cx + sx * Math.cos(a) * (r - l)} y2={cy + sy * Math.sin(a) * (r - l)} />; })}
-    </g>
-  );
-  return (
-    <g className="blk__mat" pointerEvents="none">
-      <line x1={x} y1={y} x2={x + Math.min(w, h)} y2={y + Math.min(w, h)} />
-      <line x1={x + w} y1={y} x2={x + w - Math.min(w, h)} y2={y + Math.min(w, h)} />
-      <line x1={x} y1={y + h} x2={x + Math.min(w, h)} y2={y + h - Math.min(w, h)} />
-      <line x1={x + w} y1={y + h} x2={x + w - Math.min(w, h)} y2={y + h - Math.min(w, h)} />
-      {arc(x, y + h, 1, -1)}{arc(x + w, y, -1, 1)}
-    </g>
-  );
-}
+const PAPERS: { id: Paper; name: string }[] = [{ id: 'mat', name: 'Green grid' }, { id: 'green', name: 'Green grid paper' }, { id: 'blue', name: 'Blue grid paper' }];
 type Tool = 'select' | 'wall' | 'door' | 'window' | 'room' | 'view';
 /** the planner goes step by step: walls first, then doors and windows, then each room's finishes, then furniture */
 type Step = 'walls' | 'openings' | 'rooms' | 'furniture';
@@ -339,7 +319,6 @@ export default function BlockEditor() {
           {/* grid paper, metre squares in fifths */}
           <rect className="blk__paper-bg" x={-pad} y={-pad} width={L + 2 * pad} height={D + 2 * pad} />
           <rect x={-pad} y={-pad} width={L + 2 * pad} height={D + 2 * pad} fill="url(#paper)" />
-          {paper === 'mat' && <MatGuides x={-pad} y={-pad} w={L + 2 * pad} h={D + 2 * pad} />}
           {/* rooms: their floor finish; a click with Select picks the room */}
           {rooms.map((r) => (
             <g key={r.key} className={`blk__room ${selRoom === r.key ? 'is-sel' : ''}`} onClick={() => { if (tool === 'room') onRoom(r.key); }}>
