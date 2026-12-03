@@ -9,6 +9,12 @@ const goTo = (href: string, e: React.MouseEvent) => { e.preventDefault(); naviga
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
+/** (2026-12-03) Products: straight to the showcase's finale, all five products under one roof (the showcase's end) */
+export const goProducts = () => {
+  const el = document.getElementById('showcase'); if (!el) return false;
+  scrollTo({ top: el.getBoundingClientRect().top + scrollY + el.offsetHeight - innerHeight, behavior: 'auto' });
+  return true;
+};
 
 /** adds `.is-in` once an element enters the viewport (content stays readable without it) */
 export function useReveal<T extends HTMLElement>(threshold = 0.25) {
@@ -30,7 +36,7 @@ export function Words({ text, base = 0 }: { text: string; base?: number }) {
 
 // ------------------------------------------------------------------ intro loader
 // (2026-12-03) the loader plays once, on the first arrival at the top of the home page; never when coming back from
-// another page or straight to a section (Products → /#showcase, an inquiry link)
+// another page or straight to a section (Products → /#products, an inquiry link)
 let loaderPlayed = false;
 export function Loader() {
   const [state, setState] = useState<'in' | 'out' | 'gone'>(() => (loaderPlayed || location.hash ? 'gone' : 'in'));
@@ -79,7 +85,7 @@ export function Header({ theme, page = 'home', bare = false }: { theme: 'light' 
           {/* (2026-12-03) as on the Modular page: the links in one frosted capsule, Contact us a solid pill beside it */}
           <span className="hdr__lines">
           <a className="hdr__link" href="/" aria-current={home ? 'page' : undefined} onClick={toHome('story')}>Home</a>
-          <NavDrop label="Products" items={PRODUCTS} triggerClass="hdr__link" onGo={goTo} onTrigger={() => { if (home) go('showcase'); else navigate('/#showcase'); }} />
+          <NavDrop label="Products" items={PRODUCTS} triggerClass="hdr__link" onGo={goTo} onTrigger={() => { if (!home || !goProducts()) navigate('/#products'); }} />
           <NavDrop label="Solutions" items={SOLUTIONS} triggerClass="hdr__link" onGo={goTo} current={page === 'solutions' ? location.pathname.replace(/\/$/, '') : undefined} onTrigger={() => navigate('/solutions')} />
           </span>
           <a className="hdr__link hdr__cta" href="#contact" onClick={(e) => { e.preventDefault(); go('contact'); }}>Contact us</a>

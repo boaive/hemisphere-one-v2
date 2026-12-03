@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { IntroFilm } from './IntroFilm';
-import { Loader, Header, Rail, Footer } from './Sections';
+import { Loader, Header, Rail, Footer, goProducts } from './Sections';
 
 // the services conveyor (live 3D) loads after the intro film is on screen
 // products and services as hanging frames (replaces the conveyor, Services.tsx)
@@ -47,15 +47,16 @@ export function Home() {
     const t = setTimeout(() => { window.dispatchEvent(new CustomEvent('h1:inquiry')); history.replaceState(history.state, '', '/'); }, 400);
     return () => clearTimeout(t);
   }, []);
-  // arriving from another page's Products link (/#showcase): land on the showcase once it has mounted and the page has its height
+  // arriving from another page's Products link (/#products, the finale) or a /#showcase link: land on the showcase once it has mounted and the page has its height
   useEffect(() => {
-    if (location.hash !== '#showcase') return;
+    const toEnd = location.hash === '#products';   // Products: the finale at the showcase's end
+    if (location.hash !== '#showcase' && !toEnd) return;
     let n = 0;
     const t = setInterval(() => {
       const el = document.getElementById('showcase');
       if ((el && el.offsetHeight > innerHeight * 1.5) || ++n > 60) {
         clearInterval(t);
-        el?.scrollIntoView({ behavior: 'auto' });
+        if (toEnd) goProducts(); else el?.scrollIntoView({ behavior: 'auto' });
         history.replaceState(history.state, '', '/');
       }
     }, 100);
