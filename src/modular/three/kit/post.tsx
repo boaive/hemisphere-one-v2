@@ -1,3 +1,4 @@
+import { compileAsync } from './compile';
 /**
  * The photographic finish: multisampled HDR render, ambient occlusion, bloom
  * on the sun and lit glass, filmic tone mapping, then a display-space grade
@@ -866,7 +867,7 @@ export default function Post({
       return q;
     });
     gl.setRenderTarget(finish.motion);
-    const jobs: Promise<unknown>[] = [gl.compileAsync(scene, camera), ...passes.map((q) => gl.compileAsync(q, flat))];
+    const jobs: Promise<unknown>[] = [compileAsync(gl, scene, camera), ...passes.map((q) => compileAsync(gl, q, flat))];
     gl.setRenderTarget(null);
     if (also.current) jobs.push(also.current());
     jobs.push(
@@ -877,7 +878,7 @@ export default function Post({
         const compiled = materials.map((m) => {
           const q = new Mesh(triangle, m);
           q.frustumCulled = false;
-          return gl.compileAsync(q, flat);
+          return compileAsync(gl, q, flat);
         });
         gl.setRenderTarget(was);
         return Promise.all(compiled);

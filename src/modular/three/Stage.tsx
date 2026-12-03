@@ -1,3 +1,4 @@
+import { compileAsync } from './kit/compile';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import * as THREE from 'three';
@@ -416,7 +417,7 @@ function Setup({
       // Into its own target, so the shader is built for what it will be drawn into.
       const was = gl.getRenderTarget();
       gl.setRenderTarget(backdrop.target);
-      const job = gl.compileAsync(backdrop.only, camera);
+      const job = compileAsync(gl, backdrop.only, camera);
       gl.setRenderTarget(was);
       return job;
     };
