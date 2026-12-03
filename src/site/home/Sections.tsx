@@ -77,7 +77,6 @@ export function Header({ theme, page = 'home' }: { theme: 'light' | 'dark'; page
           <a className="hdr__link" href="#contact" onClick={(e) => { e.preventDefault(); go('contact'); }}>Contact us</a>
         </nav>
         <div className="hdr__right">
-          <button className="btn btn--accent btn--sm hdr__cta" onClick={openInquiry}>Send an inquiry</button>
           <button ref={trigger} className="hdr__menu" aria-expanded={open} aria-controls="side" onClick={() => { setView('menu'); setOpen(true); }}>
             <span className="hdr__menu-label">Menu</span><span className="hdr__burger" aria-hidden="true"><i /><i /></span>
           </button>

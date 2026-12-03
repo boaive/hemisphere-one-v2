@@ -426,39 +426,6 @@ const RECOLOUR: Record<string, string> = {
   brick_in_hand: '#9a958d', brick_placed: '#9a958d', ctx_brick_0: '#9a958d', ctx_brick_1: '#a19c94', ctx_brick_2: '#938e86',   // concrete blocks, not clay
 };
 
-/**
- * Site kit, as the crew wear it in the films: an orange hi-vis vest with silver-yellow reflective bands and shoulder
- * straps over dark long sleeves, dark work trousers. Painted on the outfit's own mesh by its bind-pose position (metres,
- * Y up, A-pose: the torso within 0.2 m of the centre line, the arms beyond it), so it follows every clip's skinning.
- */
-const hiVisCache = new WeakMap<THREE.Material, THREE.Material>();
-function hiVis(src: THREE.MeshStandardMaterial) {
-  const hit = hiVisCache.get(src); if (hit) return hit;
-  const m = src.clone();
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-      {
-        float y = vBind.y, ax = abs(vBind.x);
-        float torso = step(ax, 0.2 - smoothstep(1.32, 1.46, y) * 0.04);
-        float vest = torso * step(0.97, y) * step(y, 1.47);
-        float strap = step(0.065, ax) * step(ax, 0.105) * step(1.27, y);
-        float band = (step(1.07, y) * step(y, 1.115) + step(1.2, y) * step(y, 1.245)) + strap;
-        float sleeve = (1.0 - torso) * step(0.9, y) * step(y, 1.5);
-        vec3 c = diffuseColor.rgb;
-        if (y < 0.97) c *= vec3(0.42, 0.44, 0.48);                              // dark work trousers
-        if (sleeve > 0.5) c = vec3(0.022, 0.026, 0.034);                        // dark long sleeves
-        if (vest > 0.5) c = band > 0.5 ? vec3(0.78, 0.82, 0.62) : vec3(0.95, 0.19, 0.015);
-        diffuseColor.rgb = c;
-      }`);
-  };
-  m.customProgramCacheKey = () => 'hivis';
-  hiVisCache.set(src, m);
-  return m;
-}
-
 /** a block wall in a worker's own space, its face where apply_plaster's float runs (0.46 m in front), half rendered */
 let blockTex: THREE.CanvasTexture | null = null;
 function plasterWall() {
@@ -518,7 +485,8 @@ function Workers({ anchors }: { anchors: Map<string, THREE.Object3D> }) {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
       m.frustumCulled = false;                                   // skinned bounds don't follow the animation
       const mat = m.material as THREE.MeshStandardMaterial;
-      if (mat?.name === 'outfit') { m.material = hiVis(mat); return; }
+      // the films' crew (Mixamo Ch17, tools/humans/retarget_mixamo.py): the builder in the site lead's yellow hard hat
+      if (c.fig === 'builder' && m.name === 'Ch17_Helmet') { const n = mat.clone(); n.color = new THREE.Color('#f2c230'); m.material = n; return; }
       const tint = mat && RECOLOUR[mat.name];
       if (tint) { const n = mat.clone(); n.map = null; n.color = new THREE.Color(tint); m.material = n; }
       // the tablet's screen lit, so from across the room it reads as a tablet held in both hands, not a dark slab

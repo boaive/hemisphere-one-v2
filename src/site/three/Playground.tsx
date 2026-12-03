@@ -11,7 +11,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
  */
 type Body = { home: THREE.Vector3; p: THREE.Vector3; v: THREE.Vector3; rot: THREE.Euler; spin: THREE.Vector3; mesh?: THREE.Mesh; ph: number; s: number };
 
-function useShapes() {
+function useShapes(dark: boolean) {
   return useMemo(() => {
     const geos = [
       new THREE.SphereGeometry(0.62, 64, 48),
@@ -22,7 +22,7 @@ function useShapes() {
       new THREE.IcosahedronGeometry(0.6, 0),
     ];
     const ceramic = new THREE.MeshPhysicalMaterial({ color: '#f4f2ee', roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12 });
-    const graphite = new THREE.MeshPhysicalMaterial({ color: '#2b3137', roughness: 0.4, metalness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+    const graphite = new THREE.MeshPhysicalMaterial({ color: dark ? '#5b636b' : '#2b3137', roughness: 0.4, metalness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.2 });
     const yellow = new THREE.MeshPhysicalMaterial({ color: '#fcd301', roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.08 });
     const glass = new THREE.MeshPhysicalMaterial({ color: '#dfe7ec', roughness: 0.08, transmission: 0.92, thickness: 0.8, ior: 1.4, clearcoat: 1 });
     // hand-placed so the cluster reads as composed, not scattered
@@ -42,11 +42,11 @@ function useShapes() {
       spin: new THREE.Vector3(0.05 + (i % 3) * 0.03, 0.08 + (i % 2) * 0.05, 0.03), ph: i * 1.7, s, mesh: undefined,
     }));
     return { geos, layout, bodies };
-  }, []);
+  }, [dark]);
 }
 
-function Cluster({ reduced }: { reduced: boolean }) {
-  const { geos, layout, bodies } = useShapes();
+function Cluster({ reduced, dark }: { reduced: boolean; dark: boolean }) {
+  const { geos, layout, bodies } = useShapes(dark);
   const group = useRef<THREE.Group>(null!);
   const { camera, pointer } = useThree();
   const tmp = useMemo(() => ({ ray: new THREE.Raycaster(), plane: new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit: new THREE.Vector3(), d: new THREE.Vector3(), active: false }), []);
@@ -85,7 +85,7 @@ function Cluster({ reduced }: { reduced: boolean }) {
   );
 }
 
-export default function Playground({ source }: { source?: React.RefObject<HTMLElement> }) {
+export default function Playground({ source, dark = false }: { source?: React.RefObject<HTMLElement>; dark?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(false);
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -106,8 +106,8 @@ export default function Playground({ source }: { source?: React.RefObject<HTMLEl
           <Lightformer form="rect" intensity={1.2} color="#fff3d6" scale={[3, 8, 1]} position={[-7, 0, 2]} rotation-y={Math.PI / 2} />
           <Lightformer form="rect" intensity={0.8} color="#dfe8f0" scale={[3, 8, 1]} position={[7, 0, 2]} rotation-y={-Math.PI / 2} />
         </Environment>
-        <Cluster reduced={reduced} />
-        <ContactShadows position={[0, -2.9, 0]} scale={14} blur={2.6} far={6} opacity={0.32} frames={reduced ? 1 : Infinity} />
+        <Cluster reduced={reduced} dark={dark} />
+        <ContactShadows position={[0, -2.9, 0]} scale={14} blur={2.6} far={6} opacity={dark ? 0.55 : 0.32} frames={reduced ? 1 : Infinity} />
       </Canvas>
     </div>
   );

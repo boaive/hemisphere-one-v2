@@ -90,7 +90,7 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .hdr--dark .hdr__nav, .hdr--dark .hdr__menu { text-shadow: 0 1px 14px rgba(0, 0, 0, 0.35); }
 .hdr__right { display: flex; align-items: center; gap: 24px; }
 /* the top menu, as on hemisphere-one.com: Home · Products ▾ · Solutions ▾ · Contact us (src/site/nav.ts) */
-.hdr__nav { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: clamp(6px, 1vw, 14px); }
+.hdr__nav { margin-left: auto; margin-right: calc(-1 * clamp(8px, 1vw, 14px)); display: flex; align-items: center; gap: clamp(6px, 1vw, 14px); }
 .hdr__link { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 clamp(8px, 1vw, 14px);
   font: inherit; font-size: 14px; font-weight: 500; letter-spacing: 0.01em; color: inherit; background: none; border: 0; cursor: pointer; opacity: 0.78; transition: opacity 0.2s, color 0.2s; }
 .hdr__link::after { content: ''; position: absolute; left: clamp(8px, 1vw, 14px); right: clamp(8px, 1vw, 14px); bottom: 9px; height: 2px;
@@ -382,7 +382,6 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 /* ---------------------------------------------------------------- phone */
 @media (max-width: 760px) {
   :root { --hdr: 68px; }
-  .hdr__cta { display: none; }
   .hdr__right { gap: 16px; }
   .hdr__menu-label { display: none; }
   .side__panel { padding: 22px 22px calc(24px + env(safe-area-inset-bottom)); }
@@ -674,7 +673,7 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 
 /* ---------------------------------------------------------------- solutions overview (/solutions) */
 .sols { background: var(--bg); }
-.sols__hero { padding: calc(var(--hdr) + clamp(40px, 8vh, 96px)) 0 clamp(56px, 9vh, 110px); border-bottom: 1px solid var(--line); }
+.sols__hero { position: relative; overflow: hidden; padding: calc(var(--hdr) + clamp(40px, 8vh, 96px)) 0 clamp(56px, 9vh, 110px); border-bottom: 1px solid var(--line); }
 .sols__hero-in { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: clamp(32px, 6vw, 96px); align-items: end; }
 .sols__title { margin: 22px 0 24px; font-size: clamp(40px, 6.2vw, 96px); font-weight: 640; font-stretch: 112%; line-height: 0.96; letter-spacing: -0.035em; }
 .sols__lead { max-width: 560px; font-size: clamp(16px, 1.3vw, 19px); color: var(--tx-2); }
@@ -682,7 +681,9 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .sols__index a { display: inline-flex; align-items: baseline; gap: 10px; padding: 10px 16px; border: 1px solid var(--line-2); border-radius: 999px; font-size: 14px; font-weight: 600; transition: border-color 0.3s, color 0.3s; }
 .sols__index a span { font-size: 11px; font-stretch: 84%; letter-spacing: 0.14em; color: var(--tx-3); }
 .sols__index a:hover { border-color: var(--y); color: var(--y); }
-.sols__hero-img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+.sols__stage { position: absolute; inset: var(--hdr) 0 0 46%; }
+.sols__hero-in { position: relative; pointer-events: none; }
+.sols__hero-in a, .sols__hero-in button { pointer-events: auto; }
 
 .sols__list { padding-top: clamp(24px, 4vh, 48px); padding-bottom: clamp(64px, 10vh, 120px); }
 .sol { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); grid-template-areas: 'head body' 'facts facts'; column-gap: clamp(32px, 6vw, 96px); row-gap: 36px;
@@ -716,7 +717,8 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 @media (prefers-reduced-motion: reduce) { .js .sol > * { opacity: 1; transform: none; transition: none; } }
 @media (max-width: 900px) {
   .sols__hero-in { grid-template-columns: 1fr; }
-  .sols__hero-img { max-width: 420px; }
+  .sols__stage { position: relative; inset: auto; height: 46svh; margin-top: -24px; }
+  .sols__hero { display: flex; flex-direction: column-reverse; }
   .sol, .sol--image { grid-template-columns: 1fr; grid-template-areas: 'head' 'media' 'body' 'facts'; grid-template-rows: none; row-gap: 26px; }
   .sol__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sol__facts > div:nth-child(odd) { padding-left: 0; border-left: 0; }

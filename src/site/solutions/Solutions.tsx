@@ -1,8 +1,10 @@
-import { useEffect, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, type MouseEvent } from 'react';
 import { Footer, Header, useReveal } from '../home/Sections';
 import { openInquiry } from '../home/Sidebar';
 import { navigate } from '../sitemap';
 import { RTARIUM_HREF } from '../nav';
+
+const Playground = lazy(() => import('../three/Playground'));
 
 /**
  * Solutions overview (/solutions). Wording and figures follow
@@ -121,6 +123,7 @@ export function Solutions() {
       <Header theme="dark" page="solutions" />
       <main className="sols">
         <section ref={hero} className="sols__hero" data-theme="dark" aria-labelledby="sols-title">
+          <div className="sols__stage"><Suspense fallback={null}><Playground source={hero} dark /></Suspense></div>
           <div className="wrap sols__hero-in">
             <div>
               <p className="kicker">Solutions</p>
@@ -132,7 +135,6 @@ export function Solutions() {
                 ))}
               </nav>
             </div>
-            <img className="sols__hero-img" src="/home/solutions.webp" alt="" width={720} height={720} />
           </div>
         </section>
         <section id="solutions-list" className="wrap sols__list" data-theme="dark" aria-label="All solutions">
