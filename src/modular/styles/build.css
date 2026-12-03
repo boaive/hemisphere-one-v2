@@ -1561,3 +1561,18 @@ html.is-cfg-full {
 .blk__guide button { height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); font-weight: 600; font-size: 14px; }
 .blk__guide button.is-next { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
 .blk__stage { position: relative; }
+
+/* ---------------------------------------------------------------- zoom */
+.blk__planwrap { position: relative; min-width: 0; }
+.blk--full .blk__planwrap { flex: 1 1 0; min-height: 260px; display: flex; }
+.blk--full .blk__planwrap .blk__plan { flex: 1 1 auto; height: 100%; min-height: 0; }
+@media (max-width: 900px) { .blk--full .blk__planwrap { flex: none; height: 62vh; } }
+.blk__zoom { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(251, 250, 246, 0.95); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14); }
+.blk__zoom button { width: 34px; height: 34px; border-radius: 50%; font-size: 19px; font-weight: 600; line-height: 1; display: grid; place-items: center; color: var(--text); }
+.blk__zoom button:hover:not(:disabled) { background: var(--surface-2); }
+.blk__zoom .blk__zoompct { height: 24px; font: 600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-2); }
+.blk__zoom .blk__zoompct:disabled { cursor: default; }
+.blk__zoom i { width: 18px; height: 1px; margin: 3px 0; background: var(--line); }
+.blk__panhint { position: absolute; left: 12px; bottom: 12px; margin: 0; padding: 6px 10px; border-radius: 999px; background: rgba(251, 250, 246, 0.9); font-size: 12px; color: var(--text-2); pointer-events: none; }
+.blk__paper-hit { cursor: grab; }
+.blk__plan .blk__room rect { cursor: grab; } .blk__plan--room .blk__room rect, .blk__plan--view .blk__room rect { cursor: pointer; }

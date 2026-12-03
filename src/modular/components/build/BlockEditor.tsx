@@ -184,12 +184,19 @@ export default function BlockEditor() {
   const whole = { x: -pad, y: -pad, w: L + 2 * pad, h: D + 2 * pad };
   const vb = zoom ?? whole;
   useEffect(() => { setZoom(null); }, [plan, L, D]);
+  // zoom by a factor about the middle of the view (the + and - buttons)
+  const zoomBy = (f: number) => setZoom((z) => {
+    const c = z ?? whole; const w = Math.min(Math.max(c.w * f, 1.5), whole.w * 3); const g = w / c.w;
+    const cx = c.x + c.w / 2, cy = c.y + c.h / 2; return { x: cx - (c.w * g) / 2, y: cy - (c.h * g) / 2, w, h: c.h * g };
+  });
   // in the workspace the wheel zooms about the pointer, and the middle button (or Space held) pans
   const pan = useRef<null | { x: number; y: number; vb: typeof vb }>(null);
   const space = useRef(false);
   useEffect(() => {
-    const el = svg.current; if (!el || !full || view !== '2d') return;
+    const el = svg.current; if (!el || view !== '2d') return;
     const wheel = (e: WheelEvent) => {
+      // in full screen the wheel zooms; in the page it scrolls the page, and Ctrl + wheel (or a pinch) zooms
+      if (!full && !e.ctrlKey) return;
       e.preventDefault();
       const [px, py] = toPlan(e); const k = Math.min(Math.max(e.deltaY > 0 ? 1.15 : 1 / 1.15, 0), 10);
       setZoom((z) => {
@@ -198,7 +205,8 @@ export default function BlockEditor() {
       });
     };
     const down = (e: PointerEvent) => {
-      if (e.button !== 1 && !(e.button === 0 && space.current)) return;
+      const t = e.target as Element; const onPaper = t.classList?.contains('blk__paper-hit') || !!t.closest?.('.blk__room');   // the grid or a room's floor: drag to pan
+      if (e.button !== 1 && !(e.button === 0 && (space.current || onPaper))) return;
       e.preventDefault(); e.stopPropagation(); pan.current = { x: e.clientX, y: e.clientY, vb };
     };
     const mv = (e: PointerEvent) => {
@@ -349,6 +357,7 @@ export default function BlockEditor() {
             <p className="blk__3dhint">Drag the floor to look around · scroll to zoom</p>
           </div>
         ) : (
+        <div className="blk__planwrap">
         <svg ref={svg} className={`blk__plan blk__plan--${tool} blk__plan--${paper}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group"
           onPointerMove={(e) => { const [x, y] = toPlan(e); setCursor([x, y]); }} onPointerLeave={() => setCursor(null)}
           aria-label={`Floor plan, ${L} by ${D} metres, grid every ${step} metres: ${rooms.length} room${rooms.length === 1 ? '' : 's'}`}>
@@ -362,7 +371,7 @@ export default function BlockEditor() {
           {/* grid paper, metre squares in fifths */}
           {/* the paper runs well past the plan, so it fills whatever shape the view is */}
           <rect className="blk__paper-bg" x={-60} y={-60} width={L + 120} height={D + 120} />
-          <rect x={-60} y={-60} width={L + 120} height={D + 120} fill="url(#paper)" />
+          <rect className="blk__paper-hit" x={-60} y={-60} width={L + 120} height={D + 120} fill="url(#paper)" />
           {/* rooms: their floor finish; a click with Select picks the room */}
           {rooms.map((r) => (
             <g key={r.key} className={`blk__room ${selRoom === r.key ? 'is-sel' : ''}`} onClick={() => { if (tool === 'room' || tool === 'view') onRoom(r.key); }}>
@@ -427,6 +436,19 @@ export default function BlockEditor() {
             <text className="blk__frontlabel" x={L / 2} y={D + 0.62}>Front</text>
           </g>
         </svg>
+        <div className="blk__zoom" role="group" aria-label="Zoom">
+          <button onClick={() => zoomBy(1 / 1.25)} aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">+</button>
+          <button className="blk__zoompct" onClick={() => setZoom(null)} disabled={!zoom} title="Fit the whole plan">{Math.round((whole.w / vb.w) * 100)}%</button>
+          <button onClick={() => zoomBy(1.25)} aria-label="Zoom out" title="Zoom out">−</button>
+          <i aria-hidden="true" />
+          <button className="blk__zoomfull" onClick={toggleFull} aria-pressed={full} aria-label={full ? 'Leave full screen' : 'Full screen'} title={full ? 'Leave full screen (Esc)' : 'Full screen'}>
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              {full ? <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" /> : <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />}
+            </svg>
+          </button>
+        </div>
+        {zoom && <p className="blk__panhint">Drag the floor or grid to move about</p>}
+        </div>
         )}
         {full && (
           <div className="blk__status" aria-live="off">
