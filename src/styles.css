@@ -507,18 +507,20 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
   .svc__body { padding: 22px 20px 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .svc__dialog[open] { animation: none; } }
-/* preview card with the product's stage still across the top */
-.svc__panel--stage { grid-template-columns: 1fr; }
-.svc__dialog:has(.svc__panel--stage) { width: min(900px, calc(100vw - 32px)); }
-.svc__shot { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #1a1512; }
-.svc__panel--stage .svc__body { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 36px; align-items: start; padding: 26px 32px 30px; }
-.svc__panel--stage .svc__fam, .svc__panel--stage .svc__dtitle, .svc__panel--stage .svc__about { grid-column: 1; }
-.svc__panel--stage .svc__points, .svc__panel--stage .svc__links, .svc__panel--stage .svc__cta { grid-column: 2; }
-.svc__panel--stage .svc__points { grid-row: 1 / span 2; align-self: end; }
+/* preview card: the product's stage picture on the left, its words on the right, all on one screen */
+.svc__dialog:has(.svc__panel--stage) { width: min(1120px, calc(100vw - 32px)); max-height: calc(100svh - 32px); overflow: hidden; }
+.svc__panel--stage { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); height: min(600px, calc(100svh - 32px)); }
+.svc__shot { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: 50% 55%; background: #0f1a20; }
+.svc__panel--stage .svc__body { align-content: center; gap: 12px; padding: 36px 36px 32px; overflow: auto; overscroll-behavior: contain; }
+.svc__panel--stage .svc__dtitle { padding-right: 44px; }
+.svc__panel--stage .svc__about { font-size: 14.5px; line-height: 1.55; }
+.svc__panel--stage .svc__points { padding-top: 12px; border-top: 1px solid rgba(15, 26, 32, 0.12); }
 .svc__panel--stage .svc__close { background: rgba(255, 255, 255, 0.92); }
-@media (max-width: 760px) {
-  .svc__panel--stage .svc__body { grid-template-columns: 1fr; padding: 20px 20px 24px; }
-  .svc__panel--stage .svc__body > * { grid-column: 1 !important; grid-row: auto !important; }
+@media (max-width: 860px) {
+  .svc__dialog:has(.svc__panel--stage) { overflow: auto; }
+  .svc__panel--stage { grid-template-columns: 1fr; height: auto; }
+  .svc__shot { height: auto; aspect-ratio: 16 / 9; }
+  .svc__panel--stage .svc__body { padding: 20px 20px 24px; overflow: visible; }
 }
 
 /* ------------------------------------------------------------------ home: product showcase (scroll-scrubbed Blender stages) */

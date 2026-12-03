@@ -25,7 +25,10 @@ const SCROLL_PER_SECOND = 720;                                 // ≈ 3,000 px o
 const SHOW = ORDER.map((id) => SERVICES.find((s) => s.id === id)!);
 const MAKE: Record<Id, () => THREE.Object3D | Promise<THREE.Object3D>> = { h1: machine, formwork, rtarium, premix, admix };
 // bags and cans stand each on their own stand (x offsets from the station's marker, as built in tools/stage/stage.py)
-const STANDS = { premix: [0.6, -0.6], admix: [0.52, -0.52] };
+const STANDS = { premix: [0.75, -0.75], admix: [0.66, -0.66] };
+// the accessory sets (SET_<id>: tables, tools, samples) are pushed this far further out from their product, so the
+// product stands clear on its own
+const SET_SPREAD = 1.1;
 const TURN: Record<Id, number> = { h1: -32, formwork: -24, rtarium: -24, premix: -18, admix: -20 };   // as staged in Blender
 
 /** where we are on the journey: the station, its local progress through the hold (0..1, beyond during travel) */
@@ -66,8 +69,8 @@ export default function Showcase3D({ id }: { id: string }) {
         {near && (
           <Canvas className="show3d__canvas" dpr={[1, 1.6]} gl={{ antialias: true, powerPreference: 'high-performance' }}
             onCreated={({ gl }) => { gl.toneMapping = THREE.AgXToneMapping; gl.outputColorSpace = THREE.SRGBColorSpace; }}>
-            <color attach="background" args={['#1d140e']} />
-            <fog attach="fog" args={['#2a1c13', 16, 46]} />
+            <color attach="background" args={['#070b0e']} />
+            <fog attach="fog" args={['#0b1217', 16, 46]} />
             <Suspense fallback={null}>
               <Room time={time} onStation={setAt} />
             </Suspense>
@@ -91,6 +94,9 @@ export default function Showcase3D({ id }: { id: string }) {
   );
 }
 
+/** a texture drawn on a mirrored mesh, flipped back so its picture reads the right way round */
+function unmirror(t: THREE.Texture) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; t.needsUpdate = true; return t; }
+
 function Room({ time, onStation }: { time: React.MutableRefObject<{ target: number; now: number }>; onStation: (s: { i: number; u: number }) => void }) {
   const { scene, animations } = useGLTF('/home/showcase/showcase.glb', '/draco/');
   const { camera, size } = useThree();
@@ -99,6 +105,8 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
   const ptr = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
   const last = useRef('');
   const heroes = useRef<Partial<Record<Id, THREE.Object3D[]>>>({});
+  // the live products stand outside the mirrored room, so their labels read the right way round
+  const live = useMemo(() => new THREE.Group(), []);
   const floorGeo = useMemo(() => (scene.getObjectByName('FLOOR') as THREE.Mesh | undefined)?.geometry, [scene]);
   const [floorMap, setFloorMap] = useState<THREE.Texture | null>(null);
 
@@ -110,8 +118,9 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
       if (films[id]) return films[id].mat;
       const v = document.createElement('video');
       Object.assign(v, { src: `/home/screens/${id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous' });
-      const tex = new THREE.VideoTexture(v); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false;
-      const mat = new THREE.MeshBasicMaterial({ map: still, toneMapped: false, color: new THREE.Color(0.8, 0.8, 0.8), side: THREE.DoubleSide, fog: false });
+      const tex = new THREE.VideoTexture(v); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; unmirror(tex);
+      const pic = still ? unmirror(still.clone()) : null;
+      const mat = new THREE.MeshBasicMaterial({ map: pic, toneMapped: false, color: new THREE.Color(0.8, 0.8, 0.8), side: THREE.DoubleSide, fog: false });
       v.addEventListener('canplay', () => { mat.map = tex; mat.needsUpdate = true; }, { once: true });
       v.play().catch(() => {});
       videos.push(v); films[id] = { mat }; return mat;
@@ -127,14 +136,25 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
       } else if (o.name === 'FLOOR') {
         m.visible = false; if (src.emissiveMap) setFloorMap(src.emissiveMap);       // drawn below as a reflective floor
       } else if (o.name === 'SHELL' && src.emissiveMap) {
-        // the room's walls: the bake is deepened to a warm umber, so the stations glow out of a dark, rich room
-        m.material = new THREE.MeshBasicMaterial({ map: src.emissiveMap, toneMapped: false, side: THREE.DoubleSide, color: new THREE.Color('#6e5140') });
+        // the room's walls: the bake is deepened to a cool graphite (the site's ink), so the stations glow out of a
+        // dark, glossy room
+        m.material = new THREE.MeshBasicMaterial({ map: src.emissiveMap, toneMapped: false, side: THREE.DoubleSide, color: new THREE.Color('#2f3a43') });
       } else if (src.emissiveMap) {
         m.material = new THREE.MeshBasicMaterial({ map: src.emissiveMap, toneMapped: false, side: THREE.DoubleSide });
       } else {
         m.material = new THREE.MeshBasicMaterial({ color: '#0b0a09', side: THREE.DoubleSide });
       }
     });
+    // the accessory sets step away from their product
+    scene.traverse((o) => {
+      if (!o.name.startsWith('SET_')) return;
+      const hero = scene.getObjectByName(`HERO_${o.name.slice(4)}`); if (!hero) return;
+      if (o.userData.x0 === undefined) o.userData.x0 = o.position.x;
+      const d = o.userData.x0 - hero.position.x;
+      o.position.x = o.userData.x0 + Math.sign(d || 1) * SET_SPREAD;
+    });
+    // the room is mirrored left to right, so the journey travels to the right as you scroll
+    scene.scale.x = -1;
     if (animations[0]) mixer.clipAction(animations[0]).play();
     return () => { videos.forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); }); };
   }, [scene, animations, mixer]);
@@ -154,7 +174,7 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
           const b = new THREE.Box3().setFromObject(item); const hgt = b.getSize(new THREE.Vector3()).y;
           const pv = new THREE.Group(); pv.add(item); item.position.y -= b.min.y;
           pv.scale.setScalar(((mark.userData.height as number) || 1.4) / Math.max(0.001, hgt));
-          pv.position.set(mark.position.x + xs[i], mark.position.y, mark.position.z); scene.add(pv);
+          pv.position.set(-(mark.position.x + xs[i]), mark.position.y, mark.position.z); live.add(pv);
           return pv;
         });
         heroes.current[id] = pivots; return;
@@ -165,11 +185,11 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
       const box = new THREE.Box3().setFromObject(obj); const sz = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
       const k = ((mark.userData.height as number) || 1.6) / Math.max(0.001, sz.y);
       obj.position.set(-c.x, -box.min.y, -c.z); pivot.scale.setScalar(k);
-      const holder = new THREE.Group(); holder.add(pivot); holder.position.copy(mark.position);
-      scene.add(holder); heroes.current[id] = [pivot];
+      const holder = new THREE.Group(); holder.add(pivot); holder.position.set(-mark.position.x, mark.position.y, mark.position.z);
+      live.add(holder); heroes.current[id] = [pivot];
     });
-    return () => { alive = false; };
-  }, [scene]);
+    return () => { alive = false; live.clear(); heroes.current = {}; };
+  }, [scene, live]);
 
   useEffect(() => {
     const move = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; ptr.current.tx = (e.clientX / innerWidth) * 2 - 1; ptr.current.ty = (e.clientY / innerHeight) * 2 - 1; };
@@ -185,8 +205,9 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
     mixer.setTime(Math.min(DURATION - 1e-3, T.now));
     // the room camera follows the authored journey; the pointer steers it a little (eased)
     const P = ptr.current; P.x += (P.tx - P.x) * (1 - Math.exp(-dt * 3)); P.y += (P.ty - P.y) * (1 - Math.exp(-dt * 3));
-    camNode.updateWorldMatrix(true, false);
-    camNode.getWorldPosition(camera.position); camNode.getWorldQuaternion(q);
+    // the camera node sits at the room's root: mirror its place and turn by hand (a mirrored camera would flip the view)
+    camera.position.set(-camNode.position.x, camNode.position.y, camNode.position.z);
+    q.set(camNode.quaternion.x, -camNode.quaternion.y, -camNode.quaternion.z, camNode.quaternion.w);
     e.set(-P.y * 0.05, -P.x * 0.09, 0); camera.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(e));
     const cam = camera as THREE.PerspectiveCamera;
     const yf = THREE.MathUtils.degToRad((camNode as THREE.PerspectiveCamera).fov ?? 39.8), af = (camNode as THREE.PerspectiveCamera).aspect || 1.7778;
@@ -200,7 +221,8 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
       const local = (T.now * FPS - HOLDS[i][0]) / (HOLDS[i][1] - HOLDS[i][0]);
       const spin = THREE.MathUtils.clamp(local, -0.4, 1.4) - 0.5;
       for (const h of hs) {
-        h.rotation.y = Math.PI + (STANDS[id as keyof typeof STANDS] ? 0 : THREE.MathUtils.degToRad(TURN[id])) + spin * Math.PI + (i === st.i ? P.x * 0.12 : 0);
+        // mirrored with the room: the staged turn and the spin run the other way
+        h.rotation.y = Math.PI - (STANDS[id as keyof typeof STANDS] ? 0 : THREE.MathUtils.degToRad(TURN[id])) - spin * Math.PI + (i === st.i ? P.x * 0.12 : 0);
         h.rotation.x = i === st.i ? P.y * 0.04 : 0;
       }
     });
@@ -211,20 +233,27 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
   return (
     <>
       <primitive object={scene} />
+      <primitive object={live} />
       {floorGeo && (
-        <mesh geometry={floorGeo} position-y={0.001}>
-          <MeshReflectorMaterial map={floorMap ?? undefined} color="#8c7a6a" roughness={0.75} metalness={0.1} blur={[380, 120]} resolution={512}
-            mixBlur={1} mixStrength={2.2} mixContrast={1.05} depthScale={0.6} minDepthThreshold={0.4} maxDepthThreshold={1.3} mirror={0.55} />
+        <mesh geometry={floorGeo} position-y={0.001} scale-x={-1}>
+          {/* glossy black floor: the products and screens mirror in it */}
+          <MeshReflectorMaterial map={floorMap ?? undefined} color="#161b1f" roughness={0.2} metalness={0.4} blur={[200, 60]} resolution={1024}
+            mixBlur={0.6} mixStrength={7} mixContrast={1.15} depthScale={0.5} minDepthThreshold={0.4} maxDepthThreshold={1.3} mirror={1} />
         </mesh>
       )}
       <Workers />
       {/* light for the live products only (the room is baked) */}
-      <hemisphereLight args={['#fff4e6', '#2a221c', 0.7]} />
-      <directionalLight position={[6, 9, -6]} intensity={2.4} color="#ffe9d2" />
-      <directionalLight position={[-6, 4, 6]} intensity={0.8} color="#cfe0ff" />
-      <Environment resolution={64} frames={1}>
-        <Lightformer form="rect" intensity={1.6} color="#ffffff" scale={[8, 3, 1]} position={[0, 6, -4]} rotation-x={Math.PI / 3} />
-        <Lightformer form="rect" intensity={0.6} color="#9fb6c8" scale={[3, 6, 1]} position={[-8, 2, 0]} rotation-y={Math.PI / 2} />
+      <hemisphereLight args={['#ffffff', '#2b3238', 0.9]} />
+      <directionalLight position={[-6, 9, -6]} intensity={2.4} color="#fff6e8" />
+      <directionalLight position={[6, 4, 6]} intensity={0.9} color="#dbe6f0" />
+      {/* a studio all round: glossy surfaces always have something to reflect, so no face turns black */}
+      <Environment resolution={128} frames={1}>
+        <color attach="background" args={['#3a4248']} />
+        <Lightformer form="rect" intensity={1.8} color="#ffffff" scale={[10, 3, 1]} position={[0, 6, -5]} rotation-x={Math.PI / 3} />
+        <Lightformer form="rect" intensity={1.0} color="#e8eef2" scale={[3, 7, 1]} position={[-8, 2, 0]} rotation-y={Math.PI / 2} />
+        <Lightformer form="rect" intensity={1.0} color="#e8eef2" scale={[3, 7, 1]} position={[8, 2, 0]} rotation-y={-Math.PI / 2} />
+        <Lightformer form="rect" intensity={0.8} color="#ffffff" scale={[10, 4, 1]} position={[0, 3, 8]} rotation-y={Math.PI} />
+        <Lightformer form="rect" intensity={0.5} color="#fcd301" scale={[10, 0.4, 1]} position={[0, 0.6, -6]} />
       </Environment>
     </>
   );
@@ -275,11 +304,16 @@ function Workers() {
       const mat = m.material as THREE.MeshStandardMaterial;
       const tint = mat && RECOLOUR[mat.name];
       if (tint) { const n = mat.clone(); n.map = null; n.color = new THREE.Color(tint); m.material = n; }
+      // the dosing bucket: H1 yellow plastic, not a black hole on the floor
+      let up: THREE.Object3D | null = o; while (up && up.name !== 'CTX_bucket') up = up.parent;
+      if (up) m.material = new THREE.MeshStandardMaterial({ color: '#fcd301', roughness: 0.45 });
     });
     // only this clip's props show
     const mine = new Set(PROPS_BY_CLIP[c.clip] ?? []);
     root.traverse((o) => { if (ALL_PROPS.has(o.name)) { o.visible = mine.has(o.name); if (o.visible && o.scale.x < 0.01) o.scale.setScalar(1); } });
-    root.position.set(c.station * 13 + c.x, 0, c.z); root.rotation.y = c.yaw;
+    // mirrored with the room, and a step further from the product than staged
+    const x = c.x + Math.sign(c.x) * 0.5;
+    root.position.set(-(c.station * 13 + x), 0, c.z); root.rotation.y = -c.yaw;
     const mixer = new THREE.AnimationMixer(root);
     const clip = src.animations.find((a) => a.name === c.clip) ?? src.animations[0];
     let action: THREE.AnimationAction | null = null;

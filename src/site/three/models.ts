@@ -185,7 +185,9 @@ export function jerrycanGeo() {
   const body = rbox(0.82, 1.12, 0.5, 0.1, 6);
   const p = body.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (v.y > 0.3) { const k = (v.y - 0.3) / 0.26; v.x *= 1 - 0.06 * k; v.z *= 1 - 0.08 * k; } p.setXYZ(i, v.x, v.y, v.z); }
-  body.computeVertexNormals();
+  // keep the rounded box's own normals: the taper is slight, and recomputing them over the box's seams shaded
+  // dark bands down the sides
+  p.needsUpdate = true;
   return body;
 }
 export function admix() {
