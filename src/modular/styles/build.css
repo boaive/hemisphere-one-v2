@@ -1698,3 +1698,9 @@ html.is-cfg-full {
   .osh__total { width: 100%; }
   .osh__print, .osh__go { flex: 1; }
 }
+
+/* the status bar keeps one line and one size: the cursor readout changing must never move the plan */
+.blk__status { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; height: 32px; box-sizing: border-box; flex: none; }
+.blk__status > span { flex: none; }
+.blk__status > span:first-child { min-width: 24ch; font-variant-numeric: tabular-nums; }
+.blk__status > .blk__keys { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
