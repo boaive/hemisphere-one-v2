@@ -119,7 +119,7 @@ function finishTexture(finish: string, hex: string) {
   return t;
 }
 
-type Piece = { p: [number, number, number]; s: [number, number, number]; finish?: string; hex: string; glass?: boolean; u?: number; len?: number; rot?: number };
+type Piece = { p: [number, number, number]; s: [number, number, number]; finish?: string; hex: string; glass?: boolean; u?: number; len?: number; rot?: number; o?: string };   // o: the door or window this piece belongs to
 const LEAF = '#d9cfbf', FRAME = '#f3f1ec';
 
 /** walls as boxes: each run cut round its openings, split along its segments so each room finishes its own side */
@@ -161,6 +161,9 @@ export function wallPieces(t: PlanId, b: BlockLayout, H: number): Piece[] {
       put(a, c, 0, H); cap(a, c);
     }
     for (const o of r.openings) {
+      const n0 = out.length;
+      // the opening's own parts (leaf, glass, frame, sill; not the wall above or below) carry its key
+      const mine = () => { for (let n = n0; n < out.length; n++) if (!out[n].finish && out[n].hex !== CAP) out[n].o = o.key; };
       if (o.kind === 'door') {
         if (DOOR_H < H) { put(o.u0, o.u1, DOOR_H, H); cap(o.u0, o.u1); }
         const d = o.door!; const lh = Math.min(DOOR_H, H) - 0.02; const w = o.u1 - o.u0; const mid = (o.u0 + o.u1) / 2;
@@ -180,7 +183,7 @@ export function wallPieces(t: PlanId, b: BlockLayout, H: number): Piece[] {
         else if (d.type === 'double') { leaf(o.u0, mid); leaf(o.u1, mid); }
         else if (d.type === 'sliding') panel(o.u0 - w * 0.45, o.u0 + w * 0.55, d.side * (th / 2 + 0.04));
         else panel(o.u0 - w * 0.7, o.u0 + w * 0.3, 0);   // pocket: mostly slid into the wall
-        continue;
+        mine(); continue;
       }
       const top = Math.min(HEAD, H);
       put(o.u0, o.u1, 0, SILL); if (HEAD < H) { put(o.u0, o.u1, HEAD, H); cap(o.u0, o.u1); }
@@ -198,6 +201,7 @@ export function wallPieces(t: PlanId, b: BlockLayout, H: number): Piece[] {
       if (o.style === 'louvre') for (let y = SILL + 0.12; y < top - 0.06; y += 0.12) bar(o.u0 + f, o.u1 - f, y, y + 0.025, 0.09);
       const [sx, sz] = at(r, o.u0 - 0.03, -th / 2 - 0.03), [ex, ez] = at(r, o.u1 + 0.03, th / 2 + 0.03);
       out.push({ p: [(sx + ex) / 2 - L / 2, SILL + 0.015, (sz + ez) / 2 - D / 2], s: [Math.abs(ex - sx), 0.03, Math.abs(ez - sz)], hex: '#f1efea' });
+      mine();
     }
   }
   return out;
@@ -250,6 +254,8 @@ export interface Block3DProps {
   selWall: string[]; selRoom: string | null; dragging: () => boolean; furnished: boolean;
   /** walking through it at eye height, with the stick's input on touch screens */
   walk?: boolean; walkInput?: MutableRefObject<WalkInput>;
+  /** the door or window the tool would put in at a segment: the plan as it would be, its key, and whether it would be refused */
+  preview?: (k: string) => { layout: BlockLayout; key: string; bad: boolean } | null;
   /** called once the view has drawn a few frames, so the page can swap the 2D plan for it */
   onReady?: () => void;
 }
@@ -315,7 +321,7 @@ export default function Block3D(props: Block3DProps) {
   );
 }
 
-function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragging, furnished, walk, walkInput }: Block3DProps) {
+function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragging, furnished, walk, walkInput, preview }: Block3DProps) {
   const { L, D, step, nx, nz } = gridOf(t, b);
   const H = cut && !walk ? 1.5 : 2.7;
   const span = Math.max(L, D);
@@ -347,6 +353,17 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
   const selSet = useMemo(() => new Set(selWall), [selWall]);
   const drawing = tool === 'wall' || tool === 'door' || tool === 'window';
   const walls = useMemo(() => new Set(b.walls), [b.walls]);
+  // the door or window under the pointer, shown in its real shape: the hole it makes and its leaf, glass and frame
+  const ghost = useMemo(() => {
+    if (!hover || walk || (tool !== 'door' && tool !== 'window') || !preview) return null;
+    const p = preview(hover); if (!p) return null;
+    const run = runsOf(t, p.layout).find((r) => r.openings.some((o) => o.key === p.key)); const o = run?.openings.find((x) => x.key === p.key);
+    if (!run || !o) return null;
+    const th = (run.outer ? T_OUT : T_IN) + 0.04; const y0 = o.kind === 'door' ? 0 : SILL, y1 = Math.min(o.kind === 'door' ? DOOR_H : HEAD, H);
+    const [ax, az] = run.horiz ? [o.u0, run.at - th / 2] : [run.at - th / 2, o.u0], [bx, bz] = run.horiz ? [o.u1, run.at + th / 2] : [run.at + th / 2, o.u1];
+    const hole: Piece = { p: [(ax + bx) / 2 - L / 2, (y0 + y1) / 2, (az + bz) / 2 - D / 2], s: [bx - ax, y1 - y0, bz - az], hex: '' };
+    return { bad: p.bad, hole, parts: wallPieces(t, p.layout, H).filter((w) => w.o === p.key && !w.glass) };
+  }, [hover, walk, tool, preview, t, H, L, D]);
 
   return (
     <>
@@ -387,10 +404,18 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
             onPointerOver={(e) => { e.stopPropagation(); setHover(k); if (dragging()) onSeg(k, false); }}
             onPointerOut={() => setHover((h) => (h === k ? null : h))}>
             <boxGeometry args={horiz ? [step * 0.96, H + 0.06, 0.3] : [0.3, H + 0.06, step * 0.96]} />
-            <meshBasicMaterial color={tool === 'wall' && isWall ? '#b8320c' : '#fcd301'} transparent opacity={on ? 0.45 : 0} depthWrite={false} />
+            <meshBasicMaterial color={tool === 'wall' && isWall ? '#b8320c' : '#fcd301'} transparent opacity={on && !ghost ? 0.45 : 0} depthWrite={false} />
           </mesh>
         );
       })}
+      {ghost && (
+        <group renderOrder={10}>
+          <mesh position={ghost.hole.p}><boxGeometry args={ghost.hole.s} /><meshBasicMaterial color={ghost.bad ? '#c8280f' : '#fcd301'} transparent opacity={0.42} depthTest={false} depthWrite={false} /></mesh>
+          {ghost.parts.map((w, i) => (
+            <mesh key={i} position={w.p} rotation-y={w.rot ?? 0} renderOrder={11}><boxGeometry args={w.s} /><meshBasicMaterial color={ghost.bad ? '#8f1b08' : '#8a7000'} transparent opacity={0.85} depthTest={false} depthWrite={false} /></mesh>
+          ))}
+        </group>
+      )}
       <ContactShadows position={[0, -0.16, 0]} scale={span + 6} blur={2.4} opacity={0.35} far={4} />
       {walk && <>
         {/* ground round the house, so stepping outside isn't stepping into nothing */}

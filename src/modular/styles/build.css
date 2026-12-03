@@ -1721,3 +1721,13 @@ html.is-cfg-full {
 .safe button { padding: 8px 16px; border-radius: 999px; background: var(--btn); color: var(--btn-text); font-weight: 700; font-size: 13px; }
 .safe.hwalk { position: fixed; inset: 0; z-index: 1000; border-radius: 0; }
 .hwalk__wait { position: absolute; inset: 0; display: grid; place-items: center; background: #dfe7ea; pointer-events: none; }
+/* the door or window about to go in: its real shape, in yellow (red where it would not fit) */
+.blk__preview .blk__gap { fill: rgba(252, 211, 1, 0.35); stroke: none; }
+.blk__preview .blk__door line, .blk__preview .blk__door path, .blk__preview .blk__win line { stroke: #b08f00; stroke-width: 0.03; }
+.blk__preview .blk__door path { stroke-dasharray: 0.06 0.04; stroke-width: 0.02; }
+.blk__preview .blk__win rect { fill: rgba(252, 211, 1, 0.55); stroke: #b08f00; stroke-width: 0.025; }
+.blk__preview .blk__win text { fill: #8a7000; }
+.blk__preview.is-bad .blk__gap, .blk__preview.is-bad .blk__win rect { fill: rgba(200, 40, 16, 0.3); stroke: #c8280f; }
+.blk__preview.is-bad .blk__door line, .blk__preview.is-bad .blk__door path, .blk__preview.is-bad .blk__win line { stroke: #c8280f; }
+.blk__preview.is-bad .blk__win text { fill: #c8280f; }
+.blk__hit.is-previewed, .blk__hit.is-previewed:hover { stroke: transparent; }

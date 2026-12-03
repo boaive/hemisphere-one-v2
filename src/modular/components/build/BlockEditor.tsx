@@ -9,7 +9,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Safe from './Safe';
 import {
   FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blockedDoors, blocks, planChecks, cellRooms, doorSpecOf, segSides, DOOR_TYPES, WIN_STYLES, WIN_W, colourHex, crampedRooms, fitBox, furnishPlan, gridOf, MIN_ROOM,
-  isOuter, snapOf, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, type PlanId, type Run,
+  isOuter, snapOf, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, openingClashes, type BlockLayout, type PlanId, type Run,
 } from '../../build/block';
 import { FloorPatterns, Piece } from './blockArt';
 import { finishURL } from './finishes';
@@ -241,6 +241,26 @@ export default function BlockEditor() {
     if (!rooms.length && !zones.length) return null;
     return { rooms, zones, why: rooms.length ? `Too small: a room needs ${MIN_ROOM.width} m across and ${MIN_ROOM.area} m²` : tool === 'door' ? 'No room for this door to open' : 'In a door’s way' };
   }, [tool, hot, walls, plan, b]);
+  // the door or window the tool would put in at stored segment k, as the plan would be with it: drawn yellow where it fits,
+  // red where it would be refused (no room to open, or it runs into a junction or another opening)
+  const openingAt = (k: string): { layout: BlockLayout; key: string; bad: boolean; r: Run; o: Run['openings'][number] } | null => {
+    if (b.doors.includes(k) || b.windows[k]) return null;
+    const outer = isOuter(k, plan, b);
+    const tries: BlockLayout[] = [];
+    if (tool === 'door' && (walls.has(k) || outer)) { const windows = { ...b.windows }; delete windows[k]; tries.push({ ...b, doors: [...b.doors, k], windows }); }
+    if (tool === 'window' && outer) for (const w of ['T2', 'T1'] as const) tries.push({ ...b, windows: { ...b.windows, [k]: w } });
+    if (!tries.length) return null;
+    const clash0 = openingClashes(plan, b).length, block0 = blockedDoors(plan, b).length;
+    const fits = (n: BlockLayout) => openingClashes(plan, n).length <= clash0 && blockedDoors(plan, n).length <= block0;
+    const layout = tries.find(fits) ?? tries[0];
+    for (const r of runsOf(plan, layout)) { const o = r.openings.find((x) => x.key === k); if (o) return { layout, key: k, bad: !fits(layout), r, o }; }
+    return null;
+  };
+  const preview = useMemo(() => {
+    const h = hot ? hitOf.get(hot) : null; if (!h || (tool !== 'door' && tool !== 'window')) return null;
+    if (h.keys.some((x) => b.doors.includes(x) || b.windows[x])) return null;   // a click there picks the one that is in
+    return openingAt(h.keys[Math.floor((h.keys.length - 1) / 2)]);
+  }, [hot, hitOf, tool, b, plan, walls]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pad = 1.25;
   const whole = { x: -pad, y: -pad, w: L + 2 * pad, h: D + 2 * pad };
   const vb = zoom ?? whole;
@@ -415,7 +435,7 @@ export default function BlockEditor() {
           <div className={`blk__3dwrap ${ready3d ? '' : 'is-starting'}`} aria-hidden={!ready3d || undefined}>
             <Safe what="3D view" onClose={() => setView('2d')}>
             <Suspense fallback={<div className="blk__3dwait">Building the 3D view…</div>}>
-              <Block3D t={plan} b={b} cut={cut} tool={tool} usable={(k) => hitAt.has(k) && usableSeg(k)} onSeg={(k, s) => { const h = hitAt.get(k); if (h) onSeg(h.id, s); }} onRoom={onRoom}
+              <Block3D t={plan} b={b} cut={cut} tool={tool} usable={(k) => hitAt.has(k) && usableSeg(k)} preview={(k) => { const h = hitAt.get(k); if (!h || h.keys.some((x) => b.doors.includes(x) || b.windows[x])) return null; const p = openingAt(h.keys[Math.floor((h.keys.length - 1) / 2)]); return p && { layout: p.layout, key: p.key, bad: p.bad }; }} onSeg={(k, s) => { const h = hitAt.get(k); if (h) onSeg(h.id, s); }} onRoom={onRoom}
                 selWall={part?.segs ?? []} selRoom={selRoom} dragging={() => drag.current !== null} furnished={stepUI === 'furniture'}
                 walk={walk} walkInput={walkInput} onReady={() => { setReady3d(true); setLoading3d(false); }} />
             </Suspense>
@@ -499,14 +519,17 @@ export default function BlockEditor() {
               </g>
             );
           })}
+          {/* the door or window about to go in, as it will look */}
+          {preview && <g className={`blk__preview ${preview.bad ? 'is-bad' : ''}`} pointerEvents="none"><Opening r={preview.r} o={preview.o} className="is-preview" /></g>}
           {/* hit targets for the tool in hand */}
           {hits.filter(usable).map((h) => {
             const k = h.id; const [x1, y1, x2, y2] = h.ends;
             return (
-              <line key={`h${k}`} className={`blk__hit ${h.keys.every((x) => walls.has(x)) ? 'is-wall' : ''} ${hot === k && ghost ? 'is-bad' : ''}`} x1={x1} y1={y1} x2={x2} y2={y2}
+              <line key={`h${k}`} className={`blk__hit ${h.keys.every((x) => walls.has(x)) ? 'is-wall' : ''} ${hot === k && ghost ? 'is-bad' : ''} ${hot === k && preview ? 'is-previewed' : ''}`} x1={x1} y1={y1} x2={x2} y2={y2}
                 onPointerDown={(e) => { e.preventDefault(); (e.target as Element).releasePointerCapture?.(e.pointerId); onSeg(k, true, e); }}
                 onPointerEnter={() => { setHot(k); if (drag.current !== null) onSeg(k, false); }} onPointerLeave={() => setHot((h) => (h === k ? null : h))}>
                 {hot === k && ghost && <title>{ghost.why}</title>}
+                {hot === k && !ghost && preview?.bad && <title>{tool === 'door' ? 'No door fits here: no room to open, or it runs into a junction or another opening' : 'No window fits here: it runs into a wall junction or another opening'}</title>}
               </line>
             );
           })}
@@ -666,43 +689,49 @@ function Wall({ r }: { r: Run }) {
         const a = a0 <= r.u0 + 1e-6 ? a0 - ext : a0, c = c0 >= r.u1 - 1e-6 ? c0 + ext : c0;
         return <rect key={i} className="blk__solid" {...box(a, c)} />;
       })}
-      {r.openings.map((o) => {
-        const w = o.u1 - o.u0; const mid = (o.u0 + o.u1) / 2;
-        const ln = (u1: number, o1: number, u2: number, o2: number, cls?: string, k?: string | number) => {
-          const [x1, y1] = pt(u1, o1), [x2, y2] = pt(u2, o2); return <line key={k} className={cls} x1={x1} y1={y1} x2={x2} y2={y2} />;
-        };
-        if (o.kind === 'window') {
-          const [lx, ly] = pt(mid, r.at === 0 ? (r.horiz ? -0.18 : -0.24) : (r.horiz ? 0.3 : 0.26));
-          const st = o.style ?? 'casement';
-          return (
-            <g key={o.key} className={`blk__win blk__win--${st}`}>
-              <rect {...box(o.u0, o.u1)} />
-              {st === 'sliding' ? <>{ln(o.u0, -0.03, mid + 0.06, -0.03)}{ln(mid - 0.06, 0.03, o.u1, 0.03)}</>
-                : st === 'fixed' ? ln(o.u0, 0, o.u1, 0)
-                : st === 'louvre' ? <>{ln(o.u0, 0, o.u1, 0)}{Array.from({ length: Math.max(2, Math.round(w / 0.12)) }, (_, n) => { const u = o.u0 + ((n + 0.5) * w) / Math.max(2, Math.round(w / 0.12)); return ln(u - 0.04, -0.06, u + 0.04, 0.06, undefined, n); })}</>
-                : <>{ln(o.u0, -0.025, o.u1, -0.025)}{ln(o.u0, 0.025, o.u1, 0.025)}{ln(mid, -0.06, mid, 0.06)}</>}
-              <text x={lx} y={ly + (r.horiz ? 0 : 0.07)}>{o.win}</text>
-            </g>
-          );
-        }
-        const d = o.door!; const sg = d.side;
-        // a swing leaf from hinge h, of length lw, closing towards the far end e
-        const leaf = (h: number, e: number, k: string) => {
-          const lw = Math.abs(e - h); const [hx, hy] = pt(h), [ex, ey] = pt(e), [tx, ty] = pt(h, sg * lw);
-          // the arc runs from the open leaf's tip back to the closed position
-          const cross = (tx - hx) * (ey - hy) - (ty - hy) * (ex - hx);
-          return <g key={k}><line x1={hx} y1={hy} x2={tx} y2={ty} /><path d={`M${tx} ${ty} A${lw} ${lw} 0 0 ${cross > 0 ? 1 : 0} ${ex} ${ey}`} /></g>;
-        };
-        return (
-          <g key={o.key} className={`blk__door blk__door--${d.type}`}>
-            {d.type === 'single' && (d.hinge === 0 ? leaf(o.u0, o.u1, 'a') : leaf(o.u1, o.u0, 'a'))}
-            {d.type === 'double' && <>{leaf(o.u0, mid, 'a')}{leaf(o.u1, mid, 'b')}</>}
-            {d.type === 'sliding' && <>{ln(o.u0, sg * 0.05, mid + 0.04, sg * 0.05, 'blk__panel')}{ln(mid - 0.04, sg * 0.11, o.u1, sg * 0.11, 'blk__panel')}
-              {ln(o.u0 - w / 2, sg * 0.16, o.u1, sg * 0.16, 'blk__track')}</>}
-            {d.type === 'pocket' && <>{ln(o.u0, 0, mid, 0, 'blk__panel')}{ln(o.u0 - w / 2, 0, o.u0, 0, 'blk__pocket')}</>}
-          </g>
-        );
-      })}
+      {r.openings.map((o) => <Opening key={o.key} r={r} o={o} />)}
+    </g>
+  );
+}
+
+/** a window drawn as frame and glass, a door as leaf and swing (also the preview of one about to go in) */
+function Opening({ r, o, className = '' }: { r: Run; o: Run['openings'][number]; className?: string }) {
+  const th = r.outer ? T_OUT : T_IN;
+  const box = (a: number, c: number, t = th) => (r.horiz ? { x: a, y: r.at - t / 2, width: c - a, height: t } : { x: r.at - t / 2, y: a, width: t, height: c - a });
+  const pt = (u: number, off = 0) => (r.horiz ? [u, r.at + off] : [r.at + off, u]);
+  const w = o.u1 - o.u0; const mid = (o.u0 + o.u1) / 2;
+  const ln = (u1: number, o1: number, u2: number, o2: number, cls?: string, k?: string | number) => {
+    const [x1, y1] = pt(u1, o1), [x2, y2] = pt(u2, o2); return <line key={k} className={cls} x1={x1} y1={y1} x2={x2} y2={y2} />;
+  };
+  if (o.kind === 'window') {
+    const [lx, ly] = pt(mid, r.at === 0 ? (r.horiz ? -0.18 : -0.24) : (r.horiz ? 0.3 : 0.26));
+    const st = o.style ?? 'casement';
+    return (
+      <g className={`blk__win blk__win--${st} ${className}`}>
+        <rect {...box(o.u0, o.u1)} />
+        {st === 'sliding' ? <>{ln(o.u0, -0.03, mid + 0.06, -0.03)}{ln(mid - 0.06, 0.03, o.u1, 0.03)}</>
+          : st === 'fixed' ? ln(o.u0, 0, o.u1, 0)
+          : st === 'louvre' ? <>{ln(o.u0, 0, o.u1, 0)}{Array.from({ length: Math.max(2, Math.round(w / 0.12)) }, (_, n) => { const u = o.u0 + ((n + 0.5) * w) / Math.max(2, Math.round(w / 0.12)); return ln(u - 0.04, -0.06, u + 0.04, 0.06, undefined, n); })}</>
+          : <>{ln(o.u0, -0.025, o.u1, -0.025)}{ln(o.u0, 0.025, o.u1, 0.025)}{ln(mid, -0.06, mid, 0.06)}</>}
+        <text x={lx} y={ly + (r.horiz ? 0 : 0.07)}>{o.win}</text>
+      </g>
+    );
+  }
+  const d = o.door!; const sg = d.side;
+  // a swing leaf from hinge h, of length lw, closing towards the far end e
+  const leaf = (h: number, e: number, k: string) => {
+    const lw = Math.abs(e - h); const [hx, hy] = pt(h), [ex, ey] = pt(e), [tx, ty] = pt(h, sg * lw);
+    // the arc runs from the open leaf's tip back to the closed position
+    const cross = (tx - hx) * (ey - hy) - (ty - hy) * (ex - hx);
+    return <g key={k}><line x1={hx} y1={hy} x2={tx} y2={ty} /><path d={`M${tx} ${ty} A${lw} ${lw} 0 0 ${cross > 0 ? 1 : 0} ${ex} ${ey}`} /></g>;
+  };
+  return (
+    <g className={`blk__door blk__door--${d.type} ${className}`}>{className && <rect className="blk__gap" {...box(o.u0, o.u1, th + 0.02)} />}
+      {d.type === 'single' && (d.hinge === 0 ? leaf(o.u0, o.u1, 'a') : leaf(o.u1, o.u0, 'a'))}
+      {d.type === 'double' && <>{leaf(o.u0, mid, 'a')}{leaf(o.u1, mid, 'b')}</>}
+      {d.type === 'sliding' && <>{ln(o.u0, sg * 0.05, mid + 0.04, sg * 0.05, 'blk__panel')}{ln(mid - 0.04, sg * 0.11, o.u1, sg * 0.11, 'blk__panel')}
+        {ln(o.u0 - w / 2, sg * 0.16, o.u1, sg * 0.16, 'blk__track')}</>}
+      {d.type === 'pocket' && <>{ln(o.u0, 0, mid, 0, 'blk__panel')}{ln(o.u0 - w / 2, 0, o.u0, 0, 'blk__pocket')}</>}
     </g>
   );
 }
