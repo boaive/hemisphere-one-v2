@@ -52,7 +52,7 @@ export const primaryNav: NavItem[] = [
   { label: 'RTARIUM', href: 'https://rtarium.com', note: 'Basalt 3D spacer mesh', line: true },
   { label: 'Concrete', href: '/concrete', note: 'Premix and chemicals', line: true },
   { label: 'Modular', href: '/modular/', note: 'Modular house', line: true },
-  { label: 'Contact', href: '/#enquire', note: 'Enquire' },
+  { label: 'Contact', href: '/#enquire-modular', note: 'Enquire' },
 ];
 
 /** The bottom band: the other Applications and the company's own pages. */

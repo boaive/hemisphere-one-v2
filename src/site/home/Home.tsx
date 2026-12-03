@@ -41,7 +41,8 @@ export function Home() {
 
   // the Modular page's Enquire / Contact links (/#enquire): open the inquiry panel
   useEffect(() => {
-    if (location.hash !== '#enquire') return;
+    if (!location.hash.startsWith('#enquire')) return;
+    if (location.hash === '#enquire-modular') try { sessionStorage.setItem('h1:enquiry-from', 'modular'); } catch { /* private mode */ }
     const t = setTimeout(() => { window.dispatchEvent(new CustomEvent('h1:inquiry')); history.replaceState(history.state, '', '/'); }, 400);
     return () => clearTimeout(t);
   }, []);

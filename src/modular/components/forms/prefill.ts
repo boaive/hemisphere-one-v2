@@ -28,7 +28,7 @@ export function requestEnquiry(detail: EnquirePrefill) {
   window.dispatchEvent(new CustomEvent<EnquirePrefill>(EVENT, { detail }));
   // (2026-12-03) the Modular page's own form is gone: the enquiry is the home page's inquiry panel, prefilled with this message
   try { if (detail.message) sessionStorage.setItem('h1:enquiry-message', detail.message); } catch { /* private mode */ }
-  window.location.assign('/#enquire');
+  window.location.assign('/#enquire-modular');
 }
 
 /** Calls `apply` now if a request is waiting, and again for each later one. */

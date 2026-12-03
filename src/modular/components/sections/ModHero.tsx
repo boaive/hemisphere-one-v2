@@ -29,7 +29,7 @@ const actions = {
         Build your own
       </a>
       {/* Solid, in paper: it stands over the land, where a ghost button's outline was lost in the trees. */}
-      <a className="btn btn--light btn--down" href="/#enquire">
+      <a className="btn btn--light btn--down" href="/#enquire-modular">
         Enquire now
       </a>
     </div>
@@ -59,7 +59,7 @@ const opening: Prelude = {
         <p className="prelude__sub">{modOpening.sub}</p>
         {/* The first screen asks too (developer, 2026-11-07: "have enquire now button in there too"). */}
         <div className="hero__actions prelude__actions">
-          <a className="btn btn--down" href="/#enquire">
+          <a className="btn btn--down" href="/#enquire-modular">
             Enquire now
           </a>
           <a className="btn btn--ghost" href="#configure">

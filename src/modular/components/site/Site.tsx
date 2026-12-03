@@ -32,7 +32,7 @@ export function Header() {
             <NavDrop label="Products" items={PRODUCTS} triggerClass="hdr__link hdr__link--line" onTrigger={() => window.location.assign('/#showcase')} />
             <NavDrop label="Solutions" items={SOLUTIONS} triggerClass="hdr__link hdr__link--line" current="/modular/" />
           </span>
-          <a className="hdr__link hdr__link--cta" href="/#enquire">
+          <a className="hdr__link hdr__link--cta" href="/#enquire-modular">
             Contact us
           </a>
         </nav>
@@ -54,7 +54,7 @@ export function Header() {
               <span>{PRODUCTS.includes(item) ? 'Product' : 'Solution'}</span>
             </a>
           ))}
-          <a href="/#enquire">
+          <a href="/#enquire-modular">
             Contact us
             <span>Enquire</span>
           </a>
@@ -127,7 +127,7 @@ export function Footer() {
         <div className="hf__cta">
           <p>Tell us about your project. Our engineers will recommend the right system, machinery and materials.</p>
           <div className="hf__btns">
-            <a className="hf__btn hf__btn--accent" href="/#enquire">Send an inquiry</a>
+            <a className="hf__btn hf__btn--accent" href="/#enquire-modular">Send an inquiry</a>
             <a className="hf__btn hf__btn--line" href={CONTACT.profile} target="_blank" rel="noopener noreferrer">
               Company profile <span aria-hidden="true">↗</span>
             </a>

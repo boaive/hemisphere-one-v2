@@ -16,7 +16,10 @@ const NAV = [
   { label: 'Products and services', id: 'products' },
   { label: 'Contact', id: 'contact' },
 ];
-const INTERESTS = ['A complete project', 'H1-561 Series', 'Jet Formwork', 'RTARIUM™', 'Concrete premix', 'Concrete chemicals'];
+const PRODUCT_INTERESTS = ['H1-561 Series', 'Jet Formwork', 'RTARIUM™', 'Concrete premix', 'Concrete chemicals'];
+// the solutions, as the Solutions menu lists them (nav.ts), without its overview entry
+const SOLUTION_INTERESTS = ['Modular homes', 'Walling', 'Precast', 'Flooring', 'Infra'];
+const INTERESTS = ['A complete project', ...PRODUCT_INTERESTS, ...SOLUTION_INTERESTS];
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function Sidebar({ open, view, onClose, onView }: { open: boolean; view: SideView; onClose: () => void; onView: (v: SideView) => void }) {
@@ -70,6 +73,9 @@ export function Sidebar({ open, view, onClose, onView }: { open: boolean; view: 
 }
 
 /** a message the Modular page's configurator left for this form (its build, priced); read once */
+/** the visitor came from the Modular page's Enquire / Contact (/#enquire-modular): the interest is set to it */
+let modular: boolean | null = null;
+const fromModular = () => (modular ??= (() => { try { const v = sessionStorage.getItem('h1:enquiry-from') === 'modular'; sessionStorage.removeItem('h1:enquiry-from'); return v; } catch { return false; } })());
 let prefill: string | undefined | null = null;     // read once per page load (StrictMode renders twice)
 function takePrefill() {
   if (prefill === null) {
@@ -80,6 +86,7 @@ function takePrefill() {
 
 function InquiryForm({ onBack }: { onBack: () => void }) {
   const [sent, setSent] = useState(false);
+  const [pre] = useState(() => { const message = takePrefill(); return { message, interest: message || fromModular() ? 'Modular homes' : undefined }; });
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -111,9 +118,13 @@ function InquiryForm({ onBack }: { onBack: () => void }) {
         <label><span>Phone</span><input name="phone" type="tel" autoComplete="tel" /></label>
       </div>
       <label><span>Interested in</span>
-        <select name="interest" defaultValue={INTERESTS[0]}>{INTERESTS.map((i) => <option key={i}>{i}</option>)}</select>
+        <select name="interest" defaultValue={pre.interest ?? INTERESTS[0]}>
+          <option>{INTERESTS[0]}</option>
+          <optgroup label="Products">{PRODUCT_INTERESTS.map((i) => <option key={i}>{i}</option>)}</optgroup>
+          <optgroup label="Solutions">{SOLUTION_INTERESTS.map((i) => <option key={i}>{i}</option>)}</optgroup>
+        </select>
       </label>
-      <label><span>Message</span><textarea name="message" rows={4} defaultValue={takePrefill()} /></label>
+      <label><span>Message</span><textarea name="message" rows={4} defaultValue={pre.message} /></label>
       <button className="btn btn--accent side__send" type="submit">Send inquiry</button>
       <p className="side__fine">Opens your email app with the message ready to send to {CONTACT.email}.</p>
     </form>
