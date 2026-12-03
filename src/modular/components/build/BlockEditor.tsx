@@ -18,6 +18,7 @@ import { BED_SIZES, EXTRAS, FURN_STYLES, KIND_NAME, SOFA_SIZES, TABLE_SIZES, doo
 
 // the 3D view (three.js) loads only when it is opened
 const Block3D = lazy(() => import('./Block3D'));
+import { Joystick } from './stick';
 
 type Paper = 'mat' | 'green' | 'blue';
 const PAPERS: { id: Paper; name: string }[] = [{ id: 'mat', name: 'Green grid' }, { id: 'green', name: 'Light green grid paper' }, { id: 'blue', name: 'Blue grid paper' }];
@@ -53,6 +54,9 @@ export default function BlockEditor() {
   const [selOpen, setSelOpen] = useState<string | null>(null);   // the door or window picked
   const [view, setView] = useState<'2d' | '3d'>('2d');
   const [cut, setCut] = useState(true);
+  const [walk, setWalk] = useState(false);
+  const walkInput = useRef({ x: 0, y: 0 });
+  useEffect(() => { if (view !== '3d') setWalk(false); }, [view]);
   // grid paper: a green cutting mat (the default), or light green or blue engineering paper
   const [paper, setPaper] = useState<Paper>(() => { const v = typeof localStorage !== 'undefined' ? localStorage.getItem('h1.modular.paper/v2') : null; return PAPERS.some((p) => p.id === v) ? (v as Paper) : 'mat'; });
   useEffect(() => { try { localStorage.setItem('h1.modular.paper/v2', paper); } catch { /* private mode */ } }, [paper]);
@@ -239,9 +243,11 @@ export default function BlockEditor() {
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
-    if (t.closest('input, select, textarea')) return;
-    if (!full && !root.current?.contains(t)) return;
+    if (t.closest?.('input, select, textarea')) return;
     const k = e.key.toLowerCase();
+    // walking: the walker has the keys; Esc steps back out (the click that looks round leaves focus on the page, so take it from anywhere)
+    if (walk) { if (k === 'escape') { e.preventDefault(); setWalk(false); } return; }
+    if (!full && !root.current?.contains(t)) return;
     const use = (tl: Tool) => { const st = STEP_UI.find((x) => x.tools.includes(tl))!; if (st.id !== stepUI) go(st.id); setTool(tl); setSelWall(null); };
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); blocks.undo(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -351,10 +357,19 @@ export default function BlockEditor() {
           <div className="blk__3dwrap">
             <Suspense fallback={<div className="blk__3dwait">Building the 3D view…</div>}>
               <Block3D t={plan} b={b} cut={cut} tool={tool} usable={usable} onSeg={(k, s) => onSeg(k, s)} onRoom={onRoom}
-                selWall={part?.segs ?? []} selRoom={selRoom} dragging={() => drag.current !== null} furnished={stepUI === 'furniture'} />
+                selWall={part?.segs ?? []} selRoom={selRoom} dragging={() => drag.current !== null} furnished={stepUI === 'furniture'}
+                walk={walk} walkInput={walkInput} />
             </Suspense>
-            <button className="blk__cut" onClick={() => setCut((c) => !c)} aria-pressed={!cut}>{cut ? 'Show full height' : 'Cut the walls'}</button>
-            <p className="blk__3dhint">Drag the floor to look around · scroll to zoom</p>
+            <div className="blk__3dtools">
+              <button className={`blk__walkbtn ${walk ? 'is-on' : ''}`} onClick={() => setWalk((w) => !w)} aria-pressed={walk}>
+                {walk ? 'Stop walking' : 'Walk through'}
+              </button>
+              {!walk && <button className="blk__cut" onClick={() => setCut((c) => !c)} aria-pressed={!cut}>{cut ? 'Show full height' : 'Cut the walls'}</button>}
+            </div>
+            {walk ? <>
+              <p className="blk__3dhint blk__3dhint--walk"><span className="walk__keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to walk · drag to look · <kbd>Shift</kbd> to hurry · <kbd>Esc</kbd> to stop</span><span className="walk__touch">Use the stick to walk · drag to look</span></p>
+              <Joystick input={walkInput} />
+            </> : <p className="blk__3dhint">Drag the floor to look around · scroll to zoom</p>}
           </div>
         ) : (
         <div className="blk__planwrap">

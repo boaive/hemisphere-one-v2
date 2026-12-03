@@ -1586,3 +1586,21 @@ html.is-cfg-full {
   .blk__nav { grid-template-columns: auto auto; justify-content: space-between; }
   .blk__nav .blk__hint { grid-column: 1 / -1; grid-row: 1; text-align: left; }
 }
+
+/* Phase 6: the walk-through */
+.blk__3dtools { position: absolute; right: 12px; top: 12px; display: flex; gap: 8px; }
+.blk__3dtools .blk__cut { position: static; }
+.blk__walkbtn { padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--btn); color: var(--btn-text); border: 1px solid var(--btn); }
+.blk__walkbtn.is-on { background: #fcd301; color: #1b2328; border-color: #e0bb00; }
+.blk__3dhint--walk kbd { display: inline-block; min-width: 18px; padding: 1px 5px; margin: 0 1px; border-radius: 5px; border: 1px solid var(--line); background: #fff; font: 600 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
+.walk__touch { display: none; }
+.walk__stick { position: absolute; left: 18px; bottom: 52px; width: 112px; height: 112px; border-radius: 50%; background: rgba(252, 251, 246, 0.35); border: 2px solid rgba(252, 251, 246, 0.85); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); touch-action: none; display: none; place-items: center; }
+.walk__knob { width: 48px; height: 48px; border-radius: 50%; background: rgba(252, 251, 246, 0.95); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); pointer-events: none; }
+@media (pointer: coarse) {
+  .walk__stick { display: grid; }
+  .walk__keys { display: none; } .walk__touch { display: inline; }
+}
+@media (pointer: coarse) and (max-width: 720px) {
+  .walk__stick { width: 84px; height: 84px; left: 12px; bottom: 46px; }
+  .walk__knob { width: 36px; height: 36px; }
+}

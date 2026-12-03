@@ -4,7 +4,7 @@
  * Walls are drawn and changed here too: the grid lies on the floor, and the tool in hand works on its lines as in 2D.
  * Drag the empty floor to orbit, scroll to zoom.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -15,6 +15,7 @@ import {
 } from '../../build/block';
 import { FINISH_M, drawFinish } from './finishes';
 import { FLOOR_M, drawFloor } from './floors';
+import { Walker, type Blocker, type WalkInput, type WalkStart } from './walk';
 
 const DOOR_H = 2.1, SILL = 0.9, HEAD = 2.1;
 const T_OUT = 0.2, T_IN = 0.1;
@@ -169,6 +170,34 @@ function wallPieces(t: PlanId, b: BlockLayout, H: number): Piece[] {
   return out;
 }
 
+/** what stops a walker: every wall's solid stretches, and its windows (you can't step through those) */
+export function blockersOf(t: PlanId, b: BlockLayout, ox = 0, oz = 0): Blocker[] {
+  const { L, D } = gridOf(t, b); const out: Blocker[] = [];
+  for (const r of runsOf(t, b)) {
+    const h = (r.outer ? T_OUT : T_IN) / 2; const ext = r.outer ? h : 0;
+    const spans = [...solidOf(r), ...r.openings.filter((o) => o.kind !== 'door').map((o) => [o.u0, o.u1] as [number, number])];
+    for (const [a0, c0] of spans) {
+      const a = a0 <= r.u0 + 1e-6 ? a0 - ext : a0, c = c0 >= r.u1 - 1e-6 ? c0 + ext : c0;
+      const [x1, z1] = r.horiz ? [a, r.at] : [r.at, a], [x2, z2] = r.horiz ? [c, r.at] : [r.at, c];
+      out.push([x1 - L / 2 + ox, z1 - D / 2 + oz, x2 - L / 2 + ox, z2 - D / 2 + oz, h]);
+    }
+  }
+  return out;
+}
+/** where a walk begins: outside the entrance, facing it; with no entrance, in the middle of the biggest room */
+export function walkStartOf(t: PlanId, b: BlockLayout, ox = 0, oz = 0): WalkStart {
+  const { L, D } = gridOf(t, b);
+  for (const r of runsOf(t, b)) {
+    if (!r.outer) continue; const o = r.openings.find((x) => x.kind === 'door'); if (!o) continue;
+    const m = (o.u0 + o.u1) / 2; const inward = r.at < 1e-6 ? 1 : -1; const back = 1.8;
+    // yaw 0 looks towards -z; face the way that leads in
+    if (r.horiz) return { x: m - L / 2 + ox, z: r.at - inward * back - D / 2 + oz, yaw: inward > 0 ? Math.PI : 0 };
+    return { x: r.at - inward * back - L / 2 + ox, z: m - D / 2 + oz, yaw: inward > 0 ? -Math.PI / 2 : Math.PI / 2 };
+  }
+  const big = roomsOf(t, b).sort((p, q) => q.area - p.area)[0];
+  return big ? { x: big.centre[0] - L / 2 + ox, z: big.centre[1] - D / 2 + oz, yaw: 0 } : { x: ox, z: oz, yaw: 0 };
+}
+
 function WallMesh({ w }: { w: Piece }) {
   const map = useMemo(() => {
     if (!w.finish) return null;
@@ -190,6 +219,8 @@ export interface Block3DProps {
   t: PlanId; b: BlockLayout; cut: boolean; tool: string;
   usable: (k: string) => boolean; onSeg: (k: string, start: boolean) => void; onRoom: (key: string) => void;
   selWall: string[]; selRoom: string | null; dragging: () => boolean; furnished: boolean;
+  /** walking through it at eye height, with the stick's input on touch screens */
+  walk?: boolean; walkInput?: MutableRefObject<WalkInput>;
 }
 
 /** a room's name, area and size, drawn onto a transparent plane that lies on its floor, reading from the front */
@@ -230,13 +261,16 @@ export default function Block3D(props: Block3DProps) {
   );
 }
 
-function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragging, furnished }: Block3DProps) {
+function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragging, furnished, walk, walkInput }: Block3DProps) {
   const { L, D, step, nx, nz } = gridOf(t, b);
-  const H = cut ? 1.5 : 2.7;
+  const H = cut && !walk ? 1.5 : 2.7;
   const span = Math.max(L, D);
   const rooms = useMemo(() => roomsOf(t, b), [t, b]);
   const pieces = useMemo(() => wallPieces(t, b, H), [t, b, H]);
-  const items = useMemo(() => (furnished ? furnishPlan(t, b, rooms) : []), [furnished, t, b, rooms]);
+  const items = useMemo(() => (furnished || walk ? furnishPlan(t, b, rooms) : []), [furnished, walk, t, b, rooms]);
+  const blockers = useMemo(() => (walk ? blockersOf(t, b) : []), [walk, t, b]);
+  const start = useMemo(() => walkStartOf(t, b), [t, b]);
+  const still = useRef<WalkInput>({ x: 0, y: 0 });
   const segs = useMemo(() => {
     const o: string[] = [];
     for (let j = 0; j <= nz; j++) for (let i = 0; i < nx; i++) o.push(`h,${i},${j}`);
@@ -285,20 +319,20 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
           ))}
         </group>
       ))}
-      <lineSegments geometry={grid}><lineBasicMaterial color="#1b2328" transparent opacity={drawing ? 0.22 : 0.08} /></lineSegments>
+      {!walk && <lineSegments geometry={grid}><lineBasicMaterial color="#1b2328" transparent opacity={drawing ? 0.22 : 0.08} /></lineSegments>}
       {/* the slab under it all */}
       <mesh position={[0, -0.08, 0]} receiveShadow><boxGeometry args={[L + 0.4, 0.15, D + 0.4]} /><meshStandardMaterial color="#d9d5cc" /></mesh>
       {pieces.map((w, i) => <WallMesh key={i} w={w} />)}
       {items.map((it, i) => <Furniture key={i} it={it} L={L} D={D} />)}
       {/* room names, areas and sizes, printed on each floor like the plan */}
-      {rooms.map((r) => <FloorText key={`l${r.key}`} r={r} L={L} D={D} on={selRoom === r.key} />)}
+      {!walk && rooms.map((r) => <FloorText key={`l${r.key}`} r={r} L={L} D={D} on={selRoom === r.key} />)}
       {/* the selected wall, marked along its top */}
       {selWall.map((k) => {
         const [x1, z1, x2, z2] = segEnds(k, step); const horiz = z1 === z2;
         return <mesh key={`sw${k}`} position={[(x1 + x2) / 2 - L / 2, H + 0.02, (z1 + z2) / 2 - D / 2]}><boxGeometry args={horiz ? [step, 0.03, 0.16] : [0.16, 0.03, step]} /><meshBasicMaterial color="#fcd301" /></mesh>;
       })}
       {/* hit targets for the tool in hand: one per grid line segment it can work on */}
-      {segs.filter(usable).map((k) => {
+      {!walk && segs.filter(usable).map((k) => {
         const [x1, z1, x2, z2] = segEnds(k, step); const horiz = z1 === z2;
         const on = hover === k; const isWall = walls.has(k) || selSet.has(k);
         return (
@@ -312,7 +346,12 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
         );
       })}
       <ContactShadows position={[0, -0.16, 0]} scale={span + 6} blur={2.4} opacity={0.35} far={4} />
-      <OrbitControls ref={controls} makeDefault target={[0, 0.6, 0]} enablePan={false} minDistance={3} maxDistance={span * 3 + 6} maxPolarAngle={1.35} />
+      {walk && <>
+        {/* ground round the house, so stepping outside isn't stepping into nothing */}
+        <mesh position={[0, -0.17, 0]} rotation-x={-Math.PI / 2} receiveShadow><planeGeometry args={[L + 14, D + 14]} /><meshStandardMaterial color="#c9c3b5" roughness={1} /></mesh>
+        <Walker blockers={blockers} start={start} bounds={[-L / 2 - 4, -D / 2 - 4, L / 2 + 4, D / 2 + 4]} input={walkInput ?? still} />
+      </>}
+      {!walk && <OrbitControls ref={controls} makeDefault target={[0, 0.6, 0]} enablePan={false} minDistance={3} maxDistance={span * 3 + 6} maxPolarAngle={1.35} />}
     </>
   );
 }
