@@ -53,12 +53,72 @@ export function formwork() {
   return normalise(g, 2.5);
 }
 
+/**
+ * JET Formwork on site, as in the client's photos: a small room shuttered in green JET panels standing on timber
+ * sleepers, black vertical walers, yellow horizontal walers, a door opening and a blue push-pull prop. Real metres,
+ * origin at the middle of the footprint on the ground. One panel of the side wall (+x) is still open: the worker
+ * fits it (the anchor `ANCHOR_jet` is where they stand, facing the gap; see Showcase3D).
+ */
+export const JET_GAP = { col: 2 };                                     // the open panel: middle row, front column
+export function jetHouse() {
+  const g = new THREE.Group();
+  const plastic = new THREE.MeshPhysicalMaterial({ color: '#3fb535', roughness: 0.45, clearcoat: 0.25, clearcoatRoughness: 0.45 });
+  const black = new THREE.MeshStandardMaterial({ color: '#16191b', roughness: 0.55, metalness: 0.3 });
+  const yellow = new THREE.MeshStandardMaterial({ color: '#f2c200', roughness: 0.45, metalness: 0.2 });
+  const timber = new THREE.MeshStandardMaterial({ color: '#8a6a45', roughness: 0.85 });
+  const blue = new THREE.MeshStandardMaterial({ color: '#2f6fd0', roughness: 0.4, metalness: 0.4 });
+  const W = 2.4, D = 1.8, BASE = 0.12;
+  const rows: [number, number][] = [[BASE, 0.54], [0.54, 1.44], [1.44, 2.34]];
+  const TOP = rows[rows.length - 1][1];
+  const geos = new Map<string, THREE.BufferGeometry>();
+  const pg = (w: number, h: number) => { const k = `${w}|${h}`; if (!geos.has(k)) geos.set(k, panelGeo(w, h)); return geos.get(k)!; };
+  // a wall of panels, its casting face on the plane x' = 0 of a frame turned `ry`, ribs outwards
+  const wall = (len: number, ox: number, oz: number, ry: number, skip: (c: number, r: number) => boolean) => {
+    const n = Math.round(len / 0.6);
+    for (let c = 0; c < n; c++) rows.forEach(([y0, y1], r) => {
+      if (skip(c, r)) return;
+      const m = new THREE.Mesh(pg(0.6, y1 - y0), plastic);
+      const along = -len / 2 + 0.3 + c * 0.6;
+      m.position.set(ox + Math.cos(ry) * along, y0, oz - Math.sin(ry) * along); m.rotation.y = ry; g.add(m);
+    });
+    // black vertical walers on the panel joints
+    for (let c = 1; c < n; c++) {
+      const along = -len / 2 + c * 0.6, b = new THREE.Mesh(rbox(0.05, TOP - BASE - 0.1, 0.07, 0.006, 1), black);
+      b.position.set(ox + Math.cos(ry) * along + Math.sin(ry) * 0.095, (TOP + BASE) / 2, oz - Math.sin(ry) * along + Math.cos(ry) * 0.095); b.rotation.y = ry; g.add(b);
+    }
+  };
+  // front (towards -z, with the door), back, and the two sides; the open panel is on the +x side, nearest the front
+  wall(W, 0, -D / 2, Math.PI, (c, r) => c === 1 && r < 2);
+  wall(W, 0, D / 2, 0, () => false);
+  wall(D, W / 2, 0, Math.PI / 2, () => false);
+  wall(D, -W / 2, 0, -Math.PI / 2, (c, r) => c === JET_GAP.col && r === 1);
+  // door lintel over the opening
+  const lint = new THREE.Mesh(rbox(0.66, 0.08, 0.1, 0.01, 1), black); lint.position.set(0.3, 1.44, -D / 2 - 0.05); g.add(lint);
+  // yellow horizontal walers: above the door on the front, two rows on the far side
+  for (const y of [1.66, 2.16]) { const a = new THREE.Mesh(rbox(W + 0.5, 0.09, 0.09, 0.01, 1), yellow); a.position.set(0, y, -D / 2 - 0.17); g.add(a); }
+  for (const y of [0.85, 1.95]) { const b = new THREE.Mesh(rbox(0.09, 0.09, D + 0.5, 0.01, 1), yellow); b.position.set(W / 2 + 0.17, y, 0); g.add(b); }
+  // timber sleepers under the walls
+  for (const z of [-D / 2, 0, D / 2]) { const s = new THREE.Mesh(rbox(W + 0.7, BASE, 0.16, 0.01, 1), timber); s.position.set(0, BASE / 2, z); g.add(s); }
+  for (const x of [-W / 2 - 0.25, W / 2 + 0.25]) for (const z of [-D / 2 - 0.25, D / 2 + 0.25]) {
+    const s = new THREE.Mesh(rbox(0.16, BASE, 0.16, 0.01, 1), timber); s.position.set(x, BASE / 2, z); g.add(s);
+  }
+  // a push-pull prop bracing the far side wall
+  const from = new THREE.Vector3(W / 2 + 1.25, 0.02, 0.2), to = new THREE.Vector3(W / 2 + 0.2, 1.75, 0.2);
+  const prop = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, from.distanceTo(to), 12), blue);
+  prop.position.addVectors(from, to).multiplyScalar(0.5); prop.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()); g.add(prop);
+  // where the worker stands to fit the open panel: in front of the gap, facing the wall (a figure faces its +z)
+  const gapZ = -D / 2 + 0.3 + 0.6 * JET_GAP.col;                       // the -x wall runs along +z
+  const a = new THREE.Object3D(); a.name = 'ANCHOR_jet'; a.position.set(-W / 2 - 0.456, 0, gapZ); a.rotation.y = Math.PI / 2; g.add(a);
+  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  return g;
+}
+
 let rtP: Promise<{ scene: THREE.Group }> | null = null;
 /** RTARIUM: the client's production cell geometry, tiled into a patch (12 mm pitch) */
 export async function rtarium() {
   const gltf = await (rtP ??= new GLTFLoader().loadAsync('/models/rtarium-cell-t10.glb'));
   const src = (gltf.scene.getObjectByName('RTARIUM_cell_t10_lo') ?? gltf.scene.getObjectByName('RTARIUM_cell_t10_hi')) as THREE.Mesh;
-  const mat = new THREE.MeshStandardMaterial({ color: '#4b4038', roughness: 0.42, metalness: 0.35 });   // basalt fibre: dark bronze
+  const mat = new THREE.MeshStandardMaterial({ color: '#7a6450', roughness: 0.38, metalness: 0.4 });    // basalt fibre: bronze, light enough to read on the dark room
   const nx = 16, nz = 11, pitch = 0.012;
   const im = new THREE.InstancedMesh(src.geometry, mat, nx * nz);
   const m = new THREE.Matrix4(); let k = 0;

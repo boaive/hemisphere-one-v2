@@ -94,7 +94,7 @@ export function buildH1(clipPlanes: THREE.Plane[] = []) {
   for (let i = 0; i < 12; i++) G.push(place(rbox(0.012, 0.016, W - 0.26, 0.003, 1), -tw / 2 + 0.05 + i * ((tw - 0.1) / 11), 0, 0));
   for (let i = 0; i < 12; i++) G.push(place(rbox(tw - 0.06, 0.012, 0.01, 0.003, 1), 0, 0.012, -(W - 0.3) / 2 + i * ((W - 0.3) / 11)));
   G.push(rod(new THREE.Vector3(-0.12, 0.02, 0), new THREE.Vector3(-0.12, 0.1, 0), 0.008, 6), rod(new THREE.Vector3(0.12, 0.02, 0), new THREE.Vector3(0.12, 0.1, 0), 0.008, 6), rod(new THREE.Vector3(-0.12, 0.1, 0), new THREE.Vector3(0.12, 0.1, 0), 0.008, 6));
-  const grate = mesh(merge(G), steel); grate.position.set(0.02, D + 0.05 + th + 0.09, 0); g.add(grate);
+  const grate = mesh(merge(G), steel); grate.position.set(0.02, D + 0.05 + th + 0.09, 0); grate.name = 'H1_hopper'; g.add(grate);
   // the mix (visible through the grate) + mixing shafts
   const mix = mesh(new THREE.BoxGeometry(tw - 0.08, 0.03, W - 0.3), clip(M.wetConcrete)); mix.position.set(0.02, D + 0.05 + th - 0.08, 0); g.add(mix);
   const mixer = new THREE.Group(); mixer.position.set(0.02, D + 0.05 + tr + 0.02, 0);

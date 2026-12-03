@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { SERVICES } from '../content';
 import { navigate } from '../sitemap';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { machine, formwork, rtarium, premix, admix } from '../three/models';
+import { machine, jetHouse, rtarium, premix, admix } from '../three/models';
+import ShowcaseDetail from './ShowcaseDetail';
 
 /**
  * The live product showcase (docs/SHOWCASE_3D.md): one baked gallery room (tools/stage/gallery.py ->
@@ -23,7 +24,17 @@ const START = 0.8;                                             // begin once the
 const HOLDS: [number, number][] = [[31, 121], [166, 256], [301, 391], [436, 526], [571, 661]];
 const SCROLL_PER_SECOND = 720;                                 // ≈ 3,000 px of scroll per station, as measured
 const SHOW = ORDER.map((id) => SERVICES.find((s) => s.id === id)!);
-const MAKE: Record<Id, () => THREE.Object3D | Promise<THREE.Object3D>> = { h1: machine, formwork, rtarium, premix, admix };
+const MAKE: Record<Id, () => THREE.Object3D | Promise<THREE.Object3D>> = { h1: machine, formwork: jetHouse, rtarium, premix, admix };
+// built in real metres (not scaled to the staged height): the JET room the worker is shuttering
+const REAL = new Set<Id>(['formwork']);
+// products a worker works on stand still (no turn on their own axis, no pointer turn), so the work lands on them:
+// the world yaw they keep
+const STILL: Partial<Record<Id, number>> = { h1: Math.PI + THREE.MathUtils.degToRad(32), formwork: -0.78 };
+// RTARIUM: the mesh itself is the product, so it comes forward to a close-up, held in the middle of the screen while
+// the room moves behind it (as the reference holds its watch)
+const CLOSE = { d: 4.2, scale: 1.0 };
+const smooth = (x: number, a: number, b: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export type ShowId = Id;
 // bags and cans stand each on their own stand (x offsets from the station's marker, as built in tools/stage/stage.py)
 const STANDS = { premix: [0.75, -0.75], admix: [0.66, -0.66] };
 // the accessory sets (SET_<id>: tables, tools, samples) are pushed this far further out from their product, so the
@@ -60,9 +71,37 @@ export default function Showcase3D({ id }: { id: string }) {
     return () => { io.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); };
   }, []);
 
+  // Explore: the camera pushes in on the product and the room fades to paper, then the product's own view opens over
+  // it, in the same page (deep link #/explore/<id>; back, Esc or X return to the same point in the journey)
+  const zoom = useRef({ target: 0, now: 0 });
+  const [veil, setVeil] = useState(false);
+  const [detail, setDetail] = useState<Id | null>(null);
+  const timer = useRef(0);
+  const open = (id: Id, push = true) => {
+    clearTimeout(timer.current);
+    zoom.current.target = 1; setVeil(true);
+    timer.current = window.setTimeout(() => setDetail(id), 820);
+    if (push) history.pushState({ explore: id }, '', `#/explore/${id}`);
+  };
+  const close = (pop = false) => {
+    clearTimeout(timer.current);
+    setDetail(null); setVeil(false); zoom.current.target = 0;
+    if (!pop && location.hash.startsWith('#/explore/')) history.back();
+  };
+  useEffect(() => {
+    const fromHash = () => {
+      const m = /^#\/explore\/(\w+)/.exec(location.hash);
+      const id = m && (ORDER as readonly string[]).includes(m[1]) ? (m[1] as Id) : null;
+      if (id) { zoom.current = { target: 1, now: 1 }; setVeil(true); setDetail(id); } else if (zoom.current.target) close(true);
+    };
+    fromHash();
+    addEventListener('popstate', fromHash);
+    return () => { removeEventListener('popstate', fromHash); clearTimeout(timer.current); };
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+
   const s = SHOW[at.i];
-  const vis = at.u > -0.25 && at.u < 1.08;                       // the station's words show through its hold
-  const go = (e: React.MouseEvent) => { if (!s.external) { e.preventDefault(); navigate(s.href); } };
+  const vis = (at.u > -0.25 && at.u < 1.08) && !veil;            // the station's words show through its hold
+  const go = (e: React.MouseEvent) => { e.preventDefault(); open(ORDER[at.i]); };
   return (
     <section ref={wrap} id={id} className="show3d" data-theme="dark" style={{ height: `calc(${Math.round(total)}px + 100svh)` }} aria-label="Product showcase">
       <div className="show3d__sticky">
@@ -72,11 +111,12 @@ export default function Showcase3D({ id }: { id: string }) {
             <color attach="background" args={['#070b0e']} />
             <fog attach="fog" args={['#0b1217', 16, 46]} />
             <Suspense fallback={null}>
-              <Room time={time} onStation={setAt} />
+              <Room time={time} zoom={zoom} onStation={setAt} />
             </Suspense>
           </Canvas>
         )}
         <div className="show__scrim" aria-hidden="true" />
+        <div className={`show3d__veil ${veil ? 'is-on' : ''}`} aria-hidden="true" />
         <div className={`show3d__copy ${vis ? 'is-on' : ''}`} aria-live="polite">
           <div className="show__head">
             <p className="show__kicker"><span>{String(at.i + 1).padStart(2, '0')} / {String(SHOW.length).padStart(2, '0')}</span>{s.family}</p>
@@ -84,12 +124,13 @@ export default function Showcase3D({ id }: { id: string }) {
           </div>
           <div className="show__foot">
             <p className="show__line">{s.line}</p>
-            <a className="show__cta" href={s.href} onClick={go} {...(s.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
-              {s.external ? 'Visit rtarium.com' : 'Explore'} <span aria-hidden="true">{s.external ? '↗' : '→'}</span>
+            <a className="show__cta" href={`#/explore/${ORDER[at.i]}`} onClick={go}>
+              Explore <span aria-hidden="true">→</span>
             </a>
           </div>
         </div>
       </div>
+      {detail && <ShowcaseDetail service={SHOW[ORDER.indexOf(detail)]} index={ORDER.indexOf(detail)} total={ORDER.length} make={MAKE[detail]} onClose={() => close()} onOpenPage={(href) => { close(true); history.replaceState(null, '', location.pathname); navigate(href); }} />}
     </section>
   );
 }
@@ -97,7 +138,11 @@ export default function Showcase3D({ id }: { id: string }) {
 /** a texture drawn on a mirrored mesh, flipped back so its picture reads the right way round */
 function unmirror(t: THREE.Texture) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; t.needsUpdate = true; return t; }
 
-function Room({ time, onStation }: { time: React.MutableRefObject<{ target: number; now: number }>; onStation: (s: { i: number; u: number }) => void }) {
+type Ease = React.MutableRefObject<{ target: number; now: number }>;
+function Room({ time, zoom, onStation }: { time: Ease; zoom: Ease; onStation: (s: { i: number; u: number }) => void }) {
+  // where the workers stand to work on a product (named ANCHOR_<key> in the product, or made here)
+  const anchors = useMemo(() => new Map<string, THREE.Object3D>(), []);
+  const rtLight = useRef<THREE.PointLight>(null);
   const { scene, animations } = useGLTF('/home/showcase/showcase.glb', '/draco/');
   const { camera, size } = useThree();
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
@@ -161,6 +206,8 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
       const d = o.userData.x0 - hero.position.x;
       o.position.x = o.userData.x0 + Math.sign(d || 1) * SET_SPREAD;
     });
+    // the JET station shows the formwork at work on site instead of the staged cast wall and slab
+    const castWall = scene.getObjectByName('SET_formwork'); if (castWall) castWall.visible = false;
     // the room is mirrored left to right, so the journey travels to the right as you scroll
     scene.scale.x = -1;
     if (animations[0]) mixer.clipAction(animations[0]).play();
@@ -191,13 +238,18 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
       const pivot = new THREE.Group(); pivot.add(obj);
       obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj); const sz = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
-      const k = ((mark.userData.height as number) || 1.6) / Math.max(0.001, sz.y);
+      const k = REAL.has(id) ? 1 : ((mark.userData.height as number) || 1.6) / Math.max(0.001, sz.y);
       obj.position.set(-c.x, -box.min.y, -c.z); pivot.scale.setScalar(k);
       const holder = new THREE.Group(); holder.add(pivot); holder.position.set(-mark.position.x, mark.position.y, mark.position.z);
+      holder.userData.height = sz.y * k;
+      if (STILL[id] !== undefined) pivot.rotation.y = STILL[id]!;
       live.add(holder); heroes.current[id] = [pivot];
+      holder.updateMatrixWorld(true);
+      obj.traverse((o) => { if (o.name.startsWith('ANCHOR_')) anchors.set(o.name.slice(7), o); });
+      if (id === 'h1') hopperStep(obj, live, anchors);
     });
-    return () => { alive = false; live.clear(); heroes.current = {}; };
-  }, [scene, live]);
+    return () => { alive = false; live.clear(); heroes.current = {}; anchors.clear(); };
+  }, [scene, live, anchors]);
 
   useEffect(() => {
     const move = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; ptr.current.tx = (e.clientX / innerWidth) * 2 - 1; ptr.current.ty = (e.clientY / innerHeight) * 2 - 1; };
@@ -207,6 +259,23 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
 
   const q = useMemo(() => new THREE.Quaternion(), []);
   const e = useMemo(() => new THREE.Euler(0, 0, 0, 'YXZ'), []);
+  const tmp = useMemo(() => ({ f: new THREE.Vector3(), u: new THREE.Vector3(), r: new THREE.Vector3(), c: new THREE.Vector3(), q0: new THREE.Quaternion(), m: new THREE.Matrix4(), qz: new THREE.Quaternion() }), []);
+  // RTARIUM: from its stand to a close-up held in the middle of the screen across its hold, turning on its own axis
+  const closeUp = (pivot: THREE.Object3D, local: number, p: { x: number; y: number } | null) => {
+    const holder = pivot.parent!; const h = (holder.userData.height as number) || 1.4;
+    if (!holder.userData.home) holder.userData.home = holder.position.clone();
+    const w = smooth(local, -0.5, -0.05) * (1 - smooth(local, 1.0, 1.45));
+    camera.getWorldDirection(tmp.f); tmp.u.set(0, 1, 0).applyQuaternion(camera.quaternion); tmp.r.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    const s = 1 + (CLOSE.scale - 1) * w;
+    tmp.c.copy(camera.position).addScaledVector(tmp.f, CLOSE.d).addScaledVector(tmp.u, -h * s / 2 - 0.05);
+    holder.position.lerpVectors(holder.userData.home as THREE.Vector3, tmp.c, w);
+    holder.quaternion.slerpQuaternions(tmp.q0, camera.quaternion, w);
+    holder.scale.setScalar(s);
+    pivot.rotation.y = (THREE.MathUtils.clamp(local, -0.4, 1.4) - 0.5) * 1.1 + (p ? p.x * 0.3 : 0);
+    pivot.rotation.x = p ? p.y * 0.12 : 0;
+    const L = rtLight.current;
+    if (L) { L.intensity = 9 * w; L.position.copy(tmp.c).addScaledVector(tmp.u, h * 1.1).addScaledVector(tmp.r, -1.3).addScaledVector(tmp.f, -0.9); }
+  };
   useFrame((_, dt) => {
     const T = time.current;
     T.now += (T.target - T.now) * (1 - Math.exp(-dt * 5.5));          // the ~1 s glide after scrolling stops
@@ -228,12 +297,31 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
       const hs = heroes.current[id]; if (!hs) return;
       const local = (T.now * FPS - HOLDS[i][0]) / (HOLDS[i][1] - HOLDS[i][0]);
       const spin = THREE.MathUtils.clamp(local, -0.4, 1.4) - 0.5;
+      if (STILL[id] !== undefined) return;
+      if (id === 'rtarium') { closeUp(hs[0], local, i === st.i ? P : null); return; }
       for (const h of hs) {
         // mirrored with the room: the staged turn and the spin run the other way
         h.rotation.y = Math.PI - (STANDS[id as keyof typeof STANDS] ? 0 : THREE.MathUtils.degToRad(TURN[id])) - spin * Math.PI + (i === st.i ? P.x * 0.12 : 0);
         h.rotation.x = i === st.i ? P.y * 0.04 : 0;
       }
     });
+    // Explore: push in on this station's product, ahead of the fade to its own view
+    const Z = zoom.current; Z.now += (Z.target - Z.now) * (1 - Math.exp(-dt * 3.4));
+    const hz = heroes.current[ORDER[st.i]];
+    if (Z.now > 1e-3 && hz) {
+      const k = Z.now * Z.now * (3 - 2 * Z.now);
+      tmp.c.set(0, 0, 0);
+      for (const h of hz) {
+        if (h.parent === live) { tmp.c.add(tmp.u.set(0, 0.7, 0).add(h.position)); continue; }      // bags and cans, each on its stand
+        const hd = h.parent!; tmp.c.add(tmp.u.set(0, ((hd.userData.height as number) || 1.4) * hd.scale.y * 0.5, 0).applyQuaternion(hd.quaternion).add(hd.position));
+      }
+      tmp.c.multiplyScalar(1 / hz.length);
+      tmp.f.subVectors(camera.position, tmp.c); const d = tmp.f.length(); tmp.f.normalize();
+      const near = ORDER[st.i] === 'rtarium' ? 1.7 : ORDER[st.i] === 'formwork' ? 4.2 : 2.6;
+      camera.position.copy(tmp.c).addScaledVector(tmp.f, THREE.MathUtils.lerp(d, Math.min(d, near), k));
+      tmp.m.lookAt(camera.position, tmp.c, THREE.Object3D.DEFAULT_UP); tmp.qz.setFromRotationMatrix(tmp.m);
+      camera.quaternion.slerp(tmp.qz, k * 0.85);
+    }
     const key = `${st.i}|${Math.round(st.u * 40)}`;
     if (key !== last.current) { last.current = key; onStation(st); }
   });
@@ -249,8 +337,9 @@ function Room({ time, onStation }: { time: React.MutableRefObject<{ target: numb
             mixBlur={0} mixStrength={2.6} mixContrast={1.1} depthScale={0} minDepthThreshold={0.4} maxDepthThreshold={1.3} mirror={1} />
         </mesh>
       )}
-      <Workers />
+      <Workers anchors={anchors} />
       <Cinema />
+      <pointLight ref={rtLight} color="#fff1dc" intensity={0} distance={7} decay={1.4} />
       {/* light for the live products only (the room is baked) */}
       <hemisphereLight args={['#ffffff', '#2b3238', 0.9]} />
       <directionalLight position={[-6, 9, -6]} intensity={2.4} color="#fff6e8" />
@@ -320,19 +409,22 @@ function Cinema() {
 type Fig = 'builder' | 'worker_mason' | 'worker_plaster' | 'worker_shutter';
 // station x = index * 13 m; the camera stands on the -z side, so +z is towards the screen. yaw: 0 faces the screen,
 // Math.PI faces the camera, +PI/2 faces +x
-const CREW: { fig: Fig; clip: string; station: number; x: number; z: number; yaw: number }[] = [
-  { fig: 'builder', clip: 'step_back_tablet', station: 0, x: -2.3, z: -0.4, yaw: Math.PI * 0.62 },       // H1: at the controls
-  { fig: 'worker_plaster', clip: 'pour_bag', station: 0, x: 2.0, z: -0.3, yaw: -Math.PI / 2 },           // H1: emptying a premix bag into the mixer
-  { fig: 'worker_shutter', clip: 'place_panel', station: 1, x: 1.9, z: 0.4, yaw: -Math.PI * 0.35 },       // JET: placing a panel
-  { fig: 'worker_plaster', clip: 'apply_plaster', station: 2, x: -2.0, z: 0.7, yaw: Math.PI * 0.1 },     // RTARIUM: trowelling a panel
-  { fig: 'builder', clip: 'idle_inspect', station: 2, x: 2.1, z: 0.0, yaw: -Math.PI * 0.6 },             // RTARIUM: inspecting the mesh
-  { fig: 'worker_plaster', clip: 'apply_plaster', station: 3, x: 2.0, z: 1.0, yaw: -Math.PI * 0.08 },    // Premix: finishing the wall
+// anchor: stands where a product says (ANCHOR_<key>, or made by the room), facing what they work on;
+// wall: works on a block wall of its own, built in front of them where the clip's trowel strokes land
+type Hand = { fig: Fig; clip: string; station: number; x: number; z: number; yaw: number; anchor?: string; wall?: boolean };
+const CREW: Hand[] = [
+  { fig: 'builder', clip: 'read_tablet', station: 0, x: -2.3, z: -0.6, yaw: Math.PI * 0.86 },           // H1: reading the batch on the tablet
+  { fig: 'worker_plaster', clip: 'pour_bag', station: 0, x: 0, z: 0, yaw: 0, anchor: 'h1_pour' },         // H1: on the step, a premix bag through the hopper grate
+  { fig: 'worker_shutter', clip: 'place_panel', station: 1, x: 0, z: 0, yaw: 0, anchor: 'jet' },          // JET: fitting the last panel of the wall
+  { fig: 'worker_plaster', clip: 'apply_plaster', station: 2, x: -2.0, z: 0.7, yaw: Math.PI * 0.1, wall: true },   // RTARIUM: plastering the wall
+  { fig: 'builder', clip: 'read_tablet', station: 2, x: 2.1, z: 0.0, yaw: -Math.PI * 0.6 },             // RTARIUM: checking the spec
+  { fig: 'worker_plaster', clip: 'apply_plaster', station: 3, x: 2.0, z: 1.0, yaw: -Math.PI * 0.08, wall: true },  // Premix: rendering the wall
   { fig: 'worker_mason', clip: 'mix_mortar', station: 3, x: -1.6, z: 0.9, yaw: -Math.PI * 0.45 },        // Premix: mixing mortar in a tub
   { fig: 'builder', clip: 'pour_can', station: 4, x: -3.3, z: -0.7, yaw: Math.PI / 2 },                    // Chemicals: dosing admixture into a bucket
 ];
 // which props belong to which clip (the rest are hidden): the exporter drops constant show/hide keys, so it's done here
 const PROPS_BY_CLIP: Record<string, string[]> = {
-  idle_inspect: ['tablet'], step_back_tablet: ['tablet'],
+  idle_inspect: ['tablet'], step_back_tablet: ['tablet'], read_tablet: ['tablet'],
   pour_can: ['admix_can', 'admix_stream', 'CTX_bucket'],
   apply_plaster: ['hawk', 'plaster_trowel', 'plaster_on_hawk', 'plaster_on_trowel'],
   pour_bag: ['premix_bag', 'premix_powder'],
@@ -349,7 +441,56 @@ const RECOLOUR: Record<string, string> = {
   brick_in_hand: '#9a958d', brick_placed: '#9a958d', ctx_brick_0: '#9a958d', ctx_brick_1: '#a19c94', ctx_brick_2: '#938e86',   // concrete blocks, not clay
 };
 
-function Workers() {
+/** a block wall in a worker's own space, its face where apply_plaster's float runs (0.46 m in front), half rendered */
+let blockTex: THREE.CanvasTexture | null = null;
+function plasterWall() {
+  if (!blockTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!;
+    x.fillStyle = '#7d7a74'; x.fillRect(0, 0, 256, 256);                       // mortar
+    for (let r = 0; r < 4; r++) for (let k = -1; k < 3; k++) {                 // 400 x 200 blocks, half-bond
+      const px = k * 128 + (r % 2 ? 64 : 0), py = r * 64;
+      x.fillStyle = `hsl(36, 5%, ${58 + ((r * 7 + k * 13) % 9)}%)`; x.fillRect(px + 2, py + 2, 124, 60);
+    }
+    blockTex = new THREE.CanvasTexture(c); blockTex.colorSpace = THREE.SRGBColorSpace; blockTex.wrapS = blockTex.wrapT = THREE.RepeatWrapping;
+  }
+  const W = 1.6, H = 2.3, T = 0.14, FACE = 0.46;
+  const g = new THREE.Group();
+  const tex = blockTex.clone(); tex.repeat.set(W / 0.8, H / 0.8); tex.needsUpdate = true;
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(W, H, T), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
+  wall.position.set(0.05, H / 2, FACE + T / 2); g.add(wall);
+  // the fresh render coat: the float works its right-hand edge
+  const coat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.012), new THREE.MeshStandardMaterial({ color: '#d9d4c9', roughness: 0.7 }));
+  coat.position.set(-0.32, 1.02, FACE - 0.004); g.add(coat);
+  return g;
+}
+
+/** H1: a steel step beside the machine, so a worker can tip a premix bag through the hopper grate (the clip's bag mouth
+ *  is 1.12 m up and 0.73 m in front of the feet); the anchor `h1_pour` is where they stand */
+function hopperStep(obj: THREE.Object3D, live: THREE.Group, anchors: Map<string, THREE.Object3D>) {
+  const hop = obj.getObjectByName('H1_hopper'); if (!hop) return;
+  const box = new THREE.Box3().setFromObject(hop); const c = box.getCenter(new THREE.Vector3());
+  const ax = new THREE.Vector3().setFromMatrixColumn(hop.matrixWorld, 2).setY(0).normalize();     // across the machine
+  // stand on the far side of the machine (the room's +z), facing the camera over the hopper, so the machine stays in view
+  const n = ax.z >= 0 ? ax : ax.clone().negate();
+  const deck = box.min.y + 0.1 - 1.12;
+  const yaw = Math.atan2(-n.x, -n.z);                                    // facing the hopper (a figure faces its +z)
+  const spot = new THREE.Vector3(c.x, 0, c.z).addScaledVector(n, 0.74);
+  const plate = new THREE.MeshStandardMaterial({ color: '#2b3035', roughness: 0.5, metalness: 0.6 });
+  const rail = new THREE.MeshStandardMaterial({ color: '#fcd301', roughness: 0.45, metalness: 0.2 });
+  const st = new THREE.Group(); st.position.copy(spot); st.rotation.y = yaw;
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); st.add(o); return o; };
+  add(new THREE.BoxGeometry(0.9, deck, 0.54), plate, 0, deck / 2, -0.09);                       // the deck, clear of the machine's side
+  add(new THREE.BoxGeometry(0.9, deck / 2, 0.3), plate, 0, deck / 4, -0.51);                    // a step up to it
+  for (const sx of [-0.43, 0.43]) {
+    for (const z of [-0.33, 0.15]) add(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 10), rail, sx, deck + 0.5, z);
+    add(new THREE.CylinderGeometry(0.02, 0.02, 0.52, 10).rotateX(Math.PI / 2), rail, sx, deck + 1.0, -0.09);
+  }
+  live.add(st);
+  const a = new THREE.Object3D(); a.position.set(spot.x, deck, spot.z); a.rotation.y = yaw; live.add(a);
+  anchors.set('h1_pour', a);
+}
+
+function Workers({ anchors }: { anchors: Map<string, THREE.Object3D> }) {
   const files = { builder: useGLTF('/models/humans/builder.glb', '/draco/'), worker_mason: useGLTF('/models/humans/worker_mason.glb', '/draco/'),
     worker_plaster: useGLTF('/models/humans/worker_plaster.glb', '/draco/'), worker_shutter: useGLTF('/models/humans/worker_shutter.glb', '/draco/') };
   const crew = useMemo(() => CREW.map((c, k) => {
@@ -361,6 +502,8 @@ function Workers() {
       const mat = m.material as THREE.MeshStandardMaterial;
       const tint = mat && RECOLOUR[mat.name];
       if (tint) { const n = mat.clone(); n.map = null; n.color = new THREE.Color(tint); m.material = n; }
+      // the tablet's screen lit, so from across the room it reads as a tablet held in both hands, not a dark slab
+      if (mat?.name === 'tablet_screen') { const n = mat.clone(); n.emissiveIntensity = 2.6; m.material = n; }
       // the dosing bucket: H1 yellow plastic, not a black hole on the floor
       let up: THREE.Object3D | null = o; while (up && up.name !== 'CTX_bucket') up = up.parent;
       if (up) m.material = new THREE.MeshStandardMaterial({ color: '#fcd301', roughness: 0.45 });
@@ -371,15 +514,31 @@ function Workers() {
     // mirrored with the room, and a step further from the product than staged
     const x = c.x + Math.sign(c.x) * 0.5;
     root.position.set(-(c.station * 13 + x), 0, c.z); root.rotation.y = -c.yaw;
+    if (c.wall) root.add(plasterWall());
+    if (c.anchor) root.visible = false;                         // until the product it works on has loaded
     const mixer = new THREE.AnimationMixer(root);
-    const clip = src.animations.find((a) => a.name === c.clip) ?? src.animations[0];
+    let clip = src.animations.find((a) => a.name === c.clip) ?? src.animations[0];
+    // read_tablet: the stretch of step_back_tablet where the tablet is up at the chest, screen tilted to the eyes, and
+    // the eyes scan it (1.85 to 2.9 s), played back and forth: both hands hold it where it can be read
+    const read = c.clip === 'read_tablet';
+    if (read) { const sb = src.animations.find((a) => a.name === 'step_back_tablet'); if (sb) clip = THREE.AnimationUtils.subclip(sb, 'read_tablet', 56, 87, 30); }
     let action: THREE.AnimationAction | null = null;
-    if (clip) { action = mixer.clipAction(clip); action.play(); action.time = (k * 0.73) % clip.duration; }
+    if (clip) {
+      action = mixer.clipAction(clip); if (read) action.setLoop(THREE.LoopPingPong, Infinity);
+      action.play(); action.time = (k * 0.73) % clip.duration;
+    }
     const pour = POURS[c.clip]; const flow = pour ? root.getObjectByName(pour[0]) ?? null : null;
-    return { root, mixer, action, pour, flow };
+    return { root, mixer, action, pour, flow, anchor: c.anchor };
   }), [files.builder, files.worker_mason, files.worker_plaster, files.worker_shutter]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const wq = useMemo(() => ({ q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, 'YXZ') }), []);
   useFrame((_, dt) => {
     for (const c of crew) {
+      const a = c.anchor ? anchors.get(c.anchor) : undefined;
+      if (a) {
+        // stand where the product says, upright, turned to face the work
+        a.getWorldPosition(c.root.position); a.getWorldQuaternion(wq.q); wq.e.setFromQuaternion(wq.q, 'YXZ');
+        c.root.rotation.set(0, wq.e.y, 0); c.root.visible = true;
+      }
       c.mixer.update(Math.min(dt, 0.05));
       if (c.flow && c.pour && c.action) { const t = c.action.time; c.flow.visible = t > c.pour[1] && t < c.pour[2]; }
     }
