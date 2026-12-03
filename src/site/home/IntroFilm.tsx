@@ -140,6 +140,7 @@ export function IntroFilm({ next }: { next: string }) {
     userPaused.current = true;
     videos.current.forEach((v) => v?.pause());
     partRef.current = k; setPart(k); setStarted(true); setPlaying(false); setEnded(true);
+    window.dispatchEvent(new Event('h1:intro-done'));
     const v = videos.current[k]; if (!v) return;
     const toEnd = () => { v.currentTime = Math.max(0, (v.duration || FILMS[k].duration) - 0.05); };
     if (v.readyState >= 1) toEnd(); else { v.preload = 'auto'; v.addEventListener('loadedmetadata', toEnd, { once: true }); v.load(); }
@@ -148,6 +149,7 @@ export function IntroFilm({ next }: { next: string }) {
     if (i !== partRef.current) return;
     if (i < FILMS.length - 1) { toPart(i + 1); return; }      // straight on into the next part
     setPlaying(false); setEnded(true);
+    window.dispatchEvent(new Event('h1:intro-done'));         // the showcase below may build now
     // hand on to the page, but only if the visitor is still watching the film
     const r = root.current?.getBoundingClientRect();
     if (r && r.top > -r.height * 0.4 && r.top < r.height * 0.4) window.setTimeout(() => moveOn(next), 900);

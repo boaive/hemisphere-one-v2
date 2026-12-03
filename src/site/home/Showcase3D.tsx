@@ -162,7 +162,11 @@ export default function Showcase3D({ id }: { id: string }) {
   const wrap = useRef<HTMLElement>(null);
   const time = useRef({ target: 0, now: 0 });
   const glow = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
+  const [inRange, setNear] = useState(false);
+  // (2026-12-03) the room is built only once the visitor heads for it (has scrolled a quarter of a screen) or the intro
+  // has finished or been skipped: building it (models, shaders) blocks the page for seconds and froze the intro film
+  const [armed, setArmed] = useState(false);
+  const near = inRange && armed;
   // (2026-12-03) the room renders only while it is on screen: mounted early (near) so it is ready, but idle while the
   // intro film plays above it, so the film never stutters
   const [live, setLive] = useState(false);
@@ -177,11 +181,14 @@ export default function Showcase3D({ id }: { id: string }) {
     const onScroll = () => {
       const el = wrap.current; if (!el) return;
       const r = el.getBoundingClientRect();
+      if (r.top < innerHeight * 0.75) setArmed(true);
       const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
       time.current.target = p * J_LAST;
     };
+    const arm = () => setArmed(true);
+    addEventListener('h1:intro-done', arm);
     onScroll(); addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll);
-    return () => { io.disconnect(); io2.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); };
+    return () => { io.disconnect(); io2.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); removeEventListener('h1:intro-done', arm); };
   }, []);
 
   // Explore, as a match cut: the product's own view opens over the room with the product drawn exactly where, as large
