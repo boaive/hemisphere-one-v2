@@ -184,6 +184,8 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .film { position: relative; height: 100svh; min-height: 540px; overflow: hidden; scroll-snap-align: start; background: var(--bg); color: #fff; }
 .film--light { background: #e6ecf0; color: var(--ink); }
 .film__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.film--intro .film__video { opacity: 0; transition: opacity 0.7s ease; }
+.film--intro .film__video.is-on { opacity: 1; }
 /* bottom only: the header sits on the picture with no band behind it (minimal header) */
 .film__scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(9, 13, 16, 0.62), rgba(9, 13, 16, 0) 45%); }
 .film--light .film__scrim { background: linear-gradient(to top, rgba(236, 241, 244, 0.72), rgba(236, 241, 244, 0) 46%), linear-gradient(to right, rgba(236, 241, 244, 0.62), rgba(236, 241, 244, 0) 42%); }
@@ -235,9 +237,11 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .film__line { position: relative; width: clamp(120px, 16vw, 220px); height: 1px; background: color-mix(in srgb, currentColor 24%, transparent); overflow: hidden; }
 .film__line i { position: absolute; inset: 0; background: currentColor; transform-origin: left; transform: scaleX(0); }
 /* the intro's three parts as one line in three stages: done parts full, the current part fills as it plays */
-.film__stages { display: flex; align-items: center; gap: 6px; }
-.film__stage { display: block; padding: 14px 0; cursor: pointer; background: none; border: 0; color: inherit; }
-.film__track { position: relative; display: block; width: clamp(56px, 6vw, 92px); height: 2px; border-radius: 2px; background: color-mix(in srgb, currentColor 26%, transparent); overflow: hidden; transition: background-color 0.25s; }
+.film__stages { display: flex; align-items: flex-start; gap: 10px; }
+.film__stage { display: grid; gap: 9px; padding: 12px 0 0; cursor: pointer; background: none; border: 0; color: inherit; text-align: left; }
+.film__stage-name { font-size: 10.5px; font-weight: 600; font-stretch: 84%; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; opacity: 0.5; transition: opacity 0.3s; }
+.film__stage.is-on .film__stage-name, .film__stage:hover .film__stage-name { opacity: 1; }
+.film__track { position: relative; display: block; width: clamp(120px, 15vw, 240px); height: 2px; border-radius: 2px; background: color-mix(in srgb, currentColor 26%, transparent); overflow: hidden; transition: background-color 0.25s; }
 .film__track i { position: absolute; inset: 0; background: currentColor; transform-origin: left; transform: scaleX(0); }
 .film__stage.is-done .film__track i { transform: scaleX(1); }
 .film__stage.is-on .film__track i { background: var(--y); }
@@ -428,13 +432,12 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .film--intro { transition: background-color 0.6s, color 0.6s; }
 .film--intro .film__scrim { transition: opacity 0.6s; }
 .film__idx { font-variant-numeric: tabular-nums; opacity: 0.7; margin-right: 2px; }
-.film__skip { position: absolute; z-index: 4; right: var(--g); bottom: calc(22px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 10px;
-  min-height: 46px; padding: 0 20px; border-radius: 999px; font-size: 13.5px; font-weight: 600; letter-spacing: 0.01em;
-  background: rgba(15, 26, 32, 0.72); color: #fff; border: 1px solid rgba(255, 255, 255, 0.28); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  transition: background-color 0.25s, color 0.25s, border-color 0.25s; }
-.film__skip svg { width: 13px; height: 13px; }
-.film__skip:hover, .film__skip:focus-visible { background: var(--y); color: var(--ink); border-color: var(--y); }
-.film--intro.is-ended .film__skip { background: var(--y); color: var(--ink); border-color: var(--y); }
+.film__skip { position: absolute; z-index: 4; right: var(--g); bottom: calc(30px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 2px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: inherit; background: none; border: 0; opacity: 0.72; transition: opacity 0.2s; }
+.film__skip svg { width: 12px; height: 12px; }
+.film__skip:hover, .film__skip:focus-visible { opacity: 1; }
+.film--intro.is-ended .film__skip { opacity: 1; color: var(--y); }
+.film--light.is-ended .film__skip { color: inherit; }
 .film__replay { min-height: 34px; padding: 0 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); }
 .film__replay:hover { border-color: currentColor; }
 .film__play { position: absolute; z-index: 4; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: 12px;
@@ -444,7 +447,8 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .film--intro .film__hud { bottom: calc(28px + env(safe-area-inset-bottom)); }
 @media (max-width: 760px) {
   /* phones: the skip control sits top-right under the header, clear of the copy in the lower third */
-  .film__skip { bottom: auto; top: calc(var(--hdr) + 2vh); min-height: 42px; padding: 0 16px; font-size: 13px; }
+  .film__stage-name { display: none; }
+  .film__track { width: clamp(56px, 22vw, 110px); }
   .film--intro .film__kicker { right: calc(var(--g) + 130px); }
   .film--intro .cue--upper { top: calc(var(--hdr) + 12vh); }
 }

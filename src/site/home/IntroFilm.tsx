@@ -3,18 +3,17 @@ import { FILMS, THEMES, type Cue } from '../content';
 import { Words, go } from './Sections';
 
 /**
- * The home intro, in three parts: each film (public/films/s1..s3) is its own full-screen section, with the story told
- * in type over the picture, timed to it, and tracking labels pinned to objects in the frame (anchors from the offline
- * renderer). A part plays when it comes on screen and pauses when it leaves; when it ends the page moves on to the next
- * part by itself (the last one hands on to `next` and offers Replay). "Skip intro" is always on screen, and the three
- * part marks jump between parts. With reduced motion nothing autoplays: the poster rests with a play button.
+ * The home intro: one full-screen section that plays the three films (public/films/s1..s3) back to back, as one
+ * continuous sequence. The story is told in type over the picture, timed to it, with tracking labels pinned to objects
+ * in the frame (anchors from the offline renderer). The three videos sit stacked; the next one is preloaded and
+ * cross-fades in when the current one ends. A line at the bottom names the three parts and shows progress (click a
+ * part to jump to it). It plays while on screen and pauses when it leaves; at the end it hands on to `next`.
+ * With reduced motion nothing autoplays: the poster rests with a play button.
  */
 type Anchors = { fps: number; frames: Record<string, Record<string, [number, number, number]>> };
 const IN = 0.7, OUT = 0.45;
 const ease = (u: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, u)), 3);
 const prefersReduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** the sections of the three parts */
-export const PART_IDS = ['story', 'story-2', 'story-3'];
 
 function pickVariant() {
   const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -24,18 +23,18 @@ function pickVariant() {
 /** move to a section and hand it keyboard focus */
 const moveOn = (to: string) => { const el = document.getElementById(to); if (!el) return; if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1'); go(to); el.focus({ preventScroll: true }); };
 
-export function IntroFilm({ part, next }: { part: number; next: string }) {
+export function IntroFilm({ next }: { next: string }) {
+  const [part, setPart] = useState(0);
   const film = FILMS[part];
-  const id = PART_IDS[part];
   const last = part === FILMS.length - 1;
-  const after = last ? next : PART_IDS[part + 1];
   // cues "until the end of the film" stay up to the last frame
   const cues = useMemo<Cue[]>(() => film.cues.map((c) => (c.to > 90 ? { ...c, to: 999 } : c)), [film]);
   const root = useRef<HTMLElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
+  const videos = useRef<(HTMLVideoElement | null)[]>([]);
   const cueEls = useRef<(HTMLElement | null)[]>([]);
   const bar = useRef<HTMLElement>(null);
-  const anchors = useRef<Anchors | null>(null);
+  const anchors = useRef<(Anchors | null)[]>([]);
+  const partRef = useRef(0); partRef.current = part;
   const [variant] = useState(pickVariant);
   const [reduced] = useState(prefersReduced);
   const [playing, setPlaying] = useState(false);
@@ -46,23 +45,33 @@ export function IntroFilm({ part, next }: { part: number; next: string }) {
   const portrait = variant === 'portrait';
   const pv = portrait ? '-portrait' : '';
   const theme = THEMES[film.id];
-  const BASE = `/films/${film.id}`;
+  const cur = () => videos.current[partRef.current];
 
   useEffect(() => {
-    fetch(`${BASE}${pv}-anchors.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { anchors.current = j; }).catch(() => {});
-  }, [pv, BASE]);
+    FILMS.forEach((f, i) => {
+      fetch(`/films/${f.id}${pv}-anchors.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { anchors.current[i] = j; }).catch(() => {});
+    });
+  }, [pv]);
 
   const play = useCallback(() => {
-    const v = video.current; if (!v) return;
+    const v = cur(); if (!v) return;
     userPaused.current = false;
     if (v.ended) v.currentTime = 0;
     v.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
   }, []);
 
-  // play when the part is on screen (not with reduced motion, unless the visitor started it); pause when it leaves
+  /** jump to a part: rewind it, stop the others, and play it */
+  const toPart = useCallback((i: number, autoplay = true) => {
+    videos.current.forEach((v, k) => { if (v && k !== i) v.pause(); });
+    const v = videos.current[i]; if (v) v.currentTime = 0;
+    partRef.current = i; setPart(i); setEnded(false);
+    if (autoplay) { setStarted(true); play(); }
+  }, [play]);
+
+  // play when the intro is on screen (not with reduced motion, unless the visitor started it); pause when it leaves
   useEffect(() => {
     const vis = new IntersectionObserver(([e]) => {
-      const v = video.current; if (!v) return;
+      const v = cur(); if (!v) return;
       if (e.intersectionRatio < 0.35) v.pause();
       else if (e.intersectionRatio > 0.6 && !userPaused.current && !v.ended && (started || !reduced) && v.paused) play();
     }, { threshold: [0, 0.35, 0.6, 1] });
@@ -70,18 +79,18 @@ export function IntroFilm({ part, next }: { part: number; next: string }) {
     return () => vis.disconnect();
   }, [reduced, play, started]);
 
-  // one rAF loop: cues, labels, progress and the chapter (which sets the light/dark treatment)
+  // one rAF loop: cues, labels and progress
   const paint = useCallback(() => {
-    const v = video.current, el = root.current;
+    const v = cur(), el = root.current;
     if (!v || !el) return;
-    const rest = (reduced && !started) || (v.paused && v.currentTime < 0.05);  // before playback: the title reads
+    const rest = partRef.current === 0 && ((reduced && !started) || (v.paused && v.currentTime < 0.05));  // before playback: the title reads
     const t = rest ? 1.4 : v.currentTime;
     if (bar.current) bar.current.style.transform = `scaleX(${Math.min(1, t / (v.duration || film.duration)).toFixed(4)})`;
     const rect = el.getBoundingClientRect();
     const vw = v.videoWidth || (portrait ? 720 : 1920), vh = v.videoHeight || (portrait ? 1280 : 1080);
     const sc = Math.max(rect.width / vw, rect.height / vh);
     const ox = (rect.width - vw * sc) / 2, oy = (rect.height - vh * sc) / 2;
-    const A = anchors.current;
+    const A = anchors.current[partRef.current];
     const f = A ? String(Math.min(Math.round(t * A.fps), Object.keys(A.frames).length - 1)) : null;
     cues.forEach((cue, i) => {
       const n = cueEls.current[i]; if (!n) return;
@@ -114,40 +123,43 @@ export function IntroFilm({ part, next }: { part: number; next: string }) {
   }, [paint]);
 
   const skip = () => {
-    const v = video.current;
+    const v = cur();
     if (v && !v.paused) { userPaused.current = true; v.pause(); }
     moveOn(next);
   };
-  const onEnded = () => {
+  const onEnded = (i: number) => {
+    if (i !== partRef.current) return;
+    if (i < FILMS.length - 1) { toPart(i + 1); return; }      // straight on into the next part
     setPlaying(false); setEnded(true);
-    // move on by itself, but only if the visitor is still watching the film
+    // hand on to the page, but only if the visitor is still watching the film
     const r = root.current?.getBoundingClientRect();
-    if (r && r.top > -r.height * 0.4 && r.top < r.height * 0.4) window.setTimeout(() => moveOn(after), last ? 900 : 500);
+    if (r && r.top > -r.height * 0.4 && r.top < r.height * 0.4) window.setTimeout(() => moveOn(next), 900);
   };
   const toggle = () => {
-    const v = video.current; if (!v) return;
+    const v = cur(); if (!v) return;
     if (v.paused || v.ended) { setStarted(true); play(); } else { userPaused.current = true; v.pause(); }
   };
-  const replay = () => { const v = video.current; if (!v) return; v.currentTime = 0; setEnded(false); setStarted(true); play(); };
+  const replay = () => toPart(0);
 
   const label = playing ? 'Pause film' : ended ? 'Replay film' : 'Play film';
   const showBigPlay = !playing && !ended && !started && (reduced || blocked);
   return (
-    <section ref={root} id={id} className={`film film--intro film--${theme} ${playing ? 'is-playing' : ''} ${ended ? 'is-ended' : ''}`} data-theme={theme} aria-label={`The intro film, part ${part + 1} of ${FILMS.length}: ${film.chapter}`}>
-      <video
-        ref={video} className="film__video" muted playsInline disablePictureInPicture preload="auto"
-        poster={`${BASE}${pv}-poster.webp`} aria-hidden="true" tabIndex={-1}
-        onPlay={() => { setPlaying(true); setEnded(false); setStarted(true); }} onPause={() => setPlaying(false)} onEnded={onEnded}
-      >
-        <source src={`${BASE}-${portrait ? 'portrait' : variant}.mp4`} type="video/mp4" />
-      </video>
+    <section ref={root} id="story" className={`film film--intro film--${theme} ${playing ? 'is-playing' : ''} ${ended ? 'is-ended' : ''}`} data-theme={theme} aria-label={`The intro film, part ${part + 1} of ${FILMS.length}: ${film.chapter}`}>
+      {FILMS.map((f, i) => (
+        <video
+          key={f.id} ref={(n) => { videos.current[i] = n; }} className={`film__video ${i === part ? 'is-on' : ''}`} muted playsInline disablePictureInPicture
+          preload={i <= part + 1 ? 'auto' : 'metadata'} poster={i === 0 ? `/films/${f.id}${pv}-poster.webp` : undefined} aria-hidden="true" tabIndex={-1}
+          onPlay={() => { if (i === partRef.current) { setPlaying(true); setEnded(false); setStarted(true); } }}
+          onPause={() => { if (i === partRef.current) setPlaying(false); }} onEnded={() => onEnded(i)}
+        >
+          <source src={`/films/${f.id}-${portrait ? 'portrait' : variant}.mp4`} type="video/mp4" />
+        </video>
+      ))}
       <div className="film__scrim" aria-hidden="true" />
 
-      <div className="film__cues">
+      <div className="film__cues" key={part}>
         {cues.map((c, i) => <CueEl key={i} cue={c} first={part === 0 && i === 0} refEl={(n) => (cueEls.current[i] = n)} />)}
       </div>
-
-      <p className="film__kicker"><span className="film__idx">{film.index}</span>{film.chapter}</p>
 
       {showBigPlay && (
         <button className="film__play" onClick={toggle}>
@@ -165,16 +177,16 @@ export function IntroFilm({ part, next }: { part: number; next: string }) {
         <nav className="film__stages" aria-label="Intro film parts">
           {FILMS.map((f, i) => (
             <button key={f.id} className={`film__stage ${i < part ? 'is-done' : i === part ? 'is-on' : ''}`} aria-current={i === part ? 'step' : undefined}
-              onClick={() => moveOn(PART_IDS[i])} aria-label={`Part ${i + 1}: ${f.chapter}`} title={f.chapter}>
+              onClick={() => toPart(i)} aria-label={`Part ${i + 1}: ${f.chapter}`}>
               <span className="film__track" aria-hidden="true"><i ref={i === part ? bar : undefined} /></span>
+              <span className="film__stage-name" aria-hidden="true">{f.chapter}</span>
             </button>
           ))}
         </nav>
-        {ended && <button className="film__replay" onClick={replay}>Replay</button>}
       </div>
 
       <button className="film__skip" onClick={skip}>
-        {ended && last ? 'Continue' : 'Skip intro'}
+        {ended && last ? 'Continue' : 'Skip'}
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3.5 9 8l-5 4.5M10.5 3.5v9" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
       </button>
     </section>

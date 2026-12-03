@@ -46,7 +46,7 @@ export function Home() {
       <Header theme={theme} />
       <Rail theme={theme} at={at} />
       <main>
-        {[0, 1, 2].map((p) => <IntroFilm key={p} part={p} next="showcase" />)}
+        <IntroFilm next="showcase" />
         <Suspense fallback={<div id="showcase" style={{ minHeight: '100svh', background: '#120e0c' }} />}>
           {live3d ? <Showcase3D id="showcase" /> : <Showcase id="showcase" />}
         </Suspense>
