@@ -6,6 +6,7 @@
  * finish and colour (previewed in the controls, since a plan cannot show a wall's face) and a floor (build/block.ts).
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import Safe from './Safe';
 import {
   FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blockedDoors, blocks, planChecks, cellRooms, doorSpecOf, segSides, DOOR_TYPES, WIN_STYLES, WIN_W, colourHex, crampedRooms, fitBox, furnishPlan, gridOf, MIN_ROOM,
   isOuter, snapOf, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, type PlanId, type Run,
@@ -412,11 +413,13 @@ export default function BlockEditor() {
         {notice && <p className="blk__notice" role="status">{notice}<button onClick={() => blocks.dismiss()} aria-label="Dismiss">×</button></p>}
         {view === '3d' && (
           <div className={`blk__3dwrap ${ready3d ? '' : 'is-starting'}`} aria-hidden={!ready3d || undefined}>
+            <Safe what="3D view" onClose={() => setView('2d')}>
             <Suspense fallback={<div className="blk__3dwait">Building the 3D view…</div>}>
               <Block3D t={plan} b={b} cut={cut} tool={tool} usable={(k) => hitAt.has(k) && usableSeg(k)} onSeg={(k, s) => { const h = hitAt.get(k); if (h) onSeg(h.id, s); }} onRoom={onRoom}
                 selWall={part?.segs ?? []} selRoom={selRoom} dragging={() => drag.current !== null} furnished={stepUI === 'furniture'}
                 walk={walk} walkInput={walkInput} onReady={() => { setReady3d(true); setLoading3d(false); }} />
             </Suspense>
+            </Safe>
             <div className="blk__3dtools">
               <button className={`blk__walkbtn ${walk ? 'is-on' : ''}`} onClick={() => setWalk((w) => !w)} aria-pressed={walk}>
                 {walk ? 'Stop walking' : 'Walk through'}

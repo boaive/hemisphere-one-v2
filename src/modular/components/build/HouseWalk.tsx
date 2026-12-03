@@ -4,7 +4,7 @@
  * Same controls as the planner's walk (walk.tsx).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useBlocks, gridOf, roomsOf } from '../../build/block';
 import { CELL, STOREY, baseOf, cells, doorFaces, doorSpot, floorName, placeOf, type WallFace } from '../../build/model';
@@ -17,12 +17,20 @@ import { Walker, type Blocker, type WalkStart } from './walk';
 
 const SLAB = 0.2;
 
+/** after a few drawn frames the house is on screen: the loading note can go */
+function Drawn({ onDrawn }: { onDrawn: () => void }) {
+  const n = useRef(0);
+  useFrame(() => { if (++n.current === 3) onDrawn(); });
+  return null;
+}
+
 export default function HouseWalk({ state, onClose }: { state: BuildState; onClose: () => void }) {
   const blocks = useBlocks((s) => s);
   const units = state.units;
   const base = baseOf(state.foundation);
   const floors = units.length ? Math.max(...units.map((u) => u.y)) + 1 : 1;
   const [floor, setFloor] = useState(0);
+  const [drawn, setDrawn] = useState(false);
   const input = useRef<WalkInput>({ x: 0, y: 0 });
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); onClose(); } };
@@ -102,7 +110,9 @@ export default function HouseWalk({ state, onClose }: { state: BuildState; onClo
           );
         })}
         <Walker blockers={blockers} start={start} bounds={bounds} input={input} floorY={base + floor * STOREY} />
+        <Drawn onDrawn={() => setDrawn(true)} />
       </Canvas>
+      {!drawn && <div className="hwalk__wait"><p className="blk__loading3d" role="status"><span className="blk__spin" aria-hidden="true" />Building your house in 3D. This can take a few seconds…</p></div>}
       <div className="hwalk__bar">
         <strong>Walk through your house</strong>
         {floors > 1 && (

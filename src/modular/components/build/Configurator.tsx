@@ -23,6 +23,7 @@ import { CELL, check, describe, floorName, totals, type Piece } from '../../buil
 import { blocks as planner, useBlocks } from '../../build/block';
 import type { ShellType } from '../../data/build';
 import DesignThumb from './DesignThumb';
+import Safe from './Safe';
 import OrderSheet from './OrderSheet';
 import { estimate, formatPrice, quantities } from '../../build/price';
 import { loadRates, ratesVersion, useRates } from '../../build/rates';
@@ -626,9 +627,11 @@ export default function Configurator() {
     <div className={`cfg${full ? ' is-full' : ''}`} ref={root}>
       {ordering && <OrderSheet state={state} price={price} onClose={() => setOrdering(false)} onRequest={(m) => { setOrdering(false); quote(m); }} />}
       {walking && (
-        <Suspense fallback={<div className="hwalk hwalk--wait">Building your house…</div>}>
-          <HouseWalk state={state} onClose={() => setWalking(false)} />
-        </Suspense>
+        <Safe what="walk-through" className="hwalk" onClose={() => setWalking(false)}>
+          <Suspense fallback={<div className="hwalk hwalk--wait"><p className="blk__loading3d" role="status"><span className="blk__spin" aria-hidden="true" />Building your house in 3D. This can take a few seconds…</p></div>}>
+            <HouseWalk state={state} onClose={() => setWalking(false)} />
+          </Suspense>
+        </Safe>
       )}
       <div className="cfg__main">
         <div
