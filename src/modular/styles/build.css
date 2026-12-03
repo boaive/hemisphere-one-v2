@@ -1528,19 +1528,28 @@ html.is-cfg-full {
 .blk__note--warn { color: #8a3b12; }
 .blk__label-sm small { text-transform: none; letter-spacing: 0; font-weight: 500; }
 
-/* ---------------------------------------------------------------- the side panel in the page: compact, scrolling beside the plan */
+/* ---------------------------------------------------------------- the side panel in the page: compact, as tall as the plan card, scrolling */
+/* contain: size keeps the panel from setting the row's height, so the row is the plan card's height and the panel
+   stretches to exactly that: both cards end on the same line */
+.blk:not(.blk--full) .blk__stage { align-self: start; }
 .blk:not(.blk--full) .blk__side {
-  position: sticky; top: 88px; align-self: start; max-height: calc(100vh - 104px); overflow-y: auto; overscroll-behavior: contain;
-  padding: 18px; gap: 10px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+  align-self: stretch; contain: size; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px 14px 18px 18px; gap: 10px; scrollbar-gutter: stable;
 }
-.blk__side::-webkit-scrollbar { width: 6px; } .blk__side::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+/* a slim bar inside the card's rounded corners, no arrows */
+.blk__side::-webkit-scrollbar { width: 10px; }
+.blk__side::-webkit-scrollbar-button { display: none; height: 0; }
+.blk__side::-webkit-scrollbar-track { background: transparent; margin: 22px 0; }
+.blk__side::-webkit-scrollbar-thumb { background: rgba(31, 39, 44, 0.18); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+.blk__side::-webkit-scrollbar-thumb:hover { background-color: rgba(31, 39, 44, 0.32); }
+@supports not selector(::-webkit-scrollbar) { .blk__side { scrollbar-width: thin; scrollbar-color: rgba(31, 39, 44, 0.25) transparent; } }
 .blk:not(.blk--full) .blk__side .blk__finishes { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
 .blk:not(.blk--full) .blk__side .blk__finishes img { height: 36px; }
 .blk:not(.blk--full) .blk__side .blk__finishes button { font-size: 11px; padding: 4px 4px 6px; gap: 4px; }
 .blk:not(.blk--full) .blk__side .blk__chips button { padding: 6px 11px; font-size: 13px; }
 .blk:not(.blk--full) .blk__side .blk__rooms button { padding: 7px 10px; font-size: 13px; }
 .blk:not(.blk--full) .blk__side .blk__h { font-size: 17px; }
-@media (max-width: 900px) { .blk:not(.blk--full) .blk__side { position: static; max-height: none; overflow: visible; } }
+@media (max-width: 900px) { .blk:not(.blk--full) .blk__side { contain: none; overflow: visible; } }
 
 /* the first-visit guide */
 .blk__guide { position: absolute; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(20, 28, 24, 0.42); backdrop-filter: blur(2px); border-radius: 18px; padding: 16px; }

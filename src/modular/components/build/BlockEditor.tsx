@@ -20,7 +20,7 @@ import { BED_SIZES, EXTRAS, FURN_STYLES, KIND_NAME, SOFA_SIZES, TABLE_SIZES, doo
 const Block3D = lazy(() => import('./Block3D'));
 
 type Paper = 'mat' | 'green' | 'blue';
-const PAPERS: { id: Paper; name: string }[] = [{ id: 'mat', name: 'Green grid' }, { id: 'green', name: 'Green grid paper' }, { id: 'blue', name: 'Blue grid paper' }];
+const PAPERS: { id: Paper; name: string }[] = [{ id: 'mat', name: 'Green grid' }, { id: 'green', name: 'Light green grid paper' }, { id: 'blue', name: 'Blue grid paper' }];
 type Tool = 'select' | 'wall' | 'door' | 'window' | 'room' | 'view';
 /** the planner goes step by step: walls first, then doors and windows, then each room's finishes, then furniture */
 type Step = 'walls' | 'openings' | 'rooms' | 'furniture';
