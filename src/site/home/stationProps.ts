@@ -14,7 +14,7 @@ const mesh = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) =
 function h1() {
   const g = new THREE.Group();
   const timber = std('#8a6a45', 0.85), white = std('#f1efe9', 0.78), band = std('#f4c20d', 0.6);
-  const pallet = new THREE.Group(); pallet.position.set(X(0, -3.0), 0, -0.15); pallet.rotation.y = 0.18; g.add(pallet);
+  const pallet = new THREE.Group(); pallet.position.set(X(0, -4.1), 0, -0.15); pallet.rotation.y = 0.18; g.add(pallet);
   for (const z of [-0.36, 0, 0.36]) pallet.add(mesh(new THREE.BoxGeometry(1.0, 0.09, 0.1), timber, 0, 0.045, z));
   for (const x of [-0.44, 0, 0.44]) pallet.add(mesh(new THREE.BoxGeometry(0.1, 0.035, 0.84), timber, x, 0.107, 0));
   const bag = bagGeo(0.44, 0.7, 0.13);
@@ -26,7 +26,7 @@ function h1() {
   // the hose, coiled on the floor
   const hose = std('#1d1f21', 0.7);
   for (let k = 0; k < 5; k++) {
-    const t = mesh(new THREE.TorusGeometry(0.4 - (k % 2) * 0.02, 0.036, 10, 48), hose, X(0, 2.2), 0.036 + k * 0.068, -1.25);
+    const t = mesh(new THREE.TorusGeometry(0.4 - (k % 2) * 0.02, 0.036, 10, 48), hose, X(0, 3.5), 0.036 + k * 0.068, -1.1);
     t.rotation.x = Math.PI / 2; g.add(t);
   }
   return g;
@@ -35,18 +35,18 @@ function h1() {
 /** JET: the site, to the side of the formwork on show: the room being shuttered, its worker fitting the last panel */
 function jet() {
   const g = new THREE.Group();
-  const h = jetHouse(); h.position.set(X(1, 3.4), 0, 1.3); h.rotation.y = -0.4; g.add(h);
+  const h = jetHouse(); h.position.set(X(1, 4.5), 0, 1.3); h.rotation.y = -0.4; g.add(h);
   // the screen's right: what comes off the job. A struck wall, smooth concrete with the panel grid printed in its face,
   // and beside it the next delivery of panels, stacked flat on a pallet
   const concrete = std('#b9b6ae', 0.9), joint = std('#9a978f', 0.9), timber = std('#8a6a45', 0.85);
   const plastic = new THREE.MeshPhysicalMaterial({ color: '#3fb535', roughness: 0.45, clearcoat: 0.25, clearcoatRoughness: 0.45 });
-  const wall = new THREE.Group(); wall.position.set(X(1, -3.9), 0, 1.0); wall.rotation.y = 0.5; g.add(wall);
+  const wall = new THREE.Group(); wall.position.set(X(1, -5.2), 0, 1.0); wall.rotation.y = 0.5; g.add(wall);
   const W = 1.8, H = 1.8, T = 0.2;
   wall.add(mesh(new THREE.BoxGeometry(W, H, T), concrete, 0, H / 2, 0));
   for (let y = 0.6; y < H; y += 0.6) wall.add(mesh(new THREE.BoxGeometry(W + 0.002, 0.008, T + 0.002), joint, 0, y, 0));   // panel joints
   for (let x = -W / 2 + 0.6; x < W / 2; x += 0.6) wall.add(mesh(new THREE.BoxGeometry(0.008, H + 0.002, T + 0.002), joint, x, H / 2, 0));
   wall.add(mesh(new THREE.BoxGeometry(W + 0.3, 0.12, T + 0.3), joint, 0, 0.06, 0));                                      // its footing
-  const pallet = new THREE.Group(); pallet.position.set(X(1, -2.3), 0, -0.4); pallet.rotation.y = -0.25; g.add(pallet);
+  const pallet = new THREE.Group(); pallet.position.set(X(1, -3.3), 0, -0.9); pallet.rotation.y = -0.25; g.add(pallet);
   for (const z of [-0.5, 0, 0.5]) pallet.add(mesh(new THREE.BoxGeometry(1.3, 0.09, 0.1), timber, 0, 0.045, z));
   for (const x of [-0.58, 0, 0.58]) pallet.add(mesh(new THREE.BoxGeometry(0.1, 0.035, 1.1), timber, x, 0.107, 0));
   const pg = panelGeo(1.2, 0.9);
@@ -127,7 +127,7 @@ function chemicals() {
     ring.rotation.x = Math.PI / 2; ring.position.set(X(4, 0), 0.01, 0.1); g.add(ring);
   }
   // the glass case on its column, lit from its foot, a concrete core inside
-  const v = new THREE.Group(); v.position.set(X(4, 2.25), 0, 1.2); g.add(v);
+  const v = new THREE.Group(); v.position.set(X(4, 3.6), 0, 1.0); g.add(v);
   v.add(mesh(new THREE.BoxGeometry(0.5, 1.15, 0.5), stone, 0, 0.575, 0));
   v.add(mesh(new THREE.BoxGeometry(0.54, 0.03, 0.54), gold, 0, 1.165, 0));
   v.add(mesh(new THREE.BoxGeometry(0.4, 0.012, 0.4), glow, 0, 1.186, 0));
@@ -173,7 +173,7 @@ function h1Frame() {
       const b2 = b.clone(); b2.position.x = -0.14; p.add(b2);
     }
   }
-  inlay(g, X(0, 0), 0.6, 6.6, 3.2, plate, yellow);
+  inlay(g, X(0, 0), 0.4, 9.6, 3.4, plate, yellow);
   return g;
 }
 
@@ -182,18 +182,8 @@ function jetFrame() {
   const g = new THREE.Group();
   const plastic = new THREE.MeshPhysicalMaterial({ color: '#3fb535', roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
   const concrete = std('#cfccc4', 0.7), green = light('#5fe04f', 0.9), plate = std('#bdb9b0', 0.6);
-  const pg = panelGeo(0.6, 0.6, 0.08);
-  for (const [side, n] of [[-1, 6]] as const) {   // the screen's right only: its left is the room being shuttered
-    const t = new THREE.Group(); t.position.set(X(1, side * 3.95), 0, 5.05); t.rotation.y = side * 0.12; g.add(t);
-    t.add(mesh(new THREE.BoxGeometry(0.8, 0.14, 0.8), concrete, 0, 0.07, 0));
-    for (let k = 0; k < n; k++) for (const [dx, dz, ry] of [[0, -0.3, 0], [0, 0.3, Math.PI], [-0.3, 0, -Math.PI / 2], [0.3, 0, Math.PI / 2]] as const) {
-      const p = new THREE.Mesh(pg, plastic); p.position.set(dx, 0.14 + 0.3 + k * 0.6, dz); p.rotation.y = ry; t.add(p);
-    }
-    const top = 0.14 + n * 0.6;
-    t.add(mesh(new THREE.BoxGeometry(0.8, 0.16, 0.8), concrete, 0, top + 0.08, 0));
-    t.add(mesh(new THREE.BoxGeometry(0.66, 0.012, 0.66), green, 0, top + 0.166, 0));
-  }
-  inlay(g, X(1, 0), 0.4, 5.6, 2.8, plate, green);
+  // (2026-12-03) no panel tower: the widened screens fill the back, and the tower crowded the struck wall
+  inlay(g, X(1, 0), 0.2, 9.4, 3.2, plate, green);
   return g;
 }
 
@@ -202,15 +192,7 @@ function rtariumFrame() {
   const g = new THREE.Group();
   const basalt = std('#23272a', 0.5, 0.2), bronze = new THREE.MeshStandardMaterial({ color: '#b08a5a', metalness: 1, roughness: 0.32, emissive: '#2a1a08', emissiveIntensity: 0.5 });
   const glow = light('#e8b878', 0.85), plate = std('#2b3034', 0.5, 0.3);
-  for (const [side, H] of [[-1, 3.7], [1, 3.2]] as const) {
-    const s = new THREE.Group(); s.position.set(X(2, side * 5.6), 0, 3.9); s.rotation.y = side * 0.4; g.add(s);
-    const W = 0.9, T = 0.22;
-    s.add(mesh(new THREE.BoxGeometry(W, H, T), basalt, 0, H / 2, 0));
-    // the mesh: a bronze grid in the face to the room
-    for (let y = 0.3; y < H - 0.1; y += 0.3) s.add(mesh(new THREE.BoxGeometry(W - 0.16, 0.012, 0.01), bronze, 0, y, -T / 2 - 0.004));
-    for (let x = -W / 2 + 0.08; x <= W / 2 - 0.08 + 1e-6; x += (W - 0.16) / 4) s.add(mesh(new THREE.BoxGeometry(0.012, H - 0.3, 0.01), bronze, x, H / 2, -T / 2 - 0.004));
-    s.add(mesh(new THREE.BoxGeometry(0.02, H - 0.2, 0.02), glow, -side * (W / 2 + 0.012), H / 2, -T / 2));
-  }
+  // (2026-12-03) the basalt slabs behind read as black blocks crowding the panels: only the inlay stays
   inlay(g, X(2, 0), 0.1, 10.2, 3.4, plate, bronze);
   return g;
 }
@@ -221,7 +203,7 @@ function premixFrame() {
   const concrete = new THREE.MeshPhysicalMaterial({ color: '#cbc6bc', roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.5 });
   const yellow = light('#fcd301'), plate = std('#d4cfc4', 0.5);
   for (const [side, H] of [[-1, 3.6], [1, 3.0]] as const) {
-    const cx = X(3, side * 1.75);
+    const cx = X(3, side * 2.7);
     g.add(mesh(new THREE.CylinderGeometry(0.34, 0.38, H, 64), concrete, cx, H / 2, 5.0));
     g.add(mesh(new THREE.CylinderGeometry(0.345, 0.345, 0.06, 64), yellow, cx, H - 0.25, 5.0));
   }

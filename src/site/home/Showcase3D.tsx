@@ -87,7 +87,19 @@ const HEIGHT: Partial<Record<Id, number>> = { rtarium: 1.9 };
 const STANDS = { premix: [0.75, -0.75], admix: [0.66, -0.66] };
 // the accessory sets (SET_<id>: tables, tools, samples) are pushed this far further out from their product, so the
 // product stands clear on its own
-const SET_SPREAD = 1.1;
+/**
+ * (2026-12-03) Each station's own room: the floor's sheen, the wall low down and the haze take its product's colour
+ * (H1 amber, JET green, RTARIUM bronze, Premix stone, Chemicals gold), cross-fading through each turn.
+ */
+const THEME: Record<Id, { floor: string; wall: string; fog: string }> = {
+  h1: { floor: '#f2d98a', wall: '#4a3c14', fog: '#15120a' },
+  formwork: { floor: '#b9e6a8', wall: '#1d4a26', fog: '#0a140c' },
+  rtarium: { floor: '#e6cdb4', wall: '#4a3626', fog: '#130e0a' },
+  premix: { floor: '#ece6da', wall: '#3e3a33', fog: '#11100e' },
+  admix: { floor: '#f0dca6', wall: '#463818', fog: '#14110a' },
+};
+const SET_SPREAD = 1.7;
+const FILM_WIDEN: Partial<Record<Id, number>> = { formwork: 1.75 };                                        // (2026-12-03) wider: the room has space either side
 const TURN: Record<Id, number> = { h1: -32, formwork: -24, rtarium: -24, premix: -18, admix: -20 };   // as staged in Blender
 
 /** where we are on the journey: the station, its local progress through the hold (0..1; beyond it while turning) */
@@ -216,7 +228,7 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
   const drum = useMemo(() => {
     const g = new THREE.CylinderGeometry(26, 26, 11, 128, 8, true); g.translate(0, 5.5, 0);
     const P = g.attributes.position, col = new Float32Array(P.count * 3);
-    const low = new THREE.Color('#252c32'), high = new THREE.Color('#07090b'), c = new THREE.Color();
+    const low = new THREE.Color('#ffffff'), high = new THREE.Color('#1a1a1a'), c = new THREE.Color();   // tinted by the station's wall colour
     for (let i = 0; i < P.count; i++) c.copy(low).lerp(high, THREE.MathUtils.smoothstep(P.getY(i), 0.5, 8)).toArray(col, i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
@@ -232,6 +244,8 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
       Object.assign(v, { src: `/home/screens/${id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous' });
       const tex = new THREE.VideoTexture(v); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; unmirror(tex);
       const pic = still ? unmirror(still.clone()) : null;
+      const w = FILM_WIDEN[id as Id];
+      if (w) for (const t of [tex, pic]) if (t) { t.repeat.y = 1 / w; t.offset.y = (1 - 1 / w) / 2; }
       const mat = new THREE.MeshBasicMaterial({ map: pic, toneMapped: false, color: new THREE.Color(0.8, 0.8, 0.8), side: THREE.DoubleSide, fog: false });
       v.addEventListener('canplay', () => { mat.map = tex; mat.needsUpdate = true; }, { once: true });
       v.play().catch(() => {});
@@ -285,6 +299,14 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
         const k = Math.min(1, (SCREEN_TOP - box.min.y) / Math.max(0.01, box.max.y - box.min.y));
         const pin = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
         for (const o of parts) { o.scale.multiplyScalar(k); o.position.sub(pin).multiplyScalar(k).add(pin); }
+        // (2026-12-03) JET's two portrait screens read small in the room: each is widened about its own middle, its
+        // film cropped top and bottom to match (FILM_WIDEN), so the picture keeps its shape
+        const wide = FILM_WIDEN[id];
+        if (wide) for (const o of parts) {
+          const g = (o as THREE.Mesh).geometry; if (!g) continue; o.updateMatrix();
+          const b = g.boundingBox!.clone().applyMatrix4(o.matrix); const cx = (b.min.x + b.max.x) / 2;
+          o.scale.x *= wide; o.position.x = cx + (o.position.x - cx) * wide;
+        }
       }
     });
     return () => {
@@ -411,6 +433,10 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
     return () => { measure.current = null; };
   }, [camera, size, measure, time]);
   const cam3 = useMemo(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), m: new THREE.Matrix4(), up: new THREE.Vector3(0, 1, 0) }), []);
+  const drumMat = useRef<THREE.MeshBasicMaterial>(null);
+  const floorMat = useRef<THREE.MeshStandardMaterial & { color: THREE.Color }>(null) as React.MutableRefObject<any>;
+  const themes = useMemo(() => ORDER.map((id) => ({ floor: new THREE.Color(THEME[id].floor), wall: new THREE.Color(THEME[id].wall), fog: new THREE.Color(THEME[id].fog) })), []);
+  const tc = useMemo(() => new THREE.Color(), []);
   useFrame((_, dt) => {
     const T = time.current;
     T.now += (T.target - T.now) * (1 - Math.exp(-dt * 5.5));          // the ~1 s glide after scrolling stops
@@ -423,6 +449,14 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
       const v = k === c % n ? c : k === (c + 1) % n ? c + 1 : -1;
       r.outer.visible = v >= 0; if (v >= 0) setPlace(r, v % 2);
     });
+    // the room takes the colours of the station in front, cross-fading through the turn to the next
+    {
+      const a = themes[c % n], b = themes[(c + 1) % n], f = THREE.MathUtils.smoothstep(J - c, 0.31, 0.69);
+      if (floorMat.current) floorMat.current.color.copy(a.floor).lerp(b.floor, f);
+      if (drumMat.current) drumMat.current.color.copy(a.wall).lerp(b.wall, f);
+      const fog = camera.parent && (camera.parent as THREE.Scene).fog;
+      if (fog) (fog as THREE.Fog).color.copy(tc.copy(a.fog).lerp(b.fog, f));
+    }
     const P = ptr.current; P.x += (P.tx - P.x) * (1 - Math.exp(-dt * 3)); P.y += (P.ty - P.y) * (1 - Math.exp(-dt * 3));
     camera.position.copy(cam3.pos);
     cam3.m.lookAt(cam3.pos, cam3.look, cam3.up); camera.quaternion.setFromRotationMatrix(cam3.m);
@@ -457,12 +491,12 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
     <>
       {rings.map((r, i) => <primitive key={i} object={r.outer} />)}
       <primitive object={live} />
-      <mesh geometry={drum}><meshBasicMaterial vertexColors side={THREE.BackSide} /></mesh>
+      <mesh geometry={drum}><meshBasicMaterial ref={drumMat} vertexColors side={THREE.BackSide} /></mesh>
       <mesh position-y={11} rotation-x={Math.PI / 2}><circleGeometry args={[26, 96]} /><meshBasicMaterial color="#060809" side={THREE.DoubleSide} /></mesh>
       {(
         <mesh geometry={floorGeo} position-y={0.001} rotation-x={-Math.PI / 2}>
           {/* polished gradient floor: the products and screens mirror in it */}
-          <MeshReflectorMaterial vertexColors color="#ffffff" roughness={0.14} metalness={0.35} envMapIntensity={0.06} blur={[0, 0]} resolution={1024}
+          <MeshReflectorMaterial ref={floorMat} vertexColors color="#ffffff" roughness={0.14} metalness={0.35} envMapIntensity={0.06} blur={[0, 0]} resolution={1024}
             mixBlur={0} mixStrength={2.6} mixContrast={1.1} depthScale={0} minDepthThreshold={0.4} maxDepthThreshold={1.3} mirror={1} />
         </mesh>
       )}
@@ -563,10 +597,11 @@ const CREW: Hand[] = [
   { fig: 'builder', clip: 'read_tablet', station: 0, x: -2.3, z: -0.6, yaw: Math.PI * 0.86, watch: 'h1_pour' },  // H1: tablet in hand, watching over the man pouring at the hopper
   { fig: 'worker_plaster', clip: 'pour_bag', station: 0, x: 0, z: 0, yaw: 0, anchor: 'h1_pour' },         // H1: on the step, a premix bag through the hopper grate
   { fig: 'worker_shutter', clip: 'place_panel', station: 1, x: 0, z: 0, yaw: 0, anchor: 'jet' },          // JET: fitting the last panel of the wall
+  { fig: 'builder', clip: 'read_tablet', station: 1, x: 1.5, z: -2.1, yaw: -Math.PI * 0.62, watch: 'jet' },   // JET: the site engineer, watching the panel go in
   { fig: 'builder', clip: 'read_tablet', station: 2, x: 5.1, z: -0.7, yaw: -Math.PI * 0.75 },           // RTARIUM: checking the spec, beside the facade unit
-  { fig: 'worker_plaster', clip: 'apply_plaster', station: 3, x: 2.0, z: 1.0, yaw: -Math.PI * 0.08, wall: true },  // Premix: rendering the wall
-  { fig: 'worker_mason', clip: 'mix_mortar', station: 3, x: -1.6, z: 0.9, yaw: -Math.PI * 0.45 },        // Premix: mixing mortar in a tub
-  { fig: 'builder', clip: 'pour_can', station: 4, x: -3.3, z: -0.7, yaw: Math.PI / 2 },                    // Chemicals: dosing admixture into a bucket
+  { fig: 'worker_plaster', clip: 'apply_plaster', station: 3, x: 3.1, z: 1.0, yaw: -Math.PI * 0.08, wall: true },  // Premix: rendering the wall
+  { fig: 'worker_mason', clip: 'mix_mortar', station: 3, x: -2.6, z: 0.4, yaw: -Math.PI * 0.45 },        // Premix: mixing mortar in a tub
+  { fig: 'builder', clip: 'pour_can', station: 4, x: -4.4, z: -0.7, yaw: Math.PI / 2 },                    // Chemicals: dosing admixture into a bucket
 ];
 // which props belong to which clip (the rest are hidden): the exporter drops constant show/hide keys, so it's done here
 const PROPS_BY_CLIP: Record<string, string[]> = {
