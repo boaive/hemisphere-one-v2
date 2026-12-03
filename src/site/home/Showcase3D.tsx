@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { SERVICES } from '../content';
 import { navigate } from '../sitemap';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { machine, jetHouse, rtarium, premix, admix } from '../three/models';
-import ShowcaseDetail from './ShowcaseDetail';
+import { machine, formwork, rtarium, premix, admix } from '../three/models';
+import ShowcaseDetail, { type From } from './ShowcaseDetail';
+import { stationProps } from './stationProps';
 
 /**
  * The live product showcase (docs/SHOWCASE_3D.md): one baked gallery room (tools/stage/gallery.py ->
@@ -24,17 +25,16 @@ const START = 0.8;                                             // begin once the
 const HOLDS: [number, number][] = [[31, 121], [166, 256], [301, 391], [436, 526], [571, 661]];
 const SCROLL_PER_SECOND = 720;                                 // ≈ 3,000 px of scroll per station, as measured
 const SHOW = ORDER.map((id) => SERVICES.find((s) => s.id === id)!);
-const MAKE: Record<Id, () => THREE.Object3D | Promise<THREE.Object3D>> = { h1: machine, formwork: jetHouse, rtarium, premix, admix };
-// built in real metres (not scaled to the staged height): the JET room the worker is shuttering
-const REAL = new Set<Id>(['formwork']);
+/** the product as it stands at its station (the detail view builds the same, so the cut between them matches) */
+const MAKE: Record<Id, () => Promise<THREE.Object3D>> = {
+  h1: async () => machine(), formwork: async () => formwork(), premix: async () => premix(), admix: async () => admix(),
+  rtarium: async () => { const o = await rtarium(); o.children[0].rotation.set(-Math.PI / 2, 0, 0); return o; },   // the mesh stands up
+};
 // products a worker works on stand still (no turn on their own axis, no pointer turn), so the work lands on them:
 // the world yaw they keep
-const STILL: Partial<Record<Id, number>> = { h1: Math.PI + THREE.MathUtils.degToRad(32), formwork: -0.78 };
-// RTARIUM: the mesh itself is the product, so it comes forward to a close-up, held in the middle of the screen while
-// the room moves behind it (as the reference holds its watch)
-const CLOSE = { d: 4.2, scale: 1.0 };
-const smooth = (x: number, a: number, b: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-export type ShowId = Id;
+const STILL: Partial<Record<Id, number>> = { h1: Math.PI + THREE.MathUtils.degToRad(32) };
+// staged heights overridden: the RTARIUM mesh is the station's centre piece, large on its plinth
+const HEIGHT: Partial<Record<Id, number>> = { rtarium: 1.9 };
 // bags and cans stand each on their own stand (x offsets from the station's marker, as built in tools/stage/stage.py)
 const STANDS = { premix: [0.75, -0.75], admix: [0.66, -0.66] };
 // the accessory sets (SET_<id>: tables, tools, samples) are pushed this far further out from their product, so the
@@ -71,36 +71,32 @@ export default function Showcase3D({ id }: { id: string }) {
     return () => { io.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); };
   }, []);
 
-  // Explore: the camera pushes in on the product and the room fades to paper, then the product's own view opens over
-  // it, in the same page (deep link #/explore/<id>; back, Esc or X return to the same point in the journey)
-  const zoom = useRef({ target: 0, now: 0 });
-  const [veil, setVeil] = useState(false);
-  const [detail, setDetail] = useState<Id | null>(null);
-  const timer = useRef(0);
-  const open = (id: Id, push = true) => {
-    clearTimeout(timer.current);
-    zoom.current.target = 1; setVeil(true);
-    timer.current = window.setTimeout(() => setDetail(id), 820);
-    if (push) history.pushState({ explore: id }, '', `#/explore/${id}`);
+  // Explore, as a match cut: the product's own view opens over the room with the product drawn exactly where, as large
+  // as and turned as it stands in the room; the room dissolves to paper around it and the product glides to the
+  // middle. Closing plays it back. Deep link #/explore/<id>; back, Esc or X return to the same point in the journey.
+  const measure = useRef<(() => From | null) | null>(null);
+  const [detail, setDetail] = useState<{ id: Id; from: From | null } | null>(null);
+  const open = (id: Id) => {
+    setDetail({ id, from: measure.current?.() ?? null });
+    history.pushState({ explore: id }, '', `#/explore/${id}`);
   };
   const close = (pop = false) => {
-    clearTimeout(timer.current);
-    setDetail(null); setVeil(false); zoom.current.target = 0;
+    setDetail(null);
     if (!pop && location.hash.startsWith('#/explore/')) history.back();
   };
   useEffect(() => {
     const fromHash = () => {
       const m = /^#\/explore\/(\w+)/.exec(location.hash);
       const id = m && (ORDER as readonly string[]).includes(m[1]) ? (m[1] as Id) : null;
-      if (id) { zoom.current = { target: 1, now: 1 }; setVeil(true); setDetail(id); } else if (zoom.current.target) close(true);
+      setDetail((d) => (id ? (d?.id === id ? d : { id, from: null }) : null));
     };
     fromHash();
     addEventListener('popstate', fromHash);
-    return () => { removeEventListener('popstate', fromHash); clearTimeout(timer.current); };
-  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+    return () => removeEventListener('popstate', fromHash);
+  }, []);
 
   const s = SHOW[at.i];
-  const vis = (at.u > -0.25 && at.u < 1.08) && !veil;            // the station's words show through its hold
+  const vis = (at.u > -0.25 && at.u < 1.08) && !detail;          // the station's words show through its hold
   const go = (e: React.MouseEvent) => { e.preventDefault(); open(ORDER[at.i]); };
   return (
     <section ref={wrap} id={id} className="show3d" data-theme="dark" style={{ height: `calc(${Math.round(total)}px + 100svh)` }} aria-label="Product showcase">
@@ -111,12 +107,11 @@ export default function Showcase3D({ id }: { id: string }) {
             <color attach="background" args={['#070b0e']} />
             <fog attach="fog" args={['#0b1217', 16, 46]} />
             <Suspense fallback={null}>
-              <Room time={time} zoom={zoom} onStation={setAt} />
+              <Room time={time} measure={measure} onStation={setAt} />
             </Suspense>
           </Canvas>
         )}
         <div className="show__scrim" aria-hidden="true" />
-        <div className={`show3d__veil ${veil ? 'is-on' : ''}`} aria-hidden="true" />
         <div className={`show3d__copy ${vis ? 'is-on' : ''}`} aria-live="polite">
           <div className="show__head">
             <p className="show__kicker"><span>{String(at.i + 1).padStart(2, '0')} / {String(SHOW.length).padStart(2, '0')}</span>{s.family}</p>
@@ -130,7 +125,7 @@ export default function Showcase3D({ id }: { id: string }) {
           </div>
         </div>
       </div>
-      {detail && <ShowcaseDetail service={SHOW[ORDER.indexOf(detail)]} index={ORDER.indexOf(detail)} total={ORDER.length} make={MAKE[detail]} onClose={() => close()} onOpenPage={(href) => { close(true); history.replaceState(null, '', location.pathname); navigate(href); }} />}
+      {detail && <ShowcaseDetail key={detail.id} service={SHOW[ORDER.indexOf(detail.id)]} index={ORDER.indexOf(detail.id)} total={ORDER.length} make={MAKE[detail.id]} from={detail.from} onClose={() => close()} onOpenPage={(href) => { close(true); history.replaceState(null, '', location.pathname); navigate(href); }} />}
     </section>
   );
 }
@@ -139,10 +134,9 @@ export default function Showcase3D({ id }: { id: string }) {
 function unmirror(t: THREE.Texture) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; t.needsUpdate = true; return t; }
 
 type Ease = React.MutableRefObject<{ target: number; now: number }>;
-function Room({ time, zoom, onStation }: { time: Ease; zoom: Ease; onStation: (s: { i: number; u: number }) => void }) {
+function Room({ time, measure, onStation }: { time: Ease; measure: React.MutableRefObject<(() => From | null) | null>; onStation: (s: { i: number; u: number }) => void }) {
   // where the workers stand to work on a product (named ANCHOR_<key> in the product, or made here)
   const anchors = useMemo(() => new Map<string, THREE.Object3D>(), []);
-  const rtLight = useRef<THREE.PointLight>(null);
   const { scene, animations } = useGLTF('/home/showcase/showcase.glb', '/draco/');
   const { camera, size } = useThree();
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
@@ -206,8 +200,9 @@ function Room({ time, zoom, onStation }: { time: Ease; zoom: Ease; onStation: (s
       const d = o.userData.x0 - hero.position.x;
       o.position.x = o.userData.x0 + Math.sign(d || 1) * SET_SPREAD;
     });
-    // the JET station shows the formwork at work on site instead of the staged cast wall and slab
-    const castWall = scene.getObjectByName('SET_formwork'); if (castWall) castWall.visible = false;
+    // stations whose staged set is replaced by live props (stationProps.ts): the JET cast wall and slab, the H1 hose and
+    // pallet (one mesh, so the pallet couldn't move clear of the machine), RTARIUM's panels and boulders
+    for (const n of ['SET_formwork', 'SET_h1', 'SET_rtarium']) { const o = scene.getObjectByName(n); if (o) o.visible = false; }
     // the room is mirrored left to right, so the journey travels to the right as you scroll
     scene.scale.x = -1;
     if (animations[0]) mixer.clipAction(animations[0]).play();
@@ -217,6 +212,8 @@ function Room({ time, zoom, onStation }: { time: Ease; zoom: Ease; onStation: (s
   // the live products, standing at their markers (scaled to the staged height); bags and cans each on their own stand
   useEffect(() => {
     let alive = true;
+    const props = stationProps(); live.add(props); props.updateMatrixWorld(true);
+    props.traverse((o) => { if (o.name.startsWith('ANCHOR_')) anchors.set(o.name.slice(7), o); });
     ORDER.forEach(async (id) => {
       const mark = scene.getObjectByName(`HERO_${id}`); if (!mark) return;
       const obj = await MAKE[id]();
@@ -234,11 +231,10 @@ function Room({ time, zoom, onStation }: { time: Ease; zoom: Ease; onStation: (s
         });
         heroes.current[id] = pivots; return;
       }
-      if (id === 'rtarium') { const g = obj.children[0]; g.rotation.set(-Math.PI / 2, 0, 0); }   // the mesh stands up, as on its stage
       const pivot = new THREE.Group(); pivot.add(obj);
       obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj); const sz = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
-      const k = REAL.has(id) ? 1 : ((mark.userData.height as number) || 1.6) / Math.max(0.001, sz.y);
+      const k = (HEIGHT[id] ?? ((mark.userData.height as number) || 1.6)) / Math.max(0.001, sz.y);
       obj.position.set(-c.x, -box.min.y, -c.z); pivot.scale.setScalar(k);
       const holder = new THREE.Group(); holder.add(pivot); holder.position.set(-mark.position.x, mark.position.y, mark.position.z);
       holder.userData.height = sz.y * k;
@@ -259,23 +255,23 @@ function Room({ time, zoom, onStation }: { time: Ease; zoom: Ease; onStation: (s
 
   const q = useMemo(() => new THREE.Quaternion(), []);
   const e = useMemo(() => new THREE.Euler(0, 0, 0, 'YXZ'), []);
-  const tmp = useMemo(() => ({ f: new THREE.Vector3(), u: new THREE.Vector3(), r: new THREE.Vector3(), c: new THREE.Vector3(), q0: new THREE.Quaternion(), m: new THREE.Matrix4(), qz: new THREE.Quaternion() }), []);
-  // RTARIUM: from its stand to a close-up held in the middle of the screen across its hold, turning on its own axis
-  const closeUp = (pivot: THREE.Object3D, local: number, p: { x: number; y: number } | null) => {
-    const holder = pivot.parent!; const h = (holder.userData.height as number) || 1.4;
-    if (!holder.userData.home) holder.userData.home = holder.position.clone();
-    const w = smooth(local, -0.5, -0.05) * (1 - smooth(local, 1.0, 1.45));
-    camera.getWorldDirection(tmp.f); tmp.u.set(0, 1, 0).applyQuaternion(camera.quaternion); tmp.r.set(1, 0, 0).applyQuaternion(camera.quaternion);
-    const s = 1 + (CLOSE.scale - 1) * w;
-    tmp.c.copy(camera.position).addScaledVector(tmp.f, CLOSE.d).addScaledVector(tmp.u, -h * s / 2 - 0.05);
-    holder.position.lerpVectors(holder.userData.home as THREE.Vector3, tmp.c, w);
-    holder.quaternion.slerpQuaternions(tmp.q0, camera.quaternion, w);
-    holder.scale.setScalar(s);
-    pivot.rotation.y = (THREE.MathUtils.clamp(local, -0.4, 1.4) - 0.5) * 1.1 + (p ? p.x * 0.3 : 0);
-    pivot.rotation.x = p ? p.y * 0.12 : 0;
-    const L = rtLight.current;
-    if (L) { L.intensity = 9 * w; L.position.copy(tmp.c).addScaledVector(tmp.u, h * 1.1).addScaledVector(tmp.r, -1.3).addScaledVector(tmp.f, -0.9); }
-  };
+  // for Explore's match cut: where the current product stands on screen (px), how tall, and how it is turned to the camera
+  useEffect(() => {
+    measure.current = () => {
+      const hs = heroes.current[ORDER[stationAt(time.current.now).i]]; if (!hs) return null;
+      const box = new THREE.Box3(); hs.forEach((h) => box.expandByObject(h));
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; const v = new THREE.Vector3();
+      for (let k = 0; k < 8; k++) {
+        v.set(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).project(camera);
+        const px = (v.x + 1) / 2 * size.width, py = (1 - v.y) / 2 * size.height;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      const qh = hs[0].getWorldQuaternion(new THREE.Quaternion());
+      const d = camera.getWorldDirection(new THREE.Vector3());
+      return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, h: y1 - y0, yaw: new THREE.Euler().setFromQuaternion(qh, 'YXZ').y - Math.atan2(-d.x, -d.z) };
+    };
+    return () => { measure.current = null; };
+  }, [camera, size, measure, time]);
   useFrame((_, dt) => {
     const T = time.current;
     T.now += (T.target - T.now) * (1 - Math.exp(-dt * 5.5));          // the ~1 s glide after scrolling stops
@@ -298,30 +294,14 @@ function Room({ time, zoom, onStation }: { time: Ease; zoom: Ease; onStation: (s
       const local = (T.now * FPS - HOLDS[i][0]) / (HOLDS[i][1] - HOLDS[i][0]);
       const spin = THREE.MathUtils.clamp(local, -0.4, 1.4) - 0.5;
       if (STILL[id] !== undefined) return;
-      if (id === 'rtarium') { closeUp(hs[0], local, i === st.i ? P : null); return; }
+      // the mesh: a gentle turn either way across the hold, its face always towards the camera, never edge-on
+      if (id === 'rtarium') { hs[0].rotation.y = spin * 0.9 + (i === st.i ? P.x * 0.15 : 0); hs[0].rotation.x = i === st.i ? P.y * 0.04 : 0; return; }
       for (const h of hs) {
         // mirrored with the room: the staged turn and the spin run the other way
         h.rotation.y = Math.PI - (STANDS[id as keyof typeof STANDS] ? 0 : THREE.MathUtils.degToRad(TURN[id])) - spin * Math.PI + (i === st.i ? P.x * 0.12 : 0);
         h.rotation.x = i === st.i ? P.y * 0.04 : 0;
       }
     });
-    // Explore: push in on this station's product, ahead of the fade to its own view
-    const Z = zoom.current; Z.now += (Z.target - Z.now) * (1 - Math.exp(-dt * 3.4));
-    const hz = heroes.current[ORDER[st.i]];
-    if (Z.now > 1e-3 && hz) {
-      const k = Z.now * Z.now * (3 - 2 * Z.now);
-      tmp.c.set(0, 0, 0);
-      for (const h of hz) {
-        if (h.parent === live) { tmp.c.add(tmp.u.set(0, 0.7, 0).add(h.position)); continue; }      // bags and cans, each on its stand
-        const hd = h.parent!; tmp.c.add(tmp.u.set(0, ((hd.userData.height as number) || 1.4) * hd.scale.y * 0.5, 0).applyQuaternion(hd.quaternion).add(hd.position));
-      }
-      tmp.c.multiplyScalar(1 / hz.length);
-      tmp.f.subVectors(camera.position, tmp.c); const d = tmp.f.length(); tmp.f.normalize();
-      const near = ORDER[st.i] === 'rtarium' ? 1.7 : ORDER[st.i] === 'formwork' ? 4.2 : 2.6;
-      camera.position.copy(tmp.c).addScaledVector(tmp.f, THREE.MathUtils.lerp(d, Math.min(d, near), k));
-      tmp.m.lookAt(camera.position, tmp.c, THREE.Object3D.DEFAULT_UP); tmp.qz.setFromRotationMatrix(tmp.m);
-      camera.quaternion.slerp(tmp.qz, k * 0.85);
-    }
     const key = `${st.i}|${Math.round(st.u * 40)}`;
     if (key !== last.current) { last.current = key; onStation(st); }
   });
@@ -338,9 +318,7 @@ function Room({ time, zoom, onStation }: { time: Ease; zoom: Ease; onStation: (s
         </mesh>
       )}
       <Workers anchors={anchors} />
-      <Cinema />
-      <pointLight ref={rtLight} color="#fff1dc" intensity={0} distance={7} decay={1.4} />
-      {/* light for the live products only (the room is baked) */}
+      <Cinema />      {/* light for the live products only (the room is baked) */}
       <hemisphereLight args={['#ffffff', '#2b3238', 0.9]} />
       <directionalLight position={[-6, 9, -6]} intensity={2.4} color="#fff6e8" />
       <directionalLight position={[6, 4, 6]} intensity={0.9} color="#dbe6f0" />
@@ -416,8 +394,7 @@ const CREW: Hand[] = [
   { fig: 'builder', clip: 'read_tablet', station: 0, x: -2.3, z: -0.6, yaw: Math.PI * 0.86 },           // H1: reading the batch on the tablet
   { fig: 'worker_plaster', clip: 'pour_bag', station: 0, x: 0, z: 0, yaw: 0, anchor: 'h1_pour' },         // H1: on the step, a premix bag through the hopper grate
   { fig: 'worker_shutter', clip: 'place_panel', station: 1, x: 0, z: 0, yaw: 0, anchor: 'jet' },          // JET: fitting the last panel of the wall
-  { fig: 'worker_plaster', clip: 'apply_plaster', station: 2, x: -2.0, z: 0.7, yaw: Math.PI * 0.1, wall: true },   // RTARIUM: plastering the wall
-  { fig: 'builder', clip: 'read_tablet', station: 2, x: 2.1, z: 0.0, yaw: -Math.PI * 0.6 },             // RTARIUM: checking the spec
+  { fig: 'builder', clip: 'read_tablet', station: 2, x: 2.9, z: -0.5, yaw: -Math.PI * 0.75 },           // RTARIUM: checking the spec, beside the facade unit
   { fig: 'worker_plaster', clip: 'apply_plaster', station: 3, x: 2.0, z: 1.0, yaw: -Math.PI * 0.08, wall: true },  // Premix: rendering the wall
   { fig: 'worker_mason', clip: 'mix_mortar', station: 3, x: -1.6, z: 0.9, yaw: -Math.PI * 0.45 },        // Premix: mixing mortar in a tub
   { fig: 'builder', clip: 'pour_can', station: 4, x: -3.3, z: -0.7, yaw: Math.PI / 2 },                    // Chemicals: dosing admixture into a bucket
