@@ -14,42 +14,23 @@ import {
   type BlockLayout, type Item, type PlanId, type Run,
 } from '../../build/block';
 import { FINISH_M, drawFinish } from './finishes';
+import { FLOOR_M, drawFloor } from './floors';
 
 const DOOR_H = 2.1, SILL = 0.9, HEAD = 2.1;
 const T_OUT = 0.2, T_IN = 0.1;
 const EXTERIOR = { finish: 'plaster', hex: '#e9e7e1' };
 const CAP = '#2b3136';
 
-// ---------------------------------------------------------------- floor textures (drawn once)
-function canvasTex(draw: (x: CanvasRenderingContext2D, s: number) => void) {
-  const s = 512; const c = document.createElement('canvas'); c.width = c.height = s;
-  draw(c.getContext('2d')!, s);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+// ---------------------------------------------------------------- floor textures (drawn once, shared with the plan)
+const TEX_M = FLOOR_M;   // metres one texture covers
+const floorTex = new Map<string, THREE.Texture>();
+function floorTexture(id: string) {
+  let t = floorTex.get(id);
+  if (!t) {
+    const c = document.createElement('canvas'); c.width = c.height = 1024; drawFloor(c.getContext('2d')!, 1024, id);
+    t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; floorTex.set(id, t);
+  }
   return t;
-}
-const TEX_M = 1.8;   // metres one texture covers
-function floorTextures() {
-  return {
-    wood: canvasTex((x, s) => {
-      const rows = 9, rh = s / rows;
-      for (let r = 0; r < rows; r++) {
-        x.fillStyle = r % 2 ? '#c4935a' : '#cd9e64'; x.fillRect(0, r * rh, s, rh);
-        x.strokeStyle = '#a77a45'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, r * rh); x.lineTo(s, r * rh); x.stroke();
-        const off = (r * 173) % s; x.beginPath(); x.moveTo(off, r * rh); x.lineTo(off, (r + 1) * rh); x.stroke();
-        x.strokeStyle = 'rgba(120,80,40,0.18)'; x.lineWidth = 1;
-        for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(0, r * rh + 8 + k * 11); x.bezierCurveTo(s * 0.3, r * rh + 4 + k * 11, s * 0.7, r * rh + 14 + k * 11, s, r * rh + 7 + k * 11); x.stroke(); }
-      }
-    }),
-    tile: canvasTex((x, s) => {
-      x.fillStyle = '#f3f1ec'; x.fillRect(0, 0, s, s);
-      const n = 6, g = s / n; x.strokeStyle = '#c9c3b8'; x.lineWidth = 3;
-      for (let k = 0; k <= n; k++) { x.beginPath(); x.moveTo(k * g, 0); x.lineTo(k * g, s); x.stroke(); x.beginPath(); x.moveTo(0, k * g); x.lineTo(s, k * g); x.stroke(); }
-    }),
-    concrete: canvasTex((x, s) => {
-      x.fillStyle = '#bcb8b0'; x.fillRect(0, 0, s, s);
-      for (let k = 0; k < 900; k++) { x.fillStyle = `rgba(90,85,78,${Math.random() * 0.18})`; x.fillRect(Math.random() * s, Math.random() * s, 2, 2); }
-    }),
-  } as Record<string, THREE.Texture>;
 }
 
 /** furniture as simple solids, after the plan's pieces */
@@ -252,7 +233,6 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
   const { L, D, step, nx, nz } = gridOf(t, b);
   const H = cut ? 1.5 : 2.7;
   const span = Math.max(L, D);
-  const tex = useMemo(floorTextures, []);
   const rooms = useMemo(() => roomsOf(t, b), [t, b]);
   const pieces = useMemo(() => wallPieces(t, b, H), [t, b, H]);
   const items = useMemo(() => (furnished ? furnishPlan(t, b, rooms) : []), [furnished, t, b, rooms]);
@@ -289,7 +269,7 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
       {rooms.map((r) => (
         <group key={r.key} onClick={(e) => { if (tool === 'room' && !dragging()) { e.stopPropagation(); onRoom(r.key); } }}>
           {r.cells.map(([cx, cz]) => {
-            const map = tex[r.meta.floor] ?? tex.wood;
+            const map = floorTexture(r.meta.floor);
             const m = map.clone(); m.needsUpdate = true; m.repeat.set(step / TEX_M, step / TEX_M); m.offset.set((cx * step) / TEX_M, (cz * step) / TEX_M);
             return (
               <mesh key={`${cx},${cz}`} position={[(cx + 0.5) * step - L / 2, 0.005, (cz + 0.5) * step - D / 2]} rotation-x={-Math.PI / 2} receiveShadow>

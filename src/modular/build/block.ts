@@ -68,8 +68,12 @@ export const WALL_FINISHES = [
   { id: 'stone', name: 'Stone cladding' },
 ] as const;
 export const FLOORS = [
-  { id: 'wood', name: 'Wood' },
-  { id: 'tile', name: 'Tile' },
+  { id: 'wood', name: 'Wood planks' },
+  { id: 'herringbone', name: 'Herringbone' },
+  { id: 'tile', name: 'Porcelain tile' },
+  { id: 'mosaic', name: 'Mosaic' },
+  { id: 'marble', name: 'Marble' },
+  { id: 'terrazzo', name: 'Terrazzo' },
   { id: 'concrete', name: 'Polished concrete' },
 ] as const;
 

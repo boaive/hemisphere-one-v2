@@ -1480,8 +1480,8 @@ html.is-cfg-full {
 .blk__plan--mat .blk__door line, .blk__plan--mat .blk__door path { stroke: #f2f7f2; }
 .blk__plan--mat .blk__dim line { stroke: rgba(242, 247, 242, 0.75); }
 .blk__plan--mat .blk__dim text, .blk__plan--mat .blk__chain text, .blk__plan--mat .blk__dim .blk__frontlabel { fill: #eaf3ec; }
-.blk__plan--mat .blk__label text { fill: #ffffff; stroke: rgba(22, 58, 38, 0.85); }
-.blk__plan--mat .blk__label .blk__area { fill: #d6eadb; }
+.blk__plan--mat .blk__label text { fill: #16241b; stroke: rgba(255, 255, 255, 0.92); stroke-width: 0.06px; }
+.blk__plan--mat .blk__label .blk__area { fill: #2c3a31; }
 .blk__plan--mat .blk__win text { fill: #eaf3ec; }
 .blk__plan--mat .blk__dim--live line { stroke: #fcd301; }
 .blk__plan--mat .blk__dim--live text { fill: #fcd301; }

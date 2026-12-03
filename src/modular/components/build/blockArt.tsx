@@ -2,29 +2,20 @@
  * The block plan's drawing, after the client's reference plans: timber, tile and concrete floors as patterns, and
  * furniture drawn from above (green bedding, timber sofa, grey counters, white sanitaryware). Sizes are metres.
  */
-import type { Item } from '../../build/block';
+import { FLOORS, type Item } from '../../build/block';
+import { FLOOR_M, floorURL } from './floors';
 
-/** floor patterns, one per finish; a room fills its cells with url(#flr-<id>) */
+/** floor patterns, one per finish, drawn from the same picture as the 3D floor (lightened, to keep the plan quiet);
+ * a room fills its cells with url(#flr-<id>) */
 export function FloorPatterns() {
   return (
     <defs>
-      <pattern id="flr-wood" width="0.9" height="0.2" patternUnits="userSpaceOnUse">
-        <rect width="0.9" height="0.2" fill="#ecdfca" />
-        <rect y="0.1" width="0.9" height="0.1" fill="#e7d8c0" />
-        <line x1="0" y1="0" x2="0.9" y2="0" stroke="#d8c4a3" strokeWidth="0.008" />
-        <line x1="0" y1="0.1" x2="0.9" y2="0.1" stroke="#d8c4a3" strokeWidth="0.008" />
-        <line x1="0.3" y1="0" x2="0.3" y2="0.1" stroke="#d8c4a3" strokeWidth="0.008" />
-        <line x1="0.72" y1="0.1" x2="0.72" y2="0.2" stroke="#d8c4a3" strokeWidth="0.008" />
-        <path d="M0.05 0.05 Q0.2 0.035 0.28 0.055 M0.4 0.15 Q0.55 0.135 0.66 0.155" stroke="#e0cfb2" strokeWidth="0.006" fill="none" />
-      </pattern>
-      <pattern id="flr-tile" width="0.4" height="0.4" patternUnits="userSpaceOnUse">
-        <rect width="0.4" height="0.4" fill="#f7f6f2" />
-        <path d="M0 0 H0.4 M0 0 V0.4" stroke="#e2ded5" strokeWidth="0.012" />
-      </pattern>
-      <pattern id="flr-concrete" width="0.6" height="0.6" patternUnits="userSpaceOnUse">
-        <rect width="0.6" height="0.6" fill="#e6e4df" />
-        {[[0.1, 0.12], [0.42, 0.08], [0.25, 0.4], [0.5, 0.48], [0.08, 0.5], [0.36, 0.26]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={0.012} fill="#d4d1ca" />)}
-      </pattern>
+      {FLOORS.map((f) => (
+        <pattern key={f.id} id={`flr-${f.id}`} width={FLOOR_M} height={FLOOR_M} patternUnits="userSpaceOnUse">
+          <rect width={FLOOR_M} height={FLOOR_M} fill="#fbfaf6" />
+          <image href={floorURL(f.id)} width={FLOOR_M} height={FLOOR_M} opacity={0.55} preserveAspectRatio="none" />
+        </pattern>
+      ))}
     </defs>
   );
 }

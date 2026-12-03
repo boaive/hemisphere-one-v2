@@ -12,6 +12,7 @@ import {
 } from '../../build/block';
 import { FloorPatterns, Piece } from './blockArt';
 import { finishURL } from './finishes';
+import { floorURL } from './floors';
 
 // the 3D view (three.js) loads only when it is opened
 const Block3D = lazy(() => import('./Block3D'));
@@ -474,8 +475,12 @@ export default function BlockEditor() {
               ))}
             </div>
             <p className="blk__label-sm">Floor</p>
-            <div className="blk__chips">
-              {FLOORS.map((f) => <button key={f.id} className={room.meta.floor === f.id ? 'is-on' : ''} onClick={() => blocks.setRoom(plan, room.key, { floor: f.id })}>{f.name}</button>)}
+            <div className="blk__finishes">
+              {FLOORS.map((f) => (
+                <button key={f.id} className={room.meta.floor === f.id ? 'is-on' : ''} aria-pressed={room.meta.floor === f.id} onClick={() => blocks.setRoom(plan, room.key, { floor: f.id })}>
+                  <img src={floorURL(f.id, 120)} alt="" /><span>{f.name}</span>
+                </button>
+              ))}
             </div>
           </div>
         ) : <p className="blk__note">{{
