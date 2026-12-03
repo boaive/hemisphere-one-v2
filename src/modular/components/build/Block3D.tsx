@@ -5,7 +5,7 @@
  * Drag the empty floor to orbit, scroll to zoom.
  */
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
@@ -221,6 +221,15 @@ export interface Block3DProps {
   selWall: string[]; selRoom: string | null; dragging: () => boolean; furnished: boolean;
   /** walking through it at eye height, with the stick's input on touch screens */
   walk?: boolean; walkInput?: MutableRefObject<WalkInput>;
+  /** called once the view has drawn a few frames, so the page can swap the 2D plan for it */
+  onReady?: () => void;
+}
+
+/** tells the page the 3D view is on screen: after a few drawn frames, when the shaders are compiled */
+function Ready({ onReady }: { onReady?: () => void }) {
+  const n = useRef(0);
+  useFrame(() => { if (++n.current === 3) onReady?.(); });
+  return null;
 }
 
 /** a room's name, area and size, drawn onto a transparent plane that lies on its floor, reading from the front */
@@ -279,6 +288,7 @@ export default function Block3D(props: Block3DProps) {
     <Canvas key={t} className="blk__3d" shadows dpr={[1, 2]} camera={{ position: [L * 0.06, 4.2 + span * 0.78, D / 2 + 1.6 + span * 0.18], fov: 36 }}
       gl={{ antialias: true }} onCreated={({ gl }) => { gl.toneMapping = THREE.AgXToneMapping; }}>
       <Scene {...props} />
+      <Ready onReady={props.onReady} />
     </Canvas>
   );
 }

@@ -112,7 +112,8 @@ export const KIND_NAME: Record<Kind, string> = {
 /** the floor a room gets unless chosen: wet rooms tiled, the rest timber */
 export const floorFor = (t: RoomType) => (t === 'Bathroom' || t === 'Kitchen' || t === 'Utility' ? 'tile' : t === 'Store' ? 'concrete' : 'wood');
 export interface BlockLayout {
-  step: number;
+  step: number;                       // the spacing walls are stored on (as fine as the plan needs)
+  snap?: number;                      // the grid the visitor draws on (a multiple of step; default: step)
   L?: number; D?: number;             // the house plan's size (shells have fixed sizes)
   walls: string[];                    // interior wall segments (see segKey)
   doors: string[];                    // interior segments that carry a door (each is also a wall)
@@ -442,18 +443,8 @@ function regrid(t: PlanId, b: BlockLayout, step: number): BlockLayout {
   return carry(t, b, next);
 }
 
-/** true when the plan can move to this grid spacing losing nothing: every wall still on a line, the house the same size */
-export function stepFits(t: PlanId, b: BlockLayout, step: number): boolean {
-  if (Math.abs(step - b.step) < 1e-9) return true;
-  const there = regrid(t, b, step); const back = regrid(t, there, b.step);
-  const { L, D } = sizeOf(t, b), s2 = sizeOf(t, there);
-  if (Math.abs(L - s2.L) > 1e-6 || Math.abs(D - s2.D) > 1e-6) return false;
-  const a = new Set(b.walls), c = new Set(back.walls);
-  return a.size === c.size && [...a].every((k) => c.has(k)) && back.doors.length === b.doors.length && Object.keys(back.windows).length === Object.keys(b.windows).length;
-}
-/** the grid spacings this plan can change to without losing a wall */
-export const fittingSteps = (t: PlanId, b: BlockLayout) => STEPS.filter((s) => stepFits(t, b, s));
-export const GRID_LOSES = (fits: readonly number[]) => `Not changed: on that grid some walls would no longer sit on a line and would be lost. This plan fits a ${fits.map((s) => `${s} m`).join(', ')} grid.`;
+/** the grid the visitor draws on: the chosen snap, never finer than the stored spacing */
+export const snapOf = (b: Pick<BlockLayout, 'step' | 'snap'>) => (b.snap && b.snap > b.step + 1e-9 ? b.snap : b.step);
 
 // ---------------------------------------------------------------- the store
 const KEY = 'h1.modular.blocks/v1';
@@ -506,6 +497,12 @@ export const blocks = {
     load(); const b = state[t]; if (isOuter(key, t, b)) return;
     const walls = toggle(b.walls, key, on); if (walls === b.walls) return;
     editWalls(t, (x) => ({ ...x, walls, doors: walls.includes(key) ? x.doors : x.doors.filter((d) => d !== key) }), undoable);
+  },
+  /** several segments at once (one piece of the drawing grid): all on or all off, as one change */
+  setWalls(t: PlanId, keys: string[], on: boolean, undoable = true) {
+    load(); const b = state[t]; if (keys.some((k) => isOuter(k, t, b))) return;
+    let walls = b.walls; for (const k of keys) walls = toggle(walls, k, on); if (walls === b.walls) return;
+    editWalls(t, (x) => ({ ...x, walls, doors: x.doors.filter((d) => !keys.includes(d) || walls.includes(d)) }), undoable);
   },
   /** a door in a partition: only on a wall */
   toggleDoor(t: PlanId, key: string) {
@@ -625,7 +622,12 @@ export const blocks = {
     edit(t, (x) => ({ ...x, rooms: { ...x.rooms, [key]: next } }));
   },
   /** a new grid spacing keeps the walls wherever the new grid lines meet them */
-  setStep(t: PlanId, step: number) { load(); if (!stepFits(t, state[t], step)) { refuse(GRID_LOSES(fittingSteps(t, state[t]))); return; } edit(t, (x) => regrid(t, x, step)); },
+  /** the drawing grid: walls stay where they are; the stored spacing only ever gets finer (to one both grids share), so nothing is lost */
+  setStep(t: PlanId, snap: number) {
+    load();
+    const q = (v: number) => Math.round(v * 4); const gcd = (a: number, c: number): number => (c ? gcd(c, a % c) : a);
+    edit(t, (x) => { const fine = gcd(q(x.step), q(snap)) / 4; return { ...(fine < x.step - 1e-9 ? regrid(t, x, fine) : x), snap }; });
+  },
   setUse(t: PlanId, use: boolean) { load(); edit(t, (x) => ({ ...x, use }), false); },
   clear(t: PlanId) { load(); edit(t, (x) => ({ ...fresh(x.step), L: x.L, D: x.D, use: x.use })); },
   /** back to the ready layout: the one-bedroom house, or an empty shell */

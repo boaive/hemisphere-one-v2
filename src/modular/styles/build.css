@@ -1704,3 +1704,13 @@ html.is-cfg-full {
 .blk__status > span { flex: none; }
 .blk__status > span:first-child { min-width: 24ch; font-variant-numeric: tabular-nums; }
 .blk__status > .blk__keys { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+
+/* the drawing grid can be coarser than the stored one: partitions off it show red */
+.blk__offgrid { stroke: rgba(200, 40, 16, 0.75); stroke-width: 0.16; stroke-linecap: butt; pointer-events: stroke; cursor: help; }
+.blk__plan--select .blk__offgrid { cursor: grab; }
+/* while the 3D view loads, the plan stays and says so */
+.blk__loading3d { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 14px; border-radius: 12px; background: #fff7d1; border: 1px solid #f0d873; font-size: 14px; font-weight: 600; color: #4a3d00; }
+.blk__spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(74, 61, 0, 0.25); border-top-color: #4a3d00; animation: blk-spin 0.8s linear infinite; flex: none; }
+@keyframes blk-spin { to { transform: rotate(360deg); } }
+/* the 3D view starts out of sight, so the 2D plan stays on screen until it has drawn */
+.blk__3dwrap.is-starting { position: fixed; left: -300vw; top: 0; width: 960px; height: 540px; visibility: visible; pointer-events: none; }

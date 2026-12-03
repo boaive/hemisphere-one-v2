@@ -8,7 +8,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blockedDoors, blocks, planChecks, cellRooms, doorSpecOf, segSides, DOOR_TYPES, WIN_STYLES, WIN_W, colourHex, crampedRooms, fitBox, furnishPlan, gridOf, MIN_ROOM,
-  fittingSteps, isOuter, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, type PlanId, type Run,
+  isOuter, snapOf, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, type PlanId, type Run,
 } from '../../build/block';
 import { FloorPatterns, Piece } from './blockArt';
 import { finishURL } from './finishes';
@@ -17,6 +17,9 @@ import { downloadPNG, downloadSVG, planSheet, printPDF } from '../../build/planS
 import { BED_SIZES, EXTRAS, FURN_STYLES, KIND_NAME, SOFA_SIZES, TABLE_SIZES, doorClearances, furnish, furnStyle, roomPieces, type Kind } from '../../build/block';
 
 // the 3D view (three.js) loads only when it is opened
+let block3dReady = false;
+let block3d: Promise<unknown> | null = null;
+const load3d = () => (block3d ??= import('./Block3D').then((m) => { block3dReady = true; return m; }));
 const Block3D = lazy(() => import('./Block3D'));
 import { Joystick } from './stick';
 
@@ -43,6 +46,9 @@ const PLANS: { id: PlanId; label: string }[] = [{ id: 'H', label: 'House' }, { i
 const T_OUT = 0.2, T_IN = 0.1;
 const m = (v: number) => `${v.toFixed(2)} m`;
 
+/** one piece of the drawing grid under the pointer: its stored segments, in order, and its ends */
+interface Hit { id: string; keys: string[]; ends: [number, number, number, number] }
+
 export default function BlockEditor() {
   const [plan, setPlan] = useState<PlanId>('H');
   const [stepUI, setStepUI] = useState<Step>('walls');
@@ -52,7 +58,23 @@ export default function BlockEditor() {
   const [selRoom, setSelRoom] = useState<string | null>(null);
   const [selWall, setSelWall] = useState<string | null>(null);
   const [selOpen, setSelOpen] = useState<string | null>(null);   // the door or window picked
-  const [view, setView] = useState<'2d' | '3d'>('2d');
+  const [view, setViewNow] = useState<'2d' | '3d'>('2d');
+  // the 3D view's code is big: while it loads the plan stays on screen with a note, then the view changes
+  const [loading3d, setLoading3d] = useState(false);
+  // 3D shows only once it has drawn; until then the 2D plan stays, with a note
+  const [ready3d, setReady3d] = useState(false);
+  const wants3d = useRef(false);
+  const setView = (v: '2d' | '3d') => {
+    if (v === '3d' && (view === '3d' || loading3d)) return;
+    setReady3d(false); wants3d.current = false;
+    if (v === '2d') { setLoading3d(false); setViewNow(v); return; }
+    setLoading3d(true);
+    if (block3dReady) { setViewNow('3d'); return; }
+    wants3d.current = true;
+    load3d().then(() => { if (wants3d.current) setViewNow('3d'); }, () => setLoading3d(false));
+  };
+  // fetch it quietly once the planner is idle, so the first press is quick
+  useEffect(() => { const w = window as Window & { requestIdleCallback?: (f: () => void) => number }; const go = () => { load3d().catch(() => {}); }; if (w.requestIdleCallback) w.requestIdleCallback(go); else setTimeout(go, 2500); }, []);
   const [cut, setCut] = useState(true);
   const [walk, setWalk] = useState(false);
   const walkInput = useRef({ x: 0, y: 0 });
@@ -67,6 +89,22 @@ export default function BlockEditor() {
   const rooms = useMemo(() => roomsOf(plan, b), [plan, b]);
   const runs = useMemo(() => runsOf(plan, b), [plan, b]);
   const segs = useMemo(() => allSegments(plan, b), [plan, b]);
+  // the drawing grid (g) can be coarser than the stored one (step): each piece of it is one or more stored segments
+  const g = snapOf(b);
+  const onG = (v: number) => Math.abs(v / g - Math.round(v / g)) < 1e-6;
+  const hits = useMemo(() => {
+    const by = new Map<string, Hit>();
+    for (const k of segs) {
+      const [d, a, c] = k.split(','); const horiz = d === 'h'; const line = horiz ? +c : +a, idx = horiz ? +a : +c;
+      if (!(line === 0 || line === (horiz ? nz : nx) || onG(line * step))) continue;
+      const id = `${d},${Math.floor((idx * step + 1e-9) / g)},${line}`;
+      const [x1, y1, x2, y2] = segEnds(k, step); const h = by.get(id);
+      if (!h) by.set(id, { id, keys: [k], ends: [x1, y1, x2, y2] }); else { h.keys.push(k); h.ends[2] = x2; h.ends[3] = y2; }
+    }
+    return [...by.values()];
+  }, [segs, step, g, nx, nz]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const hitOf = useMemo(() => new Map(hits.map((h) => [h.id, h])), [hits]);
+  const hitAt = useMemo(() => { const m = new Map<string, Hit>(); for (const h of hits) for (const k of h.keys) m.set(k, h); return m; }, [hits]);
   const walls = useMemo(() => new Set(b.walls), [b.walls]);
   const items = useMemo(() => (stepUI === 'furniture' ? furnishPlan(plan, b, rooms) : []), [stepUI, plan, b, rooms]);
   const room = rooms.find((r) => r.key === selRoom) ?? null;
@@ -100,7 +138,7 @@ export default function BlockEditor() {
   // drawing: the first segment decides add or remove, the rest follow while the pointer is down
   const drag = useRef<null | boolean>(null);
   // moving a wall: where the pointer started, across the wall, and how many steps it has moved
-  const move = useRef<null | { key: string; from: number; moved: number; horiz: boolean; marked: boolean }>(null);
+  const move = useRef<null | { key: string; from: number; line: number; moved: number; horiz: boolean; marked: boolean }>(null);
   const svg = useRef<SVGSVGElement>(null);
   const toPlan = (e: { clientX: number; clientY: number }) => {
     const ctm = svg.current?.getScreenCTM(); if (!ctm) return [0, 0];
@@ -110,24 +148,34 @@ export default function BlockEditor() {
     const up = () => { drag.current = null; move.current = null; };
     const mv = (e: PointerEvent) => {
       const mo = move.current; if (!mo) return;
-      const [x, y] = toPlan(e); const by = Math.round(((mo.horiz ? y : x) - mo.from) / step) - mo.moved; if (!by) return;
+      // the wall lands on the drawing grid's lines (an off-grid wall snaps onto one), once the pointer has really moved
+      const [x, y] = toPlan(e); const pos = mo.horiz ? y : x; if (!mo.moved && Math.abs(pos - mo.from) < Math.min(0.15, g / 3)) return;
+      const by = Math.round((Math.round(pos / g) * g) / step) - (mo.line + mo.moved); if (!by) return;
       if (!mo.marked) { blocks.mark(); mo.marked = true; }
       const k = blocks.moveWall(plan, mo.key, by, false);
       if (k) { mo.key = k; mo.moved += by; setSelWall(k); }
     };
     addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('pointermove', mv);
     return () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('pointermove', mv); };
-  }, [plan, step]);
+  }, [plan, step, g]);
 
-  const onSeg = (k: string, start: boolean, e?: { clientX: number; clientY: number }) => {
-    const outer = isOuter(k, plan, b);
+  // pick a wall up with Move: select it, and drag from here
+  const grab = (w: string, e?: { clientX: number; clientY: number }) => {
+    setSelWall(w); setSelRoom(null);
+    if (e) { const [x, y] = toPlan(e); const horiz = w[0] === 'h'; const [, a, c] = w.split(','); move.current = { key: w, from: horiz ? y : x, line: horiz ? +c : +a, moved: 0, horiz, marked: false }; }
+  };
+  const onSeg = (id: string, start: boolean, e?: { clientX: number; clientY: number }) => {
+    const h = hitOf.get(id); if (!h) return;
+    const outer = isOuter(h.keys[0], plan, b);
+    // doors and windows go in the stored segment at the piece's middle, or the one already holding one
+    const k = h.keys.find((x) => b.doors.includes(x) || b.windows[x]) ?? h.keys[Math.floor((h.keys.length - 1) / 2)];
     if (tool === 'select') {
-      if (!start || !walls.has(k)) return;
-      setSelWall(k); setSelRoom(null);
-      if (e) { const [x, y] = toPlan(e); const horiz = k[0] === 'h'; move.current = { key: k, from: horiz ? y : x, moved: 0, horiz, marked: false }; }
+      const w = h.keys.find((x) => walls.has(x));
+      if (!start || !w) return;
+      grab(w, e);
     } else if (tool === 'wall' && !outer) {
-      if (start) { drag.current = !walls.has(k); blocks.mark(); }
-      if (drag.current !== null) blocks.setWall(plan, k, drag.current, false);
+      if (start) { drag.current = !h.keys.every((x) => walls.has(x)); blocks.mark(); }
+      if (drag.current !== null) blocks.setWalls(plan, h.keys, drag.current, false);
     } else if (start && tool === 'door' && (walls.has(k) || outer)) {
       // a click on a door picks it; on a plain wall, puts a door in and picks it
       if (!b.doors.includes(k)) blocks.toggleDoor(plan, k);
@@ -137,10 +185,12 @@ export default function BlockEditor() {
       setSelOpen(blocks.get()[plan].windows[k] ? k : null);
     }
   };
-  const usable = (k: string) => {
-    const outer = isOuter(k, plan, b);
-    return tool === 'door' ? walls.has(k) || outer : tool === 'select' ? walls.has(k) : tool === 'wall' ? !outer : tool === 'window' ? outer : false;
+  const usable = (h: Hit) => {
+    const outer = isOuter(h.keys[0], plan, b); const any = h.keys.some((k) => walls.has(k));
+    return tool === 'door' ? any || outer : tool === 'select' ? any : tool === 'wall' ? !outer : tool === 'window' ? outer : false;
   };
+  // the stored-grid test the 3D view uses (it draws on the stored segments)
+  const usableSeg = (k: string) => { const outer = isOuter(k, plan, b); return tool === 'door' ? walls.has(k) || outer : tool === 'select' ? walls.has(k) : tool === 'wall' ? !outer : tool === 'window' ? outer : false; };
   const onRoom = (key: string) => { setSelRoom(key); setSelWall(null); };
 
   // the selected wall: its distance from the back (or left) wall, and the clear space either side of it
@@ -159,7 +209,12 @@ export default function BlockEditor() {
     if (!part || !selWall || !Number.isFinite(metres)) return;
     const k = blocks.moveWall(plan, selWall, Math.round(metres / step) - part.line); if (k) setSelWall(k);
   };
-  const nudge = (by: number) => { if (selWall) { const k = blocks.moveWall(plan, selWall, by); if (k) setSelWall(k); } };
+  // one press: to the next line of the drawing grid that way
+  const nudge = (dir: number) => {
+    if (!selWall || !part) return;
+    const at = part.line * step; const to = dir > 0 ? (Math.floor(at / g + 1e-6) + 1) * g : (Math.ceil(at / g - 1e-6) - 1) * g;
+    const k = blocks.moveWall(plan, selWall, Math.round(to / step) - part.line); if (k) setSelWall(k);
+  };
 
   // dimension chains: where the partitions meet the back wall and the left wall
   const chains = useMemo(() => {
@@ -171,10 +226,11 @@ export default function BlockEditor() {
 
   // a line the tool in hand may not use shows red, with what it would spoil: the too-small room, or the door it blocks
   const ghost = useMemo(() => {
-    if (!hot) return null;
+    const h = hot ? hitOf.get(hot) : null; if (!h) return null;
+    const mid = h.keys.find((x) => b.doors.includes(x)) ?? h.keys[Math.floor((h.keys.length - 1) / 2)];
     let next;
-    if (tool === 'wall' && !walls.has(hot) && !isOuter(hot, plan, b)) next = { ...b, walls: [...b.walls, hot] };
-    else if (tool === 'door' && (walls.has(hot) || isOuter(hot, plan, b)) && !b.doors.includes(hot)) { const windows = { ...b.windows }; delete windows[hot]; next = { ...b, doors: [...b.doors, hot], windows }; }
+    if (tool === 'wall' && !h.keys.every((k) => walls.has(k)) && !isOuter(mid, plan, b)) next = { ...b, walls: [...new Set([...b.walls, ...h.keys])] };
+    else if (tool === 'door' && (walls.has(mid) || isOuter(mid, plan, b)) && !b.doors.includes(mid)) { const windows = { ...b.windows }; delete windows[mid]; next = { ...b, doors: [...b.doors, mid], windows }; }
     else return null;
     const id = (r: { cells: number[][] }) => r.cells.map((c) => c.join(',')).join(';');
     const before = new Set(crampedRooms(plan, b).map(id));
@@ -268,7 +324,6 @@ export default function BlockEditor() {
     return () => { removeEventListener('keydown', kd); removeEventListener('keyup', ku); };
   }, []);
   const area = rooms.reduce((s, r) => s + r.area, 0);
-  const fits = useMemo(() => fittingSteps(plan, b), [plan, b]);
   const checks = useMemo(() => planChecks(plan, b), [plan, b]);
   const wallLen = b.walls.length * step;
   const winCount = WINDOWS.map((w) => [w, Object.values(b.windows).filter((x) => x === w).length] as const).filter(([, n]) => n);
@@ -307,8 +362,8 @@ export default function BlockEditor() {
           <div className="blk__seg blk__seg--quiet">
             <label className="blk__grid">
               Grid
-              <select value={b.step} onChange={(e) => blocks.setStep(plan, +e.target.value)}>
-                {STEPS.filter((s) => plan === 'H' || (L / s) % 1 === 0).map((s) => { const ok = fits.includes(s); return <option key={s} value={s} disabled={!ok}>{s} m{ok ? '' : ' (walls off grid)'}</option>; })}
+              <select value={g} onChange={(e) => blocks.setStep(plan, +e.target.value)}>
+                {STEPS.filter((s) => plan === 'H' || (L / s) % 1 === 0).map((s) => <option key={s} value={s}>{s} m</option>)}
               </select>
             </label>
             {view === '2d' && (
@@ -353,13 +408,14 @@ export default function BlockEditor() {
             </div>
           </div>
         )}
+        {loading3d && <p className="blk__loading3d" role="status"><span className="blk__spin" aria-hidden="true" />Rendering the 3D view. This can take a few seconds…</p>}
         {notice && <p className="blk__notice" role="status">{notice}<button onClick={() => blocks.dismiss()} aria-label="Dismiss">×</button></p>}
-        {view === '3d' ? (
-          <div className="blk__3dwrap">
+        {view === '3d' && (
+          <div className={`blk__3dwrap ${ready3d ? '' : 'is-starting'}`} aria-hidden={!ready3d || undefined}>
             <Suspense fallback={<div className="blk__3dwait">Building the 3D view…</div>}>
-              <Block3D t={plan} b={b} cut={cut} tool={tool} usable={usable} onSeg={(k, s) => onSeg(k, s)} onRoom={onRoom}
+              <Block3D t={plan} b={b} cut={cut} tool={tool} usable={(k) => hitAt.has(k) && usableSeg(k)} onSeg={(k, s) => { const h = hitAt.get(k); if (h) onSeg(h.id, s); }} onRoom={onRoom}
                 selWall={part?.segs ?? []} selRoom={selRoom} dragging={() => drag.current !== null} furnished={stepUI === 'furniture'}
-                walk={walk} walkInput={walkInput} />
+                walk={walk} walkInput={walkInput} onReady={() => { setReady3d(true); setLoading3d(false); }} />
             </Suspense>
             <div className="blk__3dtools">
               <button className={`blk__walkbtn ${walk ? 'is-on' : ''}`} onClick={() => setWalk((w) => !w)} aria-pressed={walk}>
@@ -372,7 +428,8 @@ export default function BlockEditor() {
               <Joystick input={walkInput} />
             </> : <p className="blk__3dhint">Drag the floor to look around · scroll to zoom</p>}
           </div>
-        ) : (
+        )}
+        {!(view === '3d' && ready3d) && (
         <div className="blk__planwrap">
         <svg ref={svg} className={`blk__plan blk__plan--${tool} blk__plan--${paper}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group"
           onPointerMove={(e) => { const [x, y] = toPlan(e); setCursor([x, y]); }} onPointerLeave={() => setCursor(null)}
@@ -396,11 +453,18 @@ export default function BlockEditor() {
           ))}
           {/* the grid */}
           <g className="blk__grid-lines">
-            {segs.map((k) => { const [x1, y1, x2, y2] = segEnds(k, step); return <line key={`g${k}`} x1={x1} y1={y1} x2={x2} y2={y2} />; })}
+            {hits.map((h) => { const [x1, y1, x2, y2] = h.ends; return <line key={`g${h.id}`} x1={x1} y1={y1} x2={x2} y2={y2} />; })}
           </g>
           <g className="blk__furniture" aria-hidden="true">{items.map((it, i) => <Piece key={i} it={it} />)}</g>
           {/* walls, cut round their doors and windows */}
           <g className="blk__walls">{runs.map((r, i) => <Wall key={i} r={r} />)}</g>
+          {/* a partition off the drawing grid shows red: move it onto a line, or draw on a finer grid */}
+          {g > step + 1e-9 && runs.filter((r) => !r.outer && (!onG(r.at) || !(r.u0 < 1e-6 || onG(r.u0)) || !(Math.abs(r.u1 - (r.horiz ? L : D)) < 1e-6 || onG(r.u1)))).map((r, i) => (
+            <line key={`off${i}`} className="blk__offgrid"
+              onPointerDown={(e) => { if (tool !== 'select') return; e.preventDefault(); e.stopPropagation(); (e.target as Element).releasePointerCapture?.(e.pointerId); grab(r.segs[0], e); }} x1={r.horiz ? r.u0 : r.at} y1={r.horiz ? r.at : r.u0} x2={r.horiz ? r.u1 : r.at} y2={r.horiz ? r.at : r.u1}>
+              <title>{`Off the ${g} m grid: drag it onto a line with Move, or pick a finer grid`}</title>
+            </line>
+          ))}
           {/* the picked door or window */}
           {selOpen && runs.flatMap((r) => r.openings.filter((o) => o.key === selOpen).map((o) => {
             const t = 0.34; const box = r.horiz ? { x: o.u0, y: r.at - t / 2, width: o.u1 - o.u0, height: t } : { x: r.at - t / 2, y: o.u0, width: t, height: o.u1 - o.u0 };
@@ -433,10 +497,10 @@ export default function BlockEditor() {
             );
           })}
           {/* hit targets for the tool in hand */}
-          {segs.filter(usable).map((k) => {
-            const [x1, y1, x2, y2] = segEnds(k, step);
+          {hits.filter(usable).map((h) => {
+            const k = h.id; const [x1, y1, x2, y2] = h.ends;
             return (
-              <line key={`h${k}`} className={`blk__hit ${walls.has(k) ? 'is-wall' : ''} ${hot === k && ghost ? 'is-bad' : ''}`} x1={x1} y1={y1} x2={x2} y2={y2}
+              <line key={`h${k}`} className={`blk__hit ${h.keys.every((x) => walls.has(x)) ? 'is-wall' : ''} ${hot === k && ghost ? 'is-bad' : ''}`} x1={x1} y1={y1} x2={x2} y2={y2}
                 onPointerDown={(e) => { e.preventDefault(); (e.target as Element).releasePointerCapture?.(e.pointerId); onSeg(k, true, e); }}
                 onPointerEnter={() => { setHot(k); if (drag.current !== null) onSeg(k, false); }} onPointerLeave={() => setHot((h) => (h === k ? null : h))}>
                 {hot === k && ghost && <title>{ghost.why}</title>}
@@ -469,7 +533,7 @@ export default function BlockEditor() {
         {full && (
           <div className="blk__status" aria-live="off">
             <span>{cursor && view === '2d' ? `X ${cursor[0].toFixed(2)} m · Y ${cursor[1].toFixed(2)} m` : '—'}</span>
-            <span>Grid {step} m · {Math.round((whole.w / vb.w) * 100)}%{zoom && <button onClick={() => setZoom(null)}>Fit</button>}</span>
+            <span>Grid {g} m · {Math.round((whole.w / vb.w) * 100)}%{zoom && <button onClick={() => setZoom(null)}>Fit</button>}</span>
             <span className="blk__keys"><kbd>V</kbd> move <kbd>W</kbd> walls <kbd>D</kbd> doors <kbd>N</kbd> windows <kbd>R</kbd> rooms <kbd>F</kbd> furniture <kbd>2</kbd>/<kbd>3</kbd> view <kbd>Del</kbd> remove <kbd>Ctrl Z</kbd> undo · wheel zoom · Space-drag pan</span>
           </div>
         )}
