@@ -338,8 +338,9 @@ export default function BlockEditor() {
             </pattern>
           </defs>
           {/* grid paper, metre squares in fifths */}
-          <rect className="blk__paper-bg" x={-pad} y={-pad} width={L + 2 * pad} height={D + 2 * pad} />
-          <rect x={-pad} y={-pad} width={L + 2 * pad} height={D + 2 * pad} fill="url(#paper)" />
+          {/* the paper runs well past the plan, so it fills whatever shape the view is */}
+          <rect className="blk__paper-bg" x={-60} y={-60} width={L + 120} height={D + 120} />
+          <rect x={-60} y={-60} width={L + 120} height={D + 120} fill="url(#paper)" />
           {/* rooms: their floor finish; a click with Select picks the room */}
           {rooms.map((r) => (
             <g key={r.key} className={`blk__room ${selRoom === r.key ? 'is-sel' : ''}`} onClick={() => { if (tool === 'room') onRoom(r.key); }}>

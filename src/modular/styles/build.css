@@ -1494,3 +1494,28 @@ html.is-cfg-full {
 .blk__menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: grid; min-width: 170px; padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(20, 26, 30, 0.14); }
 .blk__menu button { text-align: left; padding: 8px 10px; border-radius: 8px; font-size: 14px; }
 .blk__menu button:hover { background: var(--bg); }
+
+/* ---------------------------------------------------------------- fit, grid and buttons */
+/* the stage never stretches its rows to the side panel's height (that blew the step buttons up into circles) */
+.blk__stage { align-content: start; align-self: start; }
+.blk__nav { align-items: center; }
+.blk__nav button { height: 42px; line-height: 1; padding: 0 18px; display: inline-flex; align-items: center; white-space: nowrap; }
+/* the plan and the 3D view fit the screen's height in the page; the grid runs to the edges */
+.blk__plan { max-height: calc(100vh - 390px); min-height: 260px; }
+.blk__3dwrap { max-height: calc(100vh - 390px); min-height: 260px; aspect-ratio: auto; height: min(48vw, calc(100vh - 390px)); }
+.blk--full .blk__plan, .blk--full .blk__3dwrap { max-height: none; }
+/* the tool row's own buttons: small outlined pills, like the rest of the controls */
+.blk__seg--quiet { gap: 6px; padding: 0; flex-wrap: wrap; }
+.blk__seg--quiet > button, .blk__export > button {
+  height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+  font-size: 13px; font-weight: 600; color: var(--text); display: inline-flex; align-items: center;
+}
+.blk__seg--quiet > button:hover:not(:disabled), .blk__export > button:hover { border-color: var(--ink); }
+.blk__seg--quiet > button:disabled { opacity: 0.4; }
+.blk__seg--quiet > .blk__fullbtn { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+.blk__grid { height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
+.blk__grid select { border: 0; background: transparent; height: 30px; font-weight: 600; }
+.blk__paper { height: 34px; align-items: center; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; }
+.blk__paper button { width: 20px; height: 20px; border-radius: 50%; }
+.blk__paper .is-on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink); }
+.blk--full .blk__stage { align-self: stretch; }
