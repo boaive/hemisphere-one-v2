@@ -7,7 +7,7 @@
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blocks, colourHex, fitBox, furnishPlan, gridOf, MIN_ROOM,
+  FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blocks, colourHex, crampedRooms, fitBox, furnishPlan, gridOf, MIN_ROOM,
   isOuter, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, type PlanId, type Run,
 } from '../../build/block';
 import { FloorPatterns, Piece } from './blockArt';
@@ -47,6 +47,9 @@ export default function BlockEditor() {
   const [selWall, setSelWall] = useState<string | null>(null);
   const [view, setView] = useState<'2d' | '3d'>('2d');
   const [cut, setCut] = useState(true);
+  const [paper, setPaper] = useState<'green' | 'blue'>(() => (typeof localStorage !== 'undefined' && localStorage.getItem('h1.modular.paper') === 'blue' ? 'blue' : 'green'));
+  useEffect(() => { try { localStorage.setItem('h1.modular.paper', paper); } catch { /* private mode */ } }, [paper]);
+  const [hot, setHot] = useState<string | null>(null);   // the grid line under the pointer
   const b = useBlocks((s) => s[plan]);
   useBlocks((s) => s.rev);
   const { L, D, step, nx, nz } = gridOf(plan, b);
@@ -128,6 +131,13 @@ export default function BlockEditor() {
     return { xs: s(xs), zs: s(zs) };
   }, [runs, L, D]);
 
+  // with Walls in hand: a line that would leave a room too small shows red, with the room it would make
+  const ghost = useMemo(() => {
+    if (tool !== 'wall' || !hot || walls.has(hot) || isOuter(hot, plan, b)) return null;
+    const before = new Set(crampedRooms(plan, b).map((r) => r.cells.map((c) => c.join(',')).join(';')));
+    const after = crampedRooms(plan, { ...b, walls: [...b.walls, hot] }).filter((r) => !before.has(r.cells.map((c) => c.join(',')).join(';')));
+    return after.length ? after : null;
+  }, [tool, hot, walls, plan, b]);
   const pad = 1.25;
   const area = rooms.reduce((s, r) => s + r.area, 0);
   const wallLen = b.walls.length * step;
@@ -171,12 +181,18 @@ export default function BlockEditor() {
                 {STEPS.filter((s) => plan === 'H' || (L / s) % 1 === 0).map((s) => <option key={s} value={s}>{s} m</option>)}
               </select>
             </label>
+            {view === '2d' && (
+              <span className="blk__paper" role="group" aria-label="Grid paper">
+                {(['green', 'blue'] as const).map((c) => <button key={c} className={`is-${c} ${paper === c ? 'is-on' : ''}`} aria-pressed={paper === c} aria-label={`${c} grid paper`} title={`${c[0].toUpperCase()}${c.slice(1)} grid paper`} onClick={() => setPaper(c)} />)}
+              </span>
+            )}
             <button onClick={() => blocks.undo()} disabled={!blocks.canUndo()}>Undo</button>
             <button onClick={() => { if (confirm(plan === 'H' ? 'Go back to the ready one-bedroom layout?' : 'Empty this shell?')) { blocks.reset(plan); setSelRoom(null); setSelWall(null); } }}>Reset</button>
             <button onClick={() => { blocks.clear(plan); setSelRoom(null); setSelWall(null); }}>Clear</button>
           </div>
         </div>
 
+        {notice && <p className="blk__notice" role="status">{notice}<button onClick={() => blocks.dismiss()} aria-label="Dismiss">×</button></p>}
         {view === '3d' ? (
           <div className="blk__3dwrap">
             <Suspense fallback={<div className="blk__3dwait">Building the 3D view…</div>}>
@@ -187,13 +203,22 @@ export default function BlockEditor() {
             <p className="blk__3dhint">Drag the floor to look around · scroll to zoom</p>
           </div>
         ) : (
-        <svg ref={svg} className={`blk__plan blk__plan--${tool}`} viewBox={`${-pad} ${-pad} ${L + 2 * pad} ${D + 2 * pad}`} role="group"
+        <svg ref={svg} className={`blk__plan blk__plan--${tool} blk__plan--${paper}`} viewBox={`${-pad} ${-pad} ${L + 2 * pad} ${D + 2 * pad}`} role="group"
           aria-label={`Floor plan, ${L} by ${D} metres, grid every ${step} metres: ${rooms.length} room${rooms.length === 1 ? '' : 's'}`}>
           <FloorPatterns />
+          <defs>
+            <pattern id="paper" width="1" height="1" patternUnits="userSpaceOnUse">
+              {[0.2, 0.4, 0.6, 0.8].map((v) => <g key={v}><line className="blk__paper-minor" x1={v} y1={0} x2={v} y2={1} /><line className="blk__paper-minor" x1={0} y1={v} x2={1} y2={v} /></g>)}
+              <path className="blk__paper-major" d="M0 0 H1 M0 0 V1" />
+            </pattern>
+          </defs>
+          {/* grid paper, metre squares in fifths */}
+          <rect className="blk__paper-bg" x={-pad} y={-pad} width={L + 2 * pad} height={D + 2 * pad} />
+          <rect x={-pad} y={-pad} width={L + 2 * pad} height={D + 2 * pad} fill="url(#paper)" />
           {/* rooms: their floor finish; a click with Select picks the room */}
           {rooms.map((r) => (
             <g key={r.key} className={`blk__room ${selRoom === r.key ? 'is-sel' : ''}`} onClick={() => { if (tool === 'room') onRoom(r.key); }}>
-              {r.cells.map(([x, z]) => <rect key={`${x},${z}`} x={x * step - 0.002} y={z * step - 0.002} width={step + 0.004} height={step + 0.004} fill={stepIdx >= 2 ? `url(#flr-${r.meta.floor})` : '#fbfaf6'} />)}
+              {r.cells.map(([x, z]) => <rect key={`${x},${z}`} x={x * step - 0.002} y={z * step - 0.002} width={step + 0.004} height={step + 0.004} fill={stepIdx >= 2 ? `url(#flr-${r.meta.floor})` : 'transparent'} />)}
             </g>
           ))}
           {/* the grid */}
@@ -215,6 +240,8 @@ export default function BlockEditor() {
               <Dim horiz={!part.horiz} a={wallInfo.at} c={wallInfo.c} at={wallInfo.mid} />
             </g>
           )}
+          {/* the room a refused wall would make */}
+          {ghost?.map((r) => <g key={`gh${r.key}`} className="blk__ghost">{r.cells.map(([x, z]) => <rect key={`${x},${z}`} x={x * step} y={z * step} width={step} height={step} />)}</g>)}
           {/* room names, areas and sizes */}
           {rooms.map((r) => {
             const [x0, z0, x1, z1] = fitBox(r); const rect = Math.abs((x1 - x0) * (z1 - z0) - r.area) < 1e-6;
@@ -229,9 +256,11 @@ export default function BlockEditor() {
           {segs.filter(usable).map((k) => {
             const [x1, y1, x2, y2] = segEnds(k, step);
             return (
-              <line key={`h${k}`} className={`blk__hit ${walls.has(k) ? 'is-wall' : ''}`} x1={x1} y1={y1} x2={x2} y2={y2}
+              <line key={`h${k}`} className={`blk__hit ${walls.has(k) ? 'is-wall' : ''} ${hot === k && ghost ? 'is-bad' : ''}`} x1={x1} y1={y1} x2={x2} y2={y2}
                 onPointerDown={(e) => { e.preventDefault(); (e.target as Element).releasePointerCapture?.(e.pointerId); onSeg(k, true, e); }}
-                onPointerEnter={() => { if (drag.current !== null) onSeg(k, false); }} />
+                onPointerEnter={() => { setHot(k); if (drag.current !== null) onSeg(k, false); }} onPointerLeave={() => setHot((h) => (h === k ? null : h))}>
+                {hot === k && ghost && <title>{`Too small: a room needs ${MIN_ROOM.width} m across and ${MIN_ROOM.area} m²`}</title>}
+              </line>
             );
           })}
           {/* overall size and the partitions' places along the back and left walls */}
@@ -244,7 +273,6 @@ export default function BlockEditor() {
           </g>
         </svg>
         )}
-        {notice && <p className="blk__notice" role="status">{notice}<button onClick={() => blocks.dismiss()} aria-label="Dismiss">×</button></p>}
         <p className="blk__hint">{TOOLS.find((x) => x.id === tool)!.hint}</p>
         <div className="blk__nav">
           {stepIdx > 0 ? <button onClick={() => go(STEP_UI[stepIdx - 1].id)}>← {STEP_UI[stepIdx - 1].label}</button> : <span />}

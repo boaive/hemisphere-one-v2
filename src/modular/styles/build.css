@@ -1428,3 +1428,19 @@ html.is-cfg-full {
 .blk__notice { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; margin: 0; padding: 10px 14px; border-radius: 14px; background: #fff4d6; border: 1px solid #f0d27a; color: #6b4e00; font-size: 14px; }
 .blk__notice button { font-size: 18px; line-height: 1; color: inherit; }
 @media (max-width: 900px) { .blk { grid-template-areas: 'steps' 'stage' 'side'; } }
+/* grid paper for the 2D plan: green engineering paper, or blue */
+.blk__plan--green { --paper: #f2f8ee; --paper-minor: #d6e8cb; --paper-major: #a8cd96; --paper-snap: rgba(64, 128, 52, 0.42); }
+.blk__plan--blue { --paper: #f1f6fb; --paper-minor: #d2e1f0; --paper-major: #9dbcdc; --paper-snap: rgba(44, 98, 168, 0.42); }
+.blk__plan { background: var(--paper); }
+.blk__paper-bg { fill: var(--paper); }
+.blk__paper-minor { stroke: var(--paper-minor); stroke-width: 0.006; }
+.blk__paper-major { fill: none; stroke: var(--paper-major); stroke-width: 0.012; }
+.blk__grid-lines line, .blk__plan--wall .blk__grid-lines line, .blk__plan--door .blk__grid-lines line, .blk__plan--window .blk__grid-lines line { stroke: var(--paper-snap); stroke-width: 0.008; stroke-dasharray: 0.03 0.04; }
+.blk__plan--select .blk__grid-lines line, .blk__plan--room .blk__grid-lines line, .blk__plan--view .blk__grid-lines line { stroke-opacity: 0.45; }
+.blk__ghost rect { fill: rgba(190, 40, 20, 0.16); stroke: none; pointer-events: none; }
+.blk__hit.is-bad, .blk__plan--wall .blk__hit.is-bad:hover { stroke: rgba(200, 40, 16, 0.6); cursor: not-allowed; }
+.blk__paper { display: inline-flex; gap: 6px; padding: 0 6px; }
+.blk__paper button { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line-strong); padding: 0; }
+.blk__paper .is-green { background: linear-gradient(#a8cd96 1px, transparent 1px) 0 0 / 6px 6px, linear-gradient(90deg, #a8cd96 1px, transparent 1px) 0 0 / 6px 6px, #f2f8ee; }
+.blk__paper .is-blue { background: linear-gradient(#9dbcdc 1px, transparent 1px) 0 0 / 6px 6px, linear-gradient(90deg, #9dbcdc 1px, transparent 1px) 0 0 / 6px 6px, #f1f6fb; }
+.blk__paper .is-on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
