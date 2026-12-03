@@ -919,3 +919,7 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 /* (2026-12-03) a slimmer frosted bar: 60px, so it covers less of what passes under it */
 .hdr { height: 60px; }
 @media (max-width: 900px) { .hdr { height: 54px; } }
+/* (2026-12-03) over the intro film the header goes free: no bar, its links and logo straight on the picture */
+.hdr::before { transition: opacity 0.45s var(--e-out), background 0.4s, border-color 0.4s; }
+.hdr--bare::before { opacity: 0; }
+.hdr--bare .hdr__nav, .hdr--bare .hdr__menu { text-shadow: 0 1px 14px rgba(0, 0, 0, 0.18); }

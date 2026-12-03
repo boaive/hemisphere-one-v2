@@ -867,7 +867,9 @@ useGLTF.preload('/home/showcase/showcase.glb', '/draco/');
  * side on the far wall (the place opposite Chemicals), each with its name under it; a frame opens its Explore view.
  * Sized to fit the authored lens's width with room either side, so the frames never crowd or overlap.
  */
-const FIN = { w: 2.1, h: 2.8, gap: 0.66, y: 2.15, z: 2.2, b: 0.09 };
+// (2026-12-03) the frames hang on an arc round a point in front of the camera, so the row curves round the view like
+// a panorama; low enough that the title above never touches them
+const FIN = { w: 1.9, h: 2.5, gap: 0.62, y: 1.78, b: 0.09, pivot: 5, r: 8.2 };
 function Finale({ g, onPick }: { g: React.RefObject<THREE.Group>; onPick: (id: Id) => void }) {
   const pics = useTexture(SHOW.map((s) => s.stage ?? '/home/stages/h1.webp'));
   useMemo(() => pics.forEach((t) => {
@@ -884,30 +886,31 @@ function Finale({ g, onPick }: { g: React.RefObject<THREE.Group>; onPick: (id: I
   }), []);
   const [hover, setHover] = useState(-1);
   useEffect(() => { document.body.style.cursor = hover >= 0 ? 'pointer' : ''; return () => { document.body.style.cursor = ''; }; }, [hover]);
-  const span = SHOW.length * FIN.w + (SHOW.length - 1) * FIN.gap;
+  const step = (FIN.w + FIN.gap) / FIN.r, mid = (SHOW.length - 1) / 2;
   return (
-    // the place opposite the last station (place 1), facing the middle; local +z after the half turn faces the camera
+    // the place opposite the last station (place 1); in its frame the camera stands at z -R0 looking down +z
     <group ref={g} visible={false} position={[0, 0, -R0]} rotation-y={Math.PI}>
-      <group position-z={FIN.z} rotation-y={Math.PI}>
+      <group position-z={-R0 + FIN.pivot}>
         {SHOW.map((s, i) => {
-          const x = -span / 2 + FIN.w / 2 + i * (FIN.w + FIN.gap), on = hover === i;
+          const on = hover === i;
           return (
-            <group key={s.id} position={[x, FIN.y + (on ? 0.06 : 0), 0]}
-              onPointerOver={(e) => { e.stopPropagation(); setHover(i); }} onPointerOut={() => setHover((h) => (h === i ? -1 : h))}
-              onClick={(e) => { e.stopPropagation(); onPick(ORDER[i]); }}>
-              {/* the frame: dark wood, a hairline of gold round the picture, wires up into the dark */}
-              <mesh position-z={-0.05}><boxGeometry args={[FIN.w + FIN.b * 2, FIN.h + FIN.b * 2, 0.08]} /><meshStandardMaterial color="#1d1915" roughness={0.55} metalness={0.2} /></mesh>
-              <mesh position-z={-0.004}><planeGeometry args={[FIN.w + 0.03, FIN.h + 0.03]} /><meshBasicMaterial color={on ? '#fcd301' : '#8a7432'} toneMapped={false} /></mesh>
-              <mesh><planeGeometry args={[FIN.w, FIN.h]} /><meshBasicMaterial map={pics[i]} color={on ? '#ffffff' : '#d4d4d4'} toneMapped={false} fog={false} /></mesh>
-              {[-0.55, 0.55].map((wx) => (
-                <mesh key={wx} position={[wx, FIN.h / 2 + 3, -0.05]}><cylinderGeometry args={[0.006, 0.006, 6, 6]} /><meshBasicMaterial color="#5a554c" /></mesh>
-              ))}
-              <mesh position={[0, -FIN.h / 2 - 0.42, 0]}><planeGeometry args={[2.4, 0.6]} /><meshBasicMaterial map={labels[i]} transparent toneMapped={false} depthWrite={false} fog={false} /></mesh>
+            // positive angles swing to the camera's left: H1 first, on the left
+            <group key={s.id} rotation-y={(mid - i) * step}>
+              <group position={[0, FIN.y + (on ? 0.06 : 0), FIN.r]} rotation-y={Math.PI}
+                onPointerOver={(e) => { e.stopPropagation(); setHover(i); }} onPointerOut={() => setHover((h) => (h === i ? -1 : h))}
+                onClick={(e) => { e.stopPropagation(); onPick(ORDER[i]); }}>
+                {/* the frame: dark wood, a hairline of gold round the picture, wires up into the dark */}
+                <mesh position-z={-0.05}><boxGeometry args={[FIN.w + FIN.b * 2, FIN.h + FIN.b * 2, 0.08]} /><meshStandardMaterial color="#1d1915" roughness={0.55} metalness={0.2} /></mesh>
+                <mesh position-z={-0.004}><planeGeometry args={[FIN.w + 0.03, FIN.h + 0.03]} /><meshBasicMaterial color={on ? '#fcd301' : '#8a7432'} toneMapped={false} /></mesh>
+                <mesh><planeGeometry args={[FIN.w, FIN.h]} /><meshBasicMaterial map={pics[i]} color={on ? '#ffffff' : '#d4d4d4'} toneMapped={false} fog={false} /></mesh>
+                {[-0.55, 0.55].map((wx) => (
+                  <mesh key={wx} position={[wx, FIN.h / 2 + 3, -0.05]}><cylinderGeometry args={[0.006, 0.006, 6, 6]} /><meshBasicMaterial color="#5a554c" /></mesh>
+                ))}
+                <mesh position={[0, -FIN.h / 2 - 0.38, 0]}><planeGeometry args={[2.3, 0.575]} /><meshBasicMaterial map={labels[i]} transparent toneMapped={false} depthWrite={false} fog={false} /></mesh>
+              </group>
             </group>
           );
         })}
-        {/* a gold line on the floor under the row */}
-        <mesh position={[0, 0.006, 0.9]} rotation-x={-Math.PI / 2}><planeGeometry args={[span + 0.8, 0.025]} /><meshBasicMaterial color="#fcd301" toneMapped={false} /></mesh>
       </group>
     </group>
   );

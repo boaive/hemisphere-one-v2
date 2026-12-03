@@ -22,6 +22,7 @@ export function Home() {
   // header colour and chapter rail follow the section under the header (live DOM: works with lazy sections)
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [at, setAt] = useState('story');
+  const [bare, setBare] = useState(true);   // (2026-12-03) over the intro film the header is free: no bar, just its links
   useEffect(() => {
     let raf = 0;
     const check = () => {
@@ -30,6 +31,7 @@ export function Home() {
       let top: HTMLElement | null = null, mid: HTMLElement | null = null;
       els.forEach((el) => { const r = el.getBoundingClientRect(); if (r.top <= 40 && r.bottom > 40) top = el; if (r.top <= innerHeight / 2 && r.bottom > innerHeight / 2) mid = el; });
       if (top) setTheme(((top as HTMLElement).dataset.theme as 'light' | 'dark') ?? 'dark');
+      setBare(!!top && (top as HTMLElement).id === 'story');
       if (mid) setAt((mid as HTMLElement).id);
     };
     const on = () => { if (!raf) raf = requestAnimationFrame(check); };
@@ -65,7 +67,7 @@ export function Home() {
     <>
       <Loader />
       <a className="skip" href="#products">Skip to products and services</a>
-      <Header theme={theme} />
+      <Header theme={theme} bare={bare} />
       <Rail theme={theme} at={at} />
       <main>
         <IntroFilm next="showcase" />

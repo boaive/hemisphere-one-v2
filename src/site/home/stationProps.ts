@@ -142,41 +142,10 @@ function chemicals() {
  * scaling (Showcase3D): H1 4.9 (curved, its edges come forward to z 3.7), JET 3.4, RTARIUM 3.4, Premix 1.1; all at z 5.4.
  */
 const light = (color: string, opacity = 0.95) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, toneMapped: false });
-/** a floor inlay: a thin plate (flush with the floor) with a lit outline */
-function inlay(g: THREE.Group, cx: number, z: number, w: number, d: number, plate: THREE.Material, line: THREE.Material) {
-  g.add(mesh(new THREE.BoxGeometry(w, 0.006, d), plate, cx, 0.003, z));
-  const t = 0.035;
-  for (const dz of [-d / 2, d / 2]) g.add(mesh(new THREE.BoxGeometry(w + t, 0.008, t), line, cx, 0.006, z + dz));
-  for (const dx of [-w / 2, w / 2]) g.add(mesh(new THREE.BoxGeometry(t, 0.008, d + t), line, cx + dx, 0.006, z));
-}
-
-/** H1: a steel deck plate under the machine with a yellow line (2026-12-03: no pylons, the wide screen fills the back) */
-function h1Frame() {
-  const g = new THREE.Group();
-  const yellow = light('#fcd301'), plate = std('#2a2f33', 0.55, 0.6);
-  inlay(g, X(0, 0), 0.4, 9.6, 3.4, plate, yellow);
-  return g;
-}
-
-/** JET: towers of the green panels themselves either side of the screen, capped in concrete, a concrete inlay with a green line */
-function jetFrame() {
-  const g = new THREE.Group();
-  const plastic = new THREE.MeshPhysicalMaterial({ color: '#3fb535', roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
-  const concrete = std('#cfccc4', 0.7), green = light('#5fe04f', 0.9), plate = std('#bdb9b0', 0.6);
-  // (2026-12-03) no panel tower: the widened screens fill the back, and the tower crowded the struck wall
-  inlay(g, X(1, 0), 0.2, 9.4, 3.2, plate, green);
-  return g;
-}
-
-/** RTARIUM: dark basalt slabs with the bronze mesh inlaid in their faces either side of the screen, a bronze double line on the floor */
-function rtariumFrame() {
-  const g = new THREE.Group();
-  const basalt = std('#23272a', 0.5, 0.2), bronze = new THREE.MeshStandardMaterial({ color: '#b08a5a', metalness: 1, roughness: 0.32, emissive: '#2a1a08', emissiveIntensity: 0.5 });
-  const glow = light('#e8b878', 0.85), plate = std('#2b3034', 0.5, 0.3);
-  // (2026-12-03) the basalt slabs behind read as black blocks crowding the panels: only the inlay stays
-  inlay(g, X(2, 0), 0.1, 10.2, 3.4, plate, bronze);
-  return g;
-}
+/** (2026-12-03) H1, JET and RTARIUM stand straight on the room's floor: no floor mats, no pylons, no slabs */
+const h1Frame = () => new THREE.Group();
+const jetFrame = () => new THREE.Group();
+const rtariumFrame = () => new THREE.Group();
 
 /** Premix: the two bags on a mini stand, a low honed-stone block with a dark reveal and a fine light line at its foot */
 export const PREMIX_LIFT = 0.3;

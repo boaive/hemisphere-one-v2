@@ -56,7 +56,7 @@ export function Loader() {
 
 // ------------------------------------------------------------------ header + sidebar
 /** `page`: which page the header is on (home: its links scroll; elsewhere they go to the home page). */
-export function Header({ theme, page = 'home' }: { theme: 'light' | 'dark'; page?: 'home' | 'solutions' }) {
+export function Header({ theme, page = 'home', bare = false }: { theme: 'light' | 'dark'; page?: 'home' | 'solutions'; bare?: boolean }) {
   const home = page === 'home';
   const toHome = (id: string) => (e: React.MouseEvent) => { e.preventDefault(); if (home) go(id); else navigate('/'); };
   const [open, setOpen] = useState(false);
@@ -70,7 +70,7 @@ export function Header({ theme, page = 'home' }: { theme: 'light' | 'dark'; page
   const close = useCallback(() => { setOpen(false); trigger.current?.focus({ preventScroll: true }); }, []);
   return (
     <>
-      <header className={`hdr hdr--${theme}`}>
+      <header className={`hdr hdr--${theme}${bare ? ' hdr--bare' : ''}`}>
         <a className="hdr__logo" href={home ? '#story' : '/'} onClick={toHome('story')} aria-label={home ? 'Hemisphere One, back to the top' : 'Hemisphere One, home'}>
           <img className="hdr__mark hdr__mark--light" src="/brand/hemisphere-one-logo.png" alt="Hemisphere One" width={460} height={87} />
           <img className="hdr__mark hdr__mark--dark" src="/brand/hemisphere-one-logo-ink.png" alt="" aria-hidden="true" width={460} height={87} />

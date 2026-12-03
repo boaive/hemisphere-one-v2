@@ -229,6 +229,10 @@ def film_formwork():
     row.location.x = -2 * (W + 0.012); row.keyframe_insert('location', index=0, frame=N + 1)
     cyclic(row, 'location', 0)
     key = light('SPOT', (0, WALL_Y - 5.5, 2.6), (0, 0, 0), 1200, (1.0, 0.93, 0.82), spot=40, aim=(0, WALL_Y, 2.2))
+    if args.clean:
+        # (2026-12-03) the whole wall lit for the wide screen: an even soft fill under the sweeping key, a wider key cone
+        key.data.spot_size = math.radians(95); key.data.energy = 1300
+        light('AREA', (0, WALL_Y - 7, 2.4), (0, 0, 0), 380, (0.95, 1.0, 0.95), size=16, aim=(0, WALL_Y, 2.4))
     sweep = bpy.data.objects.new('Sweep', None); sc.collection.objects.link(sweep); key.parent = sweep
     sweep.rotation_euler.z = math.radians(-28); sweep.keyframe_insert('rotation_euler', index=2, frame=1)
     sweep.rotation_euler.z = math.radians(28); sweep.keyframe_insert('rotation_euler', index=2, frame=N // 2 + 1)
@@ -250,12 +254,13 @@ def film_premix():
     nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.0; nz.inputs['Detail'].default_value = 12; nz.inputs['Roughness'].default_value = 0.7
     L.new(mp.outputs['Vector'], nz.inputs['Vector'])
     ramp = nt.nodes.new('ShaderNodeValToRGB'); L.new(nz.outputs['Fac'], ramp.inputs['Fac'])
-    ramp.color_ramp.elements[0].position = 0.5; ramp.color_ramp.elements[1].position = 0.78
+    ramp.color_ramp.elements[0].position = 0.42; ramp.color_ramp.elements[1].position = 0.72
     ramp.color_ramp.elements[0].color = (0, 0, 0, 1); ramp.color_ramp.elements[1].color = (*srgb('#efe6d6'), 1)
     # the side light: brighter on the right, falling away to the left; a soft fade top and bottom
     sep = nt.nodes.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Object'], sep.inputs['Vector'])
     lx = nt.nodes.new('ShaderNodeMapRange'); lx.inputs['From Min'].default_value = -6.5; lx.inputs['From Max'].default_value = 6.5
-    lx.inputs['To Min'].default_value = 0.05; lx.inputs['To Max'].default_value = 1.4; L.new(sep.outputs['X'], lx.inputs['Value'])
+    # (2026-12-03) brighter across the whole width for the wide screen; still lit harder from the right
+    lx.inputs['To Min'].default_value = 0.55; lx.inputs['To Max'].default_value = 1.7; L.new(sep.outputs['X'], lx.inputs['Value'])
     vz = nt.nodes.new('ShaderNodeMath'); vz.operation = 'ABSOLUTE'; L.new(sep.outputs['Z'], vz.inputs[0])
     lz = nt.nodes.new('ShaderNodeMapRange'); lz.inputs['From Min'].default_value = 1.4; lz.inputs['From Max'].default_value = 2.2
     lz.inputs['To Min'].default_value = 1.0; lz.inputs['To Max'].default_value = 0.0; L.new(vz.outputs['Value'], lz.inputs['Value'])
