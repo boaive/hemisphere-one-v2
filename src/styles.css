@@ -86,11 +86,13 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
   padding: max(0px, env(safe-area-inset-top)) var(--g) 0; color: var(--tx); transition: color 0.4s; pointer-events: none; }
 .hdr > * { pointer-events: auto; }
 .hdr--light { color: var(--ink); }
+/* minimal: no bar, no band; a soft shadow keeps light type legible over the film */
+.hdr--dark .hdr__nav, .hdr--dark .hdr__menu { text-shadow: 0 1px 14px rgba(0, 0, 0, 0.35); }
 .hdr__right { display: flex; align-items: center; gap: 24px; }
 /* the top menu, as on hemisphere-one.com: Home · Products ▾ · Solutions ▾ · Contact us (src/site/nav.ts) */
 .hdr__nav { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: clamp(6px, 1vw, 14px); }
 .hdr__link { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 clamp(8px, 1vw, 14px);
-  font: inherit; font-size: 15px; font-weight: 600; letter-spacing: 0.01em; color: inherit; background: none; border: 0; cursor: pointer; opacity: 0.82; transition: opacity 0.2s, color 0.2s; }
+  font: inherit; font-size: 14px; font-weight: 500; letter-spacing: 0.01em; color: inherit; background: none; border: 0; cursor: pointer; opacity: 0.78; transition: opacity 0.2s, color 0.2s; }
 .hdr__link::after { content: ''; position: absolute; left: clamp(8px, 1vw, 14px); right: clamp(8px, 1vw, 14px); bottom: 9px; height: 2px;
   background: var(--y); transform: scaleX(0); transform-origin: left; transition: transform 0.35s var(--e-out); }
 .hdr__link:hover, .navdrop.is-open .hdr__link { opacity: 1; }
@@ -112,6 +114,8 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .navdrop__note { font-size: 13px; color: var(--tx-2); }
 @keyframes dropin { from { opacity: 0; transform: translateY(-4px); } }
 @media (max-width: 1100px) { .hdr__nav { display: none; } }
+/* desktop: the top menu carries everything, so no Menu button (it stays on tablet and phone) */
+@media (min-width: 1101px) { .hdr .hdr__menu { display: none; } }
 .hdr__mark { height: 24px; width: auto; }
 .hdr--dark .hdr__mark--dark, .hdr--light .hdr__mark--light { display: none; }
 .hdr__menu { display: inline-flex; align-items: center; gap: 12px; height: 42px; padding: 0 2px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
@@ -180,8 +184,9 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .film { position: relative; height: 100svh; min-height: 540px; overflow: hidden; scroll-snap-align: start; background: var(--bg); color: #fff; }
 .film--light { background: #e6ecf0; color: var(--ink); }
 .film__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.film__scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(9, 13, 16, 0.62), rgba(9, 13, 16, 0) 45%), linear-gradient(to bottom, rgba(9, 13, 16, 0.4), rgba(9, 13, 16, 0) 20%); }
-.film--light .film__scrim { background: linear-gradient(to top, rgba(236, 241, 244, 0.72), rgba(236, 241, 244, 0) 46%), linear-gradient(to right, rgba(236, 241, 244, 0.62), rgba(236, 241, 244, 0) 42%), linear-gradient(to bottom, rgba(236, 241, 244, 0.6), rgba(236, 241, 244, 0) 20%); }
+/* bottom only: the header sits on the picture with no band behind it (minimal header) */
+.film__scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(9, 13, 16, 0.62), rgba(9, 13, 16, 0) 45%); }
+.film--light .film__scrim { background: linear-gradient(to top, rgba(236, 241, 244, 0.72), rgba(236, 241, 244, 0) 46%), linear-gradient(to right, rgba(236, 241, 244, 0.62), rgba(236, 241, 244, 0) 42%); }
 .film__cues { position: absolute; inset: 0; pointer-events: none; }
 /* the chapter's name sits in the page grid like any section label (no numbering) */
 .film__kicker { position: absolute; z-index: 2; left: var(--g); top: calc(var(--hdr) + 3vh); font-size: 11.5px; font-weight: 600; font-stretch: 84%; letter-spacing: 0.22em;
@@ -229,6 +234,16 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .film__btn svg { width: 11px; height: 11px; fill: currentColor; }
 .film__line { position: relative; width: clamp(120px, 16vw, 220px); height: 1px; background: color-mix(in srgb, currentColor 24%, transparent); overflow: hidden; }
 .film__line i { position: absolute; inset: 0; background: currentColor; transform-origin: left; transform: scaleX(0); }
+/* the intro's three parts as one line in three stages: done parts full, the current part fills as it plays */
+.film__stages { display: flex; align-items: center; gap: 6px; }
+.film__stage { display: block; padding: 14px 0; cursor: pointer; background: none; border: 0; color: inherit; }
+.film__track { position: relative; display: block; width: clamp(56px, 6vw, 92px); height: 2px; border-radius: 2px; background: color-mix(in srgb, currentColor 26%, transparent); overflow: hidden; transition: background-color 0.25s; }
+.film__track i { position: absolute; inset: 0; background: currentColor; transform-origin: left; transform: scaleX(0); }
+.film__stage.is-done .film__track i { transform: scaleX(1); }
+.film__stage.is-on .film__track i { background: var(--y); }
+.film--light .film__stage.is-on .film__track i { background: currentColor; }
+.film__stage:hover .film__track { background: color-mix(in srgb, currentColor 50%, transparent); }
+.film__stage:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
 
 /* ---------------------------------------------------------------- after film 1: modern construction (regular page) */
 .modern { position: relative; background: #f2f0eb; color: var(--ink); padding-bottom: 16vh; overflow: hidden; scroll-snap-align: start; }

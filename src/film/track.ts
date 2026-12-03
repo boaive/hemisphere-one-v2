@@ -4,7 +4,8 @@
  * `ease: true` zeroes a key's tangent (the camera arrives / leaves softly). End keys without `ease`
  * keep their one-sided slope, so a shot can be cut while the camera is still moving (cut on motion).
  */
-export type Key<T extends number[]> = { t: number; v: T; ease?: boolean };
+/** `m` pins a key's tangent (units per second), e.g. to keep a re-shot segment matching footage already cut */
+export type Key<T extends number[]> = { t: number; v: T; ease?: boolean; m?: T };
 
 export function sampleTrack<T extends number[]>(keys: Key<T>[], t: number, out: number[]): number[] {
   const n = keys.length;
@@ -44,6 +45,7 @@ function extrapolate<T extends number[]>(keys: Key<T>[], i: number, t: number, o
 function tangent<T extends number[]>(keys: Key<T>[], i: number, d: number) {
   const k = keys[i];
   if (k.ease) return 0;
+  if (k.m) return k.m[d];
   const n = keys.length;
   if (n < 2) return 0;
   if (i === 0) return (keys[1].v[d] - k.v[d]) / (keys[1].t - k.t);

@@ -197,11 +197,14 @@ const S3: Shot[] = [
     lens: lens(40), focus: 'target', fstop: 4, portrait: { pull: 1.2, lens: 0.85 },
   },
   {
-    // the bridge spreads: one long rise and pull-back as arcs land and modern sites build across the town
+    // the bridge spreads: one long rise and pull-back as arcs land and modern sites build across the town, ending
+    // on the district's skyline as a wall seen at an angle (long lens, a slight roll) under a clear sky with clouds
     id: 'ecosystem', dur: 7.0, scale: 'city',
-    pos: [{ t: 0, v: S(13, 4.5, 26), ease: true }, { t: 2.8, v: S(18, 34, 70) }, { t: 7.0, v: S(26, 104, 128), ease: true }],
-    tgt: [{ t: 0, v: S(4.5, 2, -6), ease: true }, { t: 2.8, v: S(4.5, 0, -60) }, { t: 7.0, v: S(0, 0, -150), ease: true }],
-    lens: lens(30), portrait: { pull: 1.25, lens: 0.9 },
+    // the first 2.8 s keep the original rise exactly (pinned tangents), so the re-shot ending splices onto the cut
+    pos: [{ t: 0, v: S(13, 4.5, 26), ease: true }, { t: 2.8, v: S(18, 34, 70), m: [-1.8333, 12.9881, -14.9524] }, { t: 7.0, v: [-420, 55, -980], ease: true }],
+    tgt: [{ t: 0, v: S(4.5, 2, -6), ease: true }, { t: 2.8, v: S(4.5, 0, -60), m: [0, 0, 20.1429] }, { t: 7.0, v: [20, 62, -80], ease: true }],
+    lens: [{ t: 0, v: [30] }, { t: 2.8, v: [30] }, { t: 7.0, v: [60] }],
+    roll: [{ t: 0, v: [0] }, { t: 2.8, v: [0] }, { t: 7.0, v: [-2.5], ease: true }], portrait: { pull: 1.25, lens: 0.9 },
   },
 ];
 

@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { CameraRig } from './film/CameraRig';
 import { Atmosphere } from './world/Atmosphere';
+import { Clouds } from './world/Clouds';
 import { Landscape } from './world/Landscape';
 import { Tower } from './world/Tower';
 import { Precast } from './world/Precast';
@@ -40,6 +41,7 @@ export function Scene({ draft = false }: { draft?: boolean }) {
     <>
       <CameraRig />
       <Atmosphere />
+      <Clouds />
       <Landscape />
       <Tower />
       <Precast />

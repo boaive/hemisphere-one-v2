@@ -15,7 +15,7 @@ const live3d = (() => {
 })();
 
 /**
- * Homepage: one skippable intro film (films 1–3 joined, the story told in type over the picture) → the products and
+ * Homepage: the skippable intro film in three parts (one section per film, the story told in type over the picture) → the products and
  * services → footer with the closing call to action. The Modern / Why interludes (Interludes.tsx) are no longer shown.
  */
 export function Home() {
@@ -46,7 +46,7 @@ export function Home() {
       <Header theme={theme} />
       <Rail theme={theme} at={at} />
       <main>
-        <IntroFilm id="story" next="showcase" />
+        {[0, 1, 2].map((p) => <IntroFilm key={p} part={p} next="showcase" />)}
         <Suspense fallback={<div id="showcase" style={{ minHeight: '100svh', background: '#120e0c' }} />}>
           {live3d ? <Showcase3D id="showcase" /> : <Showcase id="showcase" />}
         </Suspense>

@@ -150,12 +150,20 @@ function Room({ time, measure, onStation }: { time: Ease; measure: React.Mutable
   const floorGeo = useMemo(() => {
     const src = (scene.getObjectByName('FLOOR') as THREE.Mesh | undefined)?.geometry; if (!src) return undefined;
     const g = src.clone(); g.scale(-1, 1, 1);
-    g.rotateX(Math.PI / 2);                     // lay it in local XY, facing +Z: the reflector takes its mirror plane from that
+    // polished floor: a soft gradient across the room's depth, light behind the products, dark toward the viewer
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!, P = g.attributes.position, col = new Float32Array(P.count * 3);
+    const back = new THREE.Color('#8a8e94'), front = new THREE.Color('#0e1012'), c = new THREE.Color();
+    for (let i = 0; i < P.count; i++) {
+      const u = (P.getZ(i) - min.z) / Math.max(1e-6, max.z - min.z);
+      c.copy(front).lerp(back, Math.pow(u, 1.6)).toArray(col, i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.rotateX(Math.PI / 2);                    // lay it in local XY, facing +Z: the reflector takes its mirror plane from that
     const ix = g.index;
     if (ix) { for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, a); } ix.needsUpdate = true; }
     return g;
   }, [scene]);
-  const [floorMap, setFloorMap] = useState<THREE.Texture | null>(null);
 
   // the baked look: each set shows its lightmap unlit; screens play their films
   useEffect(() => {
@@ -181,7 +189,7 @@ function Room({ time, measure, onStation }: { time: Ease; measure: React.Mutable
       if (o.name.startsWith('SCREEN_')) {
         m.material = film(o.name.split('_')[1], src.emissiveMap ?? null);          // SCREEN_<station>_<k>: one film per station
       } else if (o.name === 'FLOOR') {
-        m.visible = false; if (src.emissiveMap) setFloorMap(src.emissiveMap);       // drawn below as a reflective floor
+        m.visible = false;                                                         // drawn below as a polished floor
       } else if (o.name === 'SHELL' && src.emissiveMap) {
         // the room's walls: the bake is deepened to a cool graphite (the site's ink), so the stations glow out of a
         // dark, glossy room
@@ -312,8 +320,8 @@ function Room({ time, measure, onStation }: { time: Ease; measure: React.Mutable
       <primitive object={live} />
       {floorGeo && (
         <mesh geometry={floorGeo} position-y={0.001} rotation-x={-Math.PI / 2}>
-          {/* glossy black floor: the products and screens mirror in it */}
-          <MeshReflectorMaterial map={floorMap ?? undefined} color="#ffffff" roughness={0.2} metalness={0.4} envMapIntensity={0.06} blur={[0, 0]} resolution={1024}
+          {/* polished gradient floor: the products and screens mirror in it */}
+          <MeshReflectorMaterial vertexColors color="#ffffff" roughness={0.14} metalness={0.35} envMapIntensity={0.06} blur={[0, 0]} resolution={1024}
             mixBlur={0} mixStrength={2.6} mixContrast={1.1} depthScale={0} minDepthThreshold={0.4} maxDepthThreshold={1.3} mirror={1} />
         </mesh>
       )}
@@ -418,6 +426,39 @@ const RECOLOUR: Record<string, string> = {
   brick_in_hand: '#9a958d', brick_placed: '#9a958d', ctx_brick_0: '#9a958d', ctx_brick_1: '#a19c94', ctx_brick_2: '#938e86',   // concrete blocks, not clay
 };
 
+/**
+ * Site kit, as the crew wear it in the films: an orange hi-vis vest with silver-yellow reflective bands and shoulder
+ * straps over dark long sleeves, dark work trousers. Painted on the outfit's own mesh by its bind-pose position (metres,
+ * Y up, A-pose: the torso within 0.2 m of the centre line, the arms beyond it), so it follows every clip's skinning.
+ */
+const hiVisCache = new WeakMap<THREE.Material, THREE.Material>();
+function hiVis(src: THREE.MeshStandardMaterial) {
+  const hit = hiVisCache.get(src); if (hit) return hit;
+  const m = src.clone();
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        float y = vBind.y, ax = abs(vBind.x);
+        float torso = step(ax, 0.2 - smoothstep(1.32, 1.46, y) * 0.04);
+        float vest = torso * step(0.97, y) * step(y, 1.47);
+        float strap = step(0.065, ax) * step(ax, 0.105) * step(1.27, y);
+        float band = (step(1.07, y) * step(y, 1.115) + step(1.2, y) * step(y, 1.245)) + strap;
+        float sleeve = (1.0 - torso) * step(0.9, y) * step(y, 1.5);
+        vec3 c = diffuseColor.rgb;
+        if (y < 0.97) c *= vec3(0.42, 0.44, 0.48);                              // dark work trousers
+        if (sleeve > 0.5) c = vec3(0.022, 0.026, 0.034);                        // dark long sleeves
+        if (vest > 0.5) c = band > 0.5 ? vec3(0.78, 0.82, 0.62) : vec3(0.95, 0.19, 0.015);
+        diffuseColor.rgb = c;
+      }`);
+  };
+  m.customProgramCacheKey = () => 'hivis';
+  hiVisCache.set(src, m);
+  return m;
+}
+
 /** a block wall in a worker's own space, its face where apply_plaster's float runs (0.46 m in front), half rendered */
 let blockTex: THREE.CanvasTexture | null = null;
 function plasterWall() {
@@ -477,6 +518,7 @@ function Workers({ anchors }: { anchors: Map<string, THREE.Object3D> }) {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
       m.frustumCulled = false;                                   // skinned bounds don't follow the animation
       const mat = m.material as THREE.MeshStandardMaterial;
+      if (mat?.name === 'outfit') { m.material = hiVis(mat); return; }
       const tint = mat && RECOLOUR[mat.name];
       if (tint) { const n = mat.clone(); n.map = null; n.color = new THREE.Color(tint); m.material = n; }
       // the tablet's screen lit, so from across the room it reads as a tablet held in both hands, not a dark slab
