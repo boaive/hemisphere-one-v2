@@ -29,16 +29,21 @@ export function Words({ text, base = 0 }: { text: string; base?: number }) {
 }
 
 // ------------------------------------------------------------------ intro loader
+// (2026-12-03) the loader plays once, on the first arrival at the top of the home page; never when coming back from
+// another page or straight to a section (Products → /#showcase, an inquiry link)
+let loaderPlayed = false;
 export function Loader() {
-  const [state, setState] = useState<'in' | 'out' | 'gone'>('in');
+  const [state, setState] = useState<'in' | 'out' | 'gone'>(() => (loaderPlayed || location.hash ? 'gone' : 'in'));
   useEffect(() => {
+    if (state === 'gone') return;
+    loaderPlayed = true;
     const t0 = performance.now();
     const poster = new Image(); poster.src = '/films/s1-poster.webp';
     Promise.all([document.fonts.ready, new Promise((r) => { poster.onload = r; poster.onerror = r; })]).then(() => {
       const wait = Math.max(0, 1300 - (performance.now() - t0));
       setTimeout(() => { setState('out'); setTimeout(() => setState('gone'), 1100); }, reduced() ? 0 : wait);
     });
-  }, []);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   if (state === 'gone') return null;
   return (
     <div className={`loader ${state === 'out' ? 'is-out' : ''}`} role="status" aria-label="Loading Hemisphere One">
