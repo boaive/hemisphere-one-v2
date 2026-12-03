@@ -906,3 +906,9 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .frm__aside { padding-bottom: 0; max-width: 50ch; }
 .frm__lead { font-size: calc(var(--tfs) * 0.36); line-height: calc(var(--tfs) * 2 / 3); text-wrap: balance; }
 @media (max-width: 900px) { .frm__lead { font-size: 15px; line-height: 1.6; } }
+
+/* (2026-12-03) the header on frosted glass, as on the Modular page: whatever passes under it blurs, in the section's tone */
+.hdr::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+  background: rgba(9, 13, 16, 0.38); border-bottom: 1px solid rgba(255, 255, 255, 0.06); transition: background 0.4s, border-color 0.4s; }
+.hdr--light::before { background: rgba(242, 239, 232, 0.66); border-bottom-color: rgba(15, 26, 32, 0.08); }
