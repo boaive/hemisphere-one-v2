@@ -167,9 +167,9 @@ export function wallPieces(t: PlanId, b: BlockLayout, H: number): Piece[] {
       if (o.kind === 'door') {
         if (DOOR_H < H) { put(o.u0, o.u1, DOOR_H, H); cap(o.u0, o.u1); }
         const d = o.door!; const lh = Math.min(DOOR_H, H) - 0.02; const w = o.u1 - o.u0; const mid = (o.u0 + o.u1) / 2;
-        // a leaf hinged at h, closing towards e, shown standing open at 70 degrees into the side it swings to
+        // a leaf hinged at h, closing towards e, standing open at 70 degrees into the side it swings to (or shut in the wall)
         const leaf = (h: number, e: number) => {
-          const lw = Math.abs(e - h); const th0 = (70 * Math.PI) / 180; const along = Math.sign(e - h);
+          const lw = Math.abs(e - h); const th0 = d.open ? (70 * Math.PI) / 180 : 0; const along = Math.sign(e - h);
           const du = Math.cos(th0) * along, dv = Math.sin(th0) * d.side;
           const [hx, hz] = at(r, h, 0); const [dx, dz] = r.horiz ? [du, dv] : [dv, du];
           out.push({ p: [hx + (dx * lw) / 2 - L / 2, lh / 2 + 0.01, hz + (dz * lw) / 2 - D / 2], s: [lw, lh, 0.04], hex: LEAF, rot: Math.atan2(-dz, dx) });
@@ -181,8 +181,8 @@ export function wallPieces(t: PlanId, b: BlockLayout, H: number): Piece[] {
         };
         if (d.type === 'single') d.hinge === 0 ? leaf(o.u0, o.u1) : leaf(o.u1, o.u0);
         else if (d.type === 'double') { leaf(o.u0, mid); leaf(o.u1, mid); }
-        else if (d.type === 'sliding') panel(o.u0 - w * 0.45, o.u0 + w * 0.55, d.side * (th / 2 + 0.04));
-        else panel(o.u0 - w * 0.7, o.u0 + w * 0.3, 0);   // pocket: mostly slid into the wall
+        else if (d.type === 'sliding') d.open ? panel(o.u0 - w * 0.45, o.u0 + w * 0.55, d.side * (th / 2 + 0.04)) : panel(o.u0 - 0.03, o.u1 + 0.03, d.side * (th / 2 + 0.04));
+        else d.open ? panel(o.u0 - w * 0.7, o.u0 + w * 0.3, 0) : panel(o.u0, o.u1, 0);   // pocket: mostly slid into the wall, or drawn across
         mine(); continue;
       }
       const top = Math.min(HEAD, H);
@@ -212,7 +212,8 @@ export function blockersOf(t: PlanId, b: BlockLayout, ox = 0, oz = 0): Blocker[]
   const { L, D } = gridOf(t, b); const out: Blocker[] = [];
   for (const r of runsOf(t, b)) {
     const h = (r.outer ? T_OUT : T_IN) / 2; const ext = r.outer ? h : 0;
-    const spans = [...solidOf(r), ...r.openings.filter((o) => o.kind !== 'door').map((o) => [o.u0, o.u1] as [number, number])];
+    // windows and shut doors stop you; an open door you walk through
+    const spans = [...solidOf(r), ...r.openings.filter((o) => o.kind !== 'door' || !o.door!.open).map((o) => [o.u0, o.u1] as [number, number])];
     for (const [a0, c0] of spans) {
       const a = a0 <= r.u0 + 1e-6 ? a0 - ext : a0, c = c0 >= r.u1 - 1e-6 ? c0 + ext : c0;
       const [x1, z1] = r.horiz ? [a, r.at] : [r.at, a], [x2, z2] = r.horiz ? [c, r.at] : [r.at, c];

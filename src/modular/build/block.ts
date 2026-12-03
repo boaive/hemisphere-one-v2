@@ -44,7 +44,8 @@ export const DOOR_TYPES: { id: DoorType; name: string; widths: number[] }[] = [
   { id: 'pocket', name: 'Pocket', widths: [0.75, 0.8, 0.9] },
 ];
 /** a door: its type, clear width, the side it swings into (+1: towards larger z or x) and the end its hinge is at */
-export interface DoorSpec { type: DoorType; width: number; side: 1 | -1; hinge: 0 | 1 }
+/** side: which way it opens across its wall (+1 / -1); open: drawn standing open (true) or shut */
+export interface DoorSpec { type: DoorType; width: number; side: 1 | -1; hinge: 0 | 1; open: boolean }
 /** the space a person needs to step through a door that does not swing, either side */
 export const WALKWAY = 0.6;
 
@@ -201,13 +202,15 @@ export const colourHex = (id: string) => WALL_COLOURS.find((c) => c.id === id)?.
 export interface Opening { kind: 'door' | 'window'; key: string; u0: number; u1: number; win?: WinType; door?: DoorSpec; style?: WinStyle }
 export interface Run { horiz: boolean; at: number; u0: number; u1: number; outer: boolean; segs: string[]; openings: Opening[] }
 /** a door's full spec, with the defaults filled in; an entrance always swings inward */
+/** across an outer wall, the way into the plan: +1 from the back or left wall, -1 from the front or right */
+export const inwardOf = (key: string): 1 | -1 => { const [d, a, c] = key.split(','); return (d === 'h' ? +c : +a) === 0 ? 1 : -1; };
 export function doorSpecOf(t: PlanId, b: BlockLayout, key: string): DoorSpec {
   const s = b.doorSpec?.[key] ?? {}; const type = s.type ?? 'single';
   const widths = DOOR_TYPES.find((d) => d.id === type)!.widths;
   const width = s.width && widths.includes(s.width) ? s.width : type === 'single' ? 0.9 : widths[0];
-  let side = s.side ?? 1;
-  if (isOuter(key, t, b)) { const [d, a, c] = key.split(','); side = (d === 'h' ? +c : +a) === 0 ? 1 : -1; }
-  return { type, width, side, hinge: s.hinge ?? 0 };
+  // an entrance opens inward unless set to open outward
+  const side = s.side ?? (isOuter(key, t, b) ? inwardOf(key) : 1);
+  return { type, width, side, hinge: s.hinge ?? 0, open: s.open ?? true };
 }
 /** how far a door's leaf reaches into the room it swings into (a double door: each leaf, half the width) */
 export const leafOf = (d: DoorSpec, w: number) => (d.type === 'single' ? w : d.type === 'double' ? w / 2 : 0);
@@ -323,7 +326,11 @@ export function doorZones(t: PlanId, b: BlockLayout): { key: string; horiz: bool
     // An entrance needs only the floor inside.
     const swing = Math.max(leafOf(d, w), WALKWAY);
     const plus = d.side > 0 ? swing : WALKWAY, minus = d.side < 0 ? swing : WALKWAY;
+    // an entrance: only the floor inside counts (the leaf's reach if it opens inward, else a walkway); outside is open ground
     const lo = r.outer && r.at === 0 ? r.at : r.at - minus, hi = r.outer && r.at > 0 ? r.at : r.at + plus;
+    if (r.outer) { const into = inwardOf(o.key), reach = d.side === into ? swing : WALKWAY; const a = r.at, c = r.at + into * reach;
+      const [l2, h2] = [Math.min(a, c), Math.max(a, c)];
+      return { key: o.key, horiz: r.horiz, at: r.at, rect: (r.horiz ? [o.u0, l2, o.u1, h2] : [l2, o.u0, h2, o.u1]) as [number, number, number, number] }; }
     return { key: o.key, horiz: r.horiz, at: r.at, rect: (r.horiz ? [o.u0, lo, o.u1, hi] : [lo, o.u0, hi, o.u1]) as [number, number, number, number] };
   }));
 }
@@ -694,7 +701,9 @@ const hits = (a: Rect, b: Rect) => a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a
 /** the floor each door's leaf sweeps: furniture keeps clear of it */
 export function doorClearances(runs: Run[]): Rect[] {
   return runs.flatMap((r) => r.openings.filter((o) => o.kind === 'door').map((o): Rect => {
-    const w = o.u1 - o.u0, a = r.at, c = r.at + o.door!.side * Math.max(leafOf(o.door!, w), WALKWAY);   // the side it opens into
+    const w = o.u1 - o.u0, a = r.at, reach = Math.max(leafOf(o.door!, w), WALKWAY);
+    // the side it opens into; an entrance that opens outward keeps a walkway clear inside
+    const c = r.outer && o.door!.side !== inwardOf(o.key) ? r.at + inwardOf(o.key) * WALKWAY : r.at + o.door!.side * reach;
     return r.horiz ? [o.u0, Math.min(a, c), o.u1, Math.max(a, c)] : [Math.min(a, c), o.u0, Math.max(a, c), o.u1];
   }));
 }

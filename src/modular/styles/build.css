@@ -1731,3 +1731,6 @@ html.is-cfg-full {
 .blk__preview.is-bad .blk__door line, .blk__preview.is-bad .blk__door path, .blk__preview.is-bad .blk__win line { stroke: #c8280f; }
 .blk__preview.is-bad .blk__win text { fill: #c8280f; }
 .blk__hit.is-previewed, .blk__hit.is-previewed:hover { stroke: transparent; }
+/* a door shown shut: the leaf lies in the wall, its swing faint */
+.blk__door .is-shut path { opacity: 0.35; }
+.blk__door .blk__leaf-shut { stroke-width: 0.05 !important; }

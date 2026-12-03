@@ -9,7 +9,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Safe from './Safe';
 import {
   FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blockedDoors, blocks, planChecks, cellRooms, doorSpecOf, segSides, DOOR_TYPES, WIN_STYLES, WIN_W, colourHex, crampedRooms, fitBox, furnishPlan, gridOf, MIN_ROOM,
-  isOuter, snapOf, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, openingClashes, type BlockLayout, type PlanId, type Run,
+  isOuter, inwardOf, snapOf, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, openingClashes, type BlockLayout, type PlanId, type Run,
 } from '../../build/block';
 import { FloorPatterns, Piece } from './blockArt';
 import { finishURL } from './finishes';
@@ -721,17 +721,18 @@ function Opening({ r, o, className = '' }: { r: Run; o: Run['openings'][number];
   // a swing leaf from hinge h, of length lw, closing towards the far end e
   const leaf = (h: number, e: number, k: string) => {
     const lw = Math.abs(e - h); const [hx, hy] = pt(h), [ex, ey] = pt(e), [tx, ty] = pt(h, sg * lw);
-    // the arc runs from the open leaf's tip back to the closed position
+    // the arc runs from the open leaf's tip back to the closed position; a shut door lies in the wall, its swing faint
     const cross = (tx - hx) * (ey - hy) - (ty - hy) * (ex - hx);
-    return <g key={k}><line x1={hx} y1={hy} x2={tx} y2={ty} /><path d={`M${tx} ${ty} A${lw} ${lw} 0 0 ${cross > 0 ? 1 : 0} ${ex} ${ey}`} /></g>;
+    return <g key={k} className={d.open ? '' : 'is-shut'}>{d.open ? <line x1={hx} y1={hy} x2={tx} y2={ty} /> : <line className="blk__leaf-shut" x1={hx} y1={hy} x2={ex} y2={ey} />}<path d={`M${tx} ${ty} A${lw} ${lw} 0 0 ${cross > 0 ? 1 : 0} ${ex} ${ey}`} /></g>;
   };
   return (
     <g className={`blk__door blk__door--${d.type} ${className}`}>{className && <rect className="blk__gap" {...box(o.u0, o.u1, th + 0.02)} />}
       {d.type === 'single' && (d.hinge === 0 ? leaf(o.u0, o.u1, 'a') : leaf(o.u1, o.u0, 'a'))}
       {d.type === 'double' && <>{leaf(o.u0, mid, 'a')}{leaf(o.u1, mid, 'b')}</>}
-      {d.type === 'sliding' && <>{ln(o.u0, sg * 0.05, mid + 0.04, sg * 0.05, 'blk__panel')}{ln(mid - 0.04, sg * 0.11, o.u1, sg * 0.11, 'blk__panel')}
+      {d.type === 'sliding' && <>{d.open ? <>{ln(o.u0 - w / 2 + 0.04, sg * 0.05, o.u0 + 0.04, sg * 0.05, 'blk__panel')}{ln(mid - 0.04, sg * 0.11, o.u1, sg * 0.11, 'blk__panel')}</>
+        : <>{ln(o.u0, sg * 0.05, mid + 0.04, sg * 0.05, 'blk__panel')}{ln(mid - 0.04, sg * 0.11, o.u1, sg * 0.11, 'blk__panel')}</>}
         {ln(o.u0 - w / 2, sg * 0.16, o.u1, sg * 0.16, 'blk__track')}</>}
-      {d.type === 'pocket' && <>{ln(o.u0, 0, mid, 0, 'blk__panel')}{ln(o.u0 - w / 2, 0, o.u0, 0, 'blk__pocket')}</>}
+      {d.type === 'pocket' && <>{d.open ? ln(o.u0, 0, mid, 0, 'blk__panel') : ln(o.u0, 0, o.u1, 0, 'blk__panel')}{ln(o.u0 - w / 2, 0, o.u0, 0, 'blk__pocket')}</>}
     </g>
   );
 }
@@ -785,19 +786,28 @@ function DoorPanel({ plan, b, k, rooms, onRemove }: { plan: PlanId; b: ReturnTyp
       <div className="blk__chips">{DOOR_TYPES.map((x) => <button key={x.id} className={d.type === x.id ? 'is-on' : ''} onClick={() => blocks.setDoor(plan, k, { type: x.id })}>{x.name}</button>)}</div>
       <p className="blk__label-sm">Clear width</p>
       <div className="blk__chips">{type.widths.map((w) => <button key={w} className={d.width === w ? 'is-on' : ''} onClick={() => blocks.setDoor(plan, k, { width: w })}>{w.toFixed(2)} m</button>)}</div>
-      {!outer && (<>
+      {outer ? (<>
+        <p className="blk__label-sm">{swings ? 'Opens' : 'Slides on the'}</p>
+        <div className="blk__chips">
+          {([inwardOf(k), -inwardOf(k) as 1 | -1] as const).map((sd, i) => <button key={sd} className={d.side === sd ? 'is-on' : ''} onClick={() => blocks.setDoor(plan, k, { side: sd })}>{swings ? (i ? 'Outward' : 'Inward') : (i ? 'Outside' : 'Inside')}</button>)}
+        </div>
+      </>) : (<>
         <p className="blk__label-sm">{swings ? 'Opens into' : 'Slides on the side of'}</p>
         <div className="blk__chips">
           {([-1, 1] as const).map((sd) => <button key={sd} className={d.side === sd ? 'is-on' : ''} onClick={() => blocks.setDoor(plan, k, { side: sd })}>{name(sd < 0 ? ca : cb)}</button>)}
         </div>
       </>)}
+      <p className="blk__label-sm">Show it</p>
+      <div className="blk__chips">
+        {([true, false] as const).map((op) => <button key={String(op)} className={d.open === op ? 'is-on' : ''} onClick={() => blocks.setDoor(plan, k, { open: op })}>{op ? 'Open' : 'Closed'}</button>)}
+      </div>
       {d.type === 'single' && (<>
         <p className="blk__label-sm">Hinge</p>
         <div className="blk__chips">
           {([0, 1] as const).map((h) => <button key={h} className={d.hinge === h ? 'is-on' : ''} onClick={() => blocks.setDoor(plan, k, { hinge: h })}>{horiz ? (h ? 'Right end' : 'Left end') : (h ? 'Front end' : 'Back end')}</button>)}
         </div>
       </>)}
-      <p className="blk__note">{outer ? 'An entrance opens inward. ' : ''}The floor it {swings ? 'swings over' : 'needs to step through'} is kept clear of walls and furniture.</p>
+      <p className="blk__note">{outer && d.side !== inwardOf(k) ? 'Opening outward: the floor inside keeps a walkway clear. ' : ''}A closed door blocks the way in the walk-through. The floor it {swings ? 'swings over' : 'needs to step through'} is kept clear of walls and furniture.</p>
       <button className="blk__danger" onClick={onRemove}>Remove this door</button>
     </div>
   );
