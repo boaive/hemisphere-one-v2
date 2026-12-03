@@ -13,7 +13,6 @@ export const openInquiry = () => window.dispatchEvent(new CustomEvent('h1:inquir
 const NAV = [
   { label: 'The intro film', id: 'story' },
   { label: 'Product showcase', id: 'showcase' },
-  { label: 'Products and services', id: 'products' },
   { label: 'Contact', id: 'contact' },
 ];
 const PRODUCT_INTERESTS = ['H1-561 Series', 'Jet Formwork', 'RTARIUM™', 'Concrete premix', 'Concrete chemicals'];

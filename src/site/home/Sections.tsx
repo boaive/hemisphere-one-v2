@@ -93,8 +93,8 @@ export function Header({ theme, page = 'home', bare = false }: { theme: 'light' 
 }
 
 // ------------------------------------------------------------------ chapter rail (desktop): quiet marks, no numbering
-const RAIL = [{ id: 'story', label: 'The intro film' }, { id: 'showcase', label: 'Product showcase' }, { id: 'products', label: 'Products and services' }, { id: 'contact', label: 'Contact' }];
-const RAIL_MAP: Record<string, string> = { story: 'story', 'show-h1': 'showcase', 'show-formwork': 'showcase', 'show-rtarium': 'showcase', 'show-premix': 'showcase', 'show-admix': 'showcase', products: 'products', contact: 'contact' };
+const RAIL = [{ id: 'story', label: 'The intro film' }, { id: 'showcase', label: 'Product showcase' }, { id: 'contact', label: 'Contact' }];
+const RAIL_MAP: Record<string, string> = { story: 'story', 'show-h1': 'showcase', 'show-formwork': 'showcase', 'show-rtarium': 'showcase', 'show-premix': 'showcase', 'show-admix': 'showcase', contact: 'contact' };
 export function Rail({ theme, at: section }: { theme: 'light' | 'dark'; at: string }) {
   const at = RAIL_MAP[section] ?? 'story';
   return (
