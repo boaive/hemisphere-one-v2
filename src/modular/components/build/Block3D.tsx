@@ -103,7 +103,8 @@ function finishTexture(finish: string, hex: string) {
   return t;
 }
 
-type Piece = { p: [number, number, number]; s: [number, number, number]; finish?: string; hex: string; glass?: boolean; u?: number; len?: number };
+type Piece = { p: [number, number, number]; s: [number, number, number]; finish?: string; hex: string; glass?: boolean; u?: number; len?: number; rot?: number };
+const LEAF = '#d9cfbf', FRAME = '#f3f1ec';
 
 /** walls as boxes: each run cut round its openings, split along its segments so each room finishes its own side */
 function wallPieces(t: PlanId, b: BlockLayout, H: number): Piece[] {
@@ -144,11 +145,41 @@ function wallPieces(t: PlanId, b: BlockLayout, H: number): Piece[] {
       put(a, c, 0, H); cap(a, c);
     }
     for (const o of r.openings) {
-      if (o.kind === 'door') { if (DOOR_H < H) { put(o.u0, o.u1, DOOR_H, H); cap(o.u0, o.u1); } continue; }
+      if (o.kind === 'door') {
+        if (DOOR_H < H) { put(o.u0, o.u1, DOOR_H, H); cap(o.u0, o.u1); }
+        const d = o.door!; const lh = Math.min(DOOR_H, H) - 0.02; const w = o.u1 - o.u0; const mid = (o.u0 + o.u1) / 2;
+        // a leaf hinged at h, closing towards e, shown standing open at 70 degrees into the side it swings to
+        const leaf = (h: number, e: number) => {
+          const lw = Math.abs(e - h); const th0 = (70 * Math.PI) / 180; const along = Math.sign(e - h);
+          const du = Math.cos(th0) * along, dv = Math.sin(th0) * d.side;
+          const [hx, hz] = at(r, h, 0); const [dx, dz] = r.horiz ? [du, dv] : [dv, du];
+          out.push({ p: [hx + (dx * lw) / 2 - L / 2, lh / 2 + 0.01, hz + (dz * lw) / 2 - D / 2], s: [lw, lh, 0.04], hex: LEAF, rot: Math.atan2(-dz, dx) });
+        };
+        // a sliding panel, parallel to the wall, between a and c at an offset across it
+        const panel = (a: number, c: number, off: number) => {
+          const [ax, az] = at(r, a, off - 0.02), [bx, bz] = at(r, c, off + 0.02);
+          out.push({ p: [(ax + bx) / 2 - L / 2, lh / 2 + 0.01, (az + bz) / 2 - D / 2], s: [Math.abs(bx - ax), lh, Math.abs(bz - az)], hex: LEAF });
+        };
+        if (d.type === 'single') d.hinge === 0 ? leaf(o.u0, o.u1) : leaf(o.u1, o.u0);
+        else if (d.type === 'double') { leaf(o.u0, mid); leaf(o.u1, mid); }
+        else if (d.type === 'sliding') panel(o.u0 - w * 0.45, o.u0 + w * 0.55, d.side * (th / 2 + 0.04));
+        else panel(o.u0 - w * 0.7, o.u0 + w * 0.3, 0);   // pocket: mostly slid into the wall
+        continue;
+      }
       const top = Math.min(HEAD, H);
       put(o.u0, o.u1, 0, SILL); if (HEAD < H) { put(o.u0, o.u1, HEAD, H); cap(o.u0, o.u1); }
       const [ax, az] = at(r, o.u0, -0.015), [bx, bz] = at(r, o.u1, 0.015);
       out.push({ p: [(ax + bx) / 2 - L / 2, (SILL + top) / 2, (az + bz) / 2 - D / 2], s: [Math.abs(bx - ax), top - SILL, Math.abs(bz - az)], hex: '#bcdcef', glass: true });
+      // the frame and, by style, mullions, a second sash or louvre blades
+      const bar = (u0: number, u1: number, y0: number, y1: number, depth = 0.06, off = 0) => {
+        const [px, pz] = at(r, u0, off - depth / 2), [qx, qz] = at(r, u1, off + depth / 2);
+        out.push({ p: [(px + qx) / 2 - L / 2, (y0 + y1) / 2, (pz + qz) / 2 - D / 2], s: [Math.abs(qx - px), y1 - y0, Math.abs(qz - pz)], hex: FRAME });
+      };
+      const f = 0.04, mid = (o.u0 + o.u1) / 2;
+      bar(o.u0, o.u0 + f, SILL, top); bar(o.u1 - f, o.u1, SILL, top); bar(o.u0, o.u1, top - f, top); bar(o.u0, o.u1, SILL, SILL + f);
+      if (o.style === 'casement' || !o.style) bar(mid - f / 2, mid + f / 2, SILL, top);
+      if (o.style === 'sliding') { bar(mid - 0.06, mid - 0.02, SILL, top, 0.06, -0.03); bar(mid + 0.02, mid + 0.06, SILL, top, 0.06, 0.03); }
+      if (o.style === 'louvre') for (let y = SILL + 0.12; y < top - 0.06; y += 0.12) bar(o.u0 + f, o.u1 - f, y, y + 0.025, 0.09);
       const [sx, sz] = at(r, o.u0 - 0.03, -th / 2 - 0.03), [ex, ez] = at(r, o.u1 + 0.03, th / 2 + 0.03);
       out.push({ p: [(sx + ex) / 2 - L / 2, SILL + 0.015, (sz + ez) / 2 - D / 2], s: [Math.abs(ex - sx), 0.03, Math.abs(ez - sz)], hex: '#f1efea' });
     }
@@ -165,7 +196,7 @@ function WallMesh({ w }: { w: Piece }) {
   }, [w.finish, w.hex, w.len, w.u, w.s, w.p]);
   useEffect(() => () => map?.dispose(), [map]);
   return (
-    <mesh position={w.p} castShadow={!w.glass} receiveShadow>
+    <mesh position={w.p} rotation-y={w.rot ?? 0} castShadow={!w.glass} receiveShadow>
       <boxGeometry args={w.s} />
       {w.glass ? <meshPhysicalMaterial color={w.hex} transparent opacity={0.32} roughness={0.05} />
         : map ? <meshStandardMaterial map={map} roughness={w.finish === 'paint' ? 0.85 : 0.95} /> : <meshStandardMaterial color={w.hex} roughness={0.8} />}

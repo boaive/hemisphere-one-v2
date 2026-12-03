@@ -7,7 +7,7 @@
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blockedDoors, blocks, planChecks, swingSign, colourHex, crampedRooms, fitBox, furnishPlan, gridOf, MIN_ROOM,
+  FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blockedDoors, blocks, planChecks, cellRooms, doorSpecOf, segSides, DOOR_TYPES, WIN_STYLES, WIN_W, colourHex, crampedRooms, fitBox, furnishPlan, gridOf, MIN_ROOM,
   isOuter, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, type PlanId, type Run,
 } from '../../build/block';
 import { FloorPatterns, Piece } from './blockArt';
@@ -52,8 +52,8 @@ const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'view', label: 'View', hint: 'Our furniture for each kind of room, kept clear of the doors. Choosing your own pieces comes next.' },
   { id: 'select', label: 'Move', hint: 'Click a wall to move it: drag it, or type its distance. A room can be no smaller than 1.2 m across.' },
   { id: 'wall', label: 'Walls', hint: 'Click a grid line to add a wall, click it again to remove it. Drag along the grid to draw several.' },
-  { id: 'door', label: 'Doors', hint: 'Click a wall to put a door in it, again to take it out. A door in an outer wall is the entrance. Red means it has no room to open.' },
-  { id: 'window', label: 'Windows', hint: 'Click an outer wall to add a window; each click moves through T1, T2, T3, T4 and none.' },
+  { id: 'door', label: 'Doors', hint: 'Click a wall to put a door in it; click a door to choose its type, width, swing and hinge. A door in an outer wall is the entrance. Red means it has no room to open.' },
+  { id: 'window', label: 'Windows', hint: 'Click an outer wall to add a window; click a window to choose its size (T1 to T4) and how it opens.' },
 ];
 const PLANS: { id: PlanId; label: string }[] = [{ id: 'H', label: 'House' }, { id: 'A', label: 'Shell A' }, { id: 'B', label: 'Shell B' }];
 const T_OUT = 0.2, T_IN = 0.1;
@@ -67,6 +67,7 @@ export default function BlockEditor() {
   useEffect(() => { if (!notice) return; const id = setTimeout(() => blocks.dismiss(), 6000); return () => clearTimeout(id); }, [notice]);
   const [selRoom, setSelRoom] = useState<string | null>(null);
   const [selWall, setSelWall] = useState<string | null>(null);
+  const [selOpen, setSelOpen] = useState<string | null>(null);   // the door or window picked
   const [view, setView] = useState<'2d' | '3d'>('2d');
   const [cut, setCut] = useState(true);
   // grid paper: a green cutting mat (the default), or light green or blue engineering paper
@@ -85,7 +86,10 @@ export default function BlockEditor() {
   const part = selWall ? partitionOf(b, selWall) : null;
   useEffect(() => { if (selRoom && !room) setSelRoom(null); }, [room, selRoom]);
   const pick = (p: PlanId) => { setPlan(p); setSelRoom(null); setSelWall(null); };
-  const go = (s: Step) => { setStepUI(s); setTool(STEP_UI.find((x) => x.id === s)!.tools[0]); setSelRoom(null); setSelWall(null); };
+  const go = (s: Step) => { setStepUI(s); setTool(STEP_UI.find((x) => x.id === s)!.tools[0]); setSelRoom(null); setSelWall(null); setSelOpen(null); };
+  useEffect(() => { setSelOpen(null); }, [plan, tool]);
+  // the picked opening, if it is still there
+  const open = selOpen && (b.doors.includes(selOpen) ? 'door' : b.windows[selOpen] ? 'window' : null);
   const stepIdx = STEP_UI.findIndex((x) => x.id === stepUI);
 
   // the workspace: the planner can fill the screen, like a drawing program, with zoom and pan, a cursor readout and keys
@@ -134,8 +138,14 @@ export default function BlockEditor() {
     } else if (tool === 'wall' && !outer) {
       if (start) { drag.current = !walls.has(k); blocks.mark(); }
       if (drag.current !== null) blocks.setWall(plan, k, drag.current, false);
-    } else if (start && tool === 'door' && (walls.has(k) || outer)) blocks.toggleDoor(plan, k);
-    else if (start && tool === 'window' && outer) blocks.cycleWindow(plan, k);
+    } else if (start && tool === 'door' && (walls.has(k) || outer)) {
+      // a click on a door picks it; on a plain wall, puts a door in and picks it
+      if (!b.doors.includes(k)) blocks.toggleDoor(plan, k);
+      setSelOpen(blocks.get()[plan].doors.includes(k) ? k : null);
+    } else if (start && tool === 'window' && outer) {
+      if (!b.windows[k] && !b.doors.includes(k)) { if (!blocks.setWindow(plan, k, 'T2')) blocks.setWindow(plan, k, 'T1'); }
+      setSelOpen(blocks.get()[plan].windows[k] ? k : null);
+    }
   };
   const usable = (k: string) => {
     const outer = isOuter(k, plan, b);
@@ -217,6 +227,11 @@ export default function BlockEditor() {
   });
   // keys: V move, W walls, D doors, N windows, R rooms, F furniture, 2 / 3 views, Ctrl+Z undo, Delete removes the picked wall,
   // 0 fits the plan, Space pans, Esc leaves the picked wall (and then the workspace)
+  const removePicked = () => {
+    if (selWall) { blocks.removeWall(plan, selWall); setSelWall(null); }
+    else if (selOpen && open === 'door') { blocks.toggleDoor(plan, selOpen); setSelOpen(null); }
+    else if (selOpen && open === 'window') { blocks.setWindow(plan, selOpen, null); setSelOpen(null); }
+  };
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
@@ -230,9 +245,9 @@ export default function BlockEditor() {
     const acts: Record<string, () => void> = {
       v: () => use('select'), w: () => use('wall'), d: () => use('door'), n: () => use('window'), r: () => use('room'), f: () => use('view'),
       '2': () => setView('2d'), '3': () => setView('3d'), '0': () => setZoom(null),
-      delete: () => { if (selWall) { blocks.removeWall(plan, selWall); setSelWall(null); } },
-      backspace: () => { if (selWall) { blocks.removeWall(plan, selWall); setSelWall(null); } },
-      escape: () => { if (selWall || selRoom) { setSelWall(null); setSelRoom(null); } else if (full) toggleFull(); },
+      delete: () => removePicked(),
+      backspace: () => removePicked(),
+      escape: () => { if (selWall || selRoom || selOpen) { setSelWall(null); setSelRoom(null); setSelOpen(null); } else if (full) toggleFull(); },
     };
     if (acts[k]) { e.preventDefault(); acts[k](); }
   };
@@ -337,6 +352,11 @@ export default function BlockEditor() {
           <g className="blk__furniture" aria-hidden="true">{items.map((it, i) => <Piece key={i} it={it} />)}</g>
           {/* walls, cut round their doors and windows */}
           <g className="blk__walls">{runs.map((r, i) => <Wall key={i} r={r} />)}</g>
+          {/* the picked door or window */}
+          {selOpen && runs.flatMap((r) => r.openings.filter((o) => o.key === selOpen).map((o) => {
+            const t = 0.34; const box = r.horiz ? { x: o.u0, y: r.at - t / 2, width: o.u1 - o.u0, height: t } : { x: r.at - t / 2, y: o.u0, width: t, height: o.u1 - o.u0 };
+            return <rect key={`so${o.key}`} className="blk__selopen" {...box} />;
+          }))}
           {/* the selected wall, from junction to junction */}
           {part && part.segs.map((k) => {
             const [x1, y1, x2, y2] = segEnds(k, step); const t = T_IN + 0.03;
@@ -411,7 +431,11 @@ export default function BlockEditor() {
           </div>
         )}
 
-        {part && wallInfo ? (
+        {open === 'door' && selOpen ? (
+          <DoorPanel plan={plan} b={b} k={selOpen} rooms={rooms} onRemove={() => { blocks.toggleDoor(plan, selOpen); setSelOpen(null); }} />
+        ) : open === 'window' && selOpen ? (
+          <WindowPanel plan={plan} b={b} k={selOpen} onRemove={() => { blocks.setWindow(plan, selOpen, null); setSelOpen(null); }} />
+        ) : part && wallInfo ? (
           <div className="blk__edit">
             <h3 className="blk__h">Wall <small>{m(wallInfo.len)} long</small></h3>
             <label className="blk__field">
@@ -508,24 +532,39 @@ function Wall({ r }: { r: Run }) {
         return <rect key={i} className="blk__solid" {...box(a, c)} />;
       })}
       {r.openings.map((o) => {
-        const w = o.u1 - o.u0;
+        const w = o.u1 - o.u0; const mid = (o.u0 + o.u1) / 2;
+        const ln = (u1: number, o1: number, u2: number, o2: number, cls?: string, k?: string | number) => {
+          const [x1, y1] = pt(u1, o1), [x2, y2] = pt(u2, o2); return <line key={k} className={cls} x1={x1} y1={y1} x2={x2} y2={y2} />;
+        };
         if (o.kind === 'window') {
-          const [lx, ly] = pt((o.u0 + o.u1) / 2, r.at === 0 ? (r.horiz ? -0.18 : -0.24) : (r.horiz ? 0.3 : 0.26));
+          const [lx, ly] = pt(mid, r.at === 0 ? (r.horiz ? -0.18 : -0.24) : (r.horiz ? 0.3 : 0.26));
+          const st = o.style ?? 'casement';
           return (
-            <g key={o.key} className="blk__win">
+            <g key={o.key} className={`blk__win blk__win--${st}`}>
               <rect {...box(o.u0, o.u1)} />
-              <line x1={pt(o.u0, -0.025)[0]} y1={pt(o.u0, -0.025)[1]} x2={pt(o.u1, -0.025)[0]} y2={pt(o.u1, -0.025)[1]} />
-              <line x1={pt(o.u0, 0.025)[0]} y1={pt(o.u0, 0.025)[1]} x2={pt(o.u1, 0.025)[0]} y2={pt(o.u1, 0.025)[1]} />
+              {st === 'sliding' ? <>{ln(o.u0, -0.03, mid + 0.06, -0.03)}{ln(mid - 0.06, 0.03, o.u1, 0.03)}</>
+                : st === 'fixed' ? ln(o.u0, 0, o.u1, 0)
+                : st === 'louvre' ? <>{ln(o.u0, 0, o.u1, 0)}{Array.from({ length: Math.max(2, Math.round(w / 0.12)) }, (_, n) => { const u = o.u0 + ((n + 0.5) * w) / Math.max(2, Math.round(w / 0.12)); return ln(u - 0.04, -0.06, u + 0.04, 0.06, undefined, n); })}</>
+                : <>{ln(o.u0, -0.025, o.u1, -0.025)}{ln(o.u0, 0.025, o.u1, 0.025)}{ln(mid, -0.06, mid, 0.06)}</>}
               <text x={lx} y={ly + (r.horiz ? 0 : 0.07)}>{o.win}</text>
             </g>
           );
         }
-        const sg = swingSign(r);   // entrances open inward
-        const [hx, hy] = pt(o.u0), [ex, ey] = pt(o.u1), [tx, ty] = r.horiz ? [o.u0, r.at + sg * w] : [r.at + sg * w, o.u0];
+        const d = o.door!; const sg = d.side;
+        // a swing leaf from hinge h, of length lw, closing towards the far end e
+        const leaf = (h: number, e: number, k: string) => {
+          const lw = Math.abs(e - h); const [hx, hy] = pt(h), [ex, ey] = pt(e), [tx, ty] = pt(h, sg * lw);
+          // the arc runs from the open leaf's tip back to the closed position
+          const cross = (tx - hx) * (ey - hy) - (ty - hy) * (ex - hx);
+          return <g key={k}><line x1={hx} y1={hy} x2={tx} y2={ty} /><path d={`M${tx} ${ty} A${lw} ${lw} 0 0 ${cross > 0 ? 1 : 0} ${ex} ${ey}`} /></g>;
+        };
         return (
-          <g key={o.key} className="blk__door">
-            <line x1={hx} y1={hy} x2={tx} y2={ty} />
-            <path d={`M${tx} ${ty} A${w} ${w} 0 0 ${(r.horiz ? 0 : 1) ^ (sg < 0 ? 1 : 0)} ${ex} ${ey}`} />
+          <g key={o.key} className={`blk__door blk__door--${d.type}`}>
+            {d.type === 'single' && (d.hinge === 0 ? leaf(o.u0, o.u1, 'a') : leaf(o.u1, o.u0, 'a'))}
+            {d.type === 'double' && <>{leaf(o.u0, mid, 'a')}{leaf(o.u1, mid, 'b')}</>}
+            {d.type === 'sliding' && <>{ln(o.u0, sg * 0.05, mid + 0.04, sg * 0.05, 'blk__panel')}{ln(mid - 0.04, sg * 0.11, o.u1, sg * 0.11, 'blk__panel')}
+              {ln(o.u0 - w / 2, sg * 0.16, o.u1, sg * 0.16, 'blk__track')}</>}
+            {d.type === 'pocket' && <>{ln(o.u0, 0, mid, 0, 'blk__panel')}{ln(o.u0 - w / 2, 0, o.u0, 0, 'blk__pocket')}</>}
           </g>
         );
       })}
@@ -565,5 +604,53 @@ function SizeField({ label, value, max, step, onSet }: { label: string; value: n
         <em>m</em>
       </span>
     </label>
+  );
+}
+
+/** the picked door: its type, width, the room it swings into and the end its hinge is at */
+function DoorPanel({ plan, b, k, rooms, onRemove }: { plan: PlanId; b: ReturnType<typeof blocks.get>['H']; k: string; rooms: ReturnType<typeof roomsOf>; onRemove: () => void }) {
+  const d = doorSpecOf(plan, b, k); const outer = isOuter(k, plan, b);
+  const byCell = cellRooms(rooms); const [ca, cb] = segSides(k, plan, b);
+  const name = (c: string | null) => (c ? byCell.get(c)?.meta.type ?? 'Room' : 'Outside');
+  const horiz = k[0] === 'h'; const swings = d.type === 'single' || d.type === 'double';
+  const type = DOOR_TYPES.find((x) => x.id === d.type)!;
+  return (
+    <div className="blk__edit">
+      <h3 className="blk__h">{outer ? 'Entrance door' : 'Door'} <small>{type.name} · {d.width.toFixed(2)} m</small></h3>
+      <p className="blk__label-sm">Type</p>
+      <div className="blk__chips">{DOOR_TYPES.map((x) => <button key={x.id} className={d.type === x.id ? 'is-on' : ''} onClick={() => blocks.setDoor(plan, k, { type: x.id })}>{x.name}</button>)}</div>
+      <p className="blk__label-sm">Clear width</p>
+      <div className="blk__chips">{type.widths.map((w) => <button key={w} className={d.width === w ? 'is-on' : ''} onClick={() => blocks.setDoor(plan, k, { width: w })}>{w.toFixed(2)} m</button>)}</div>
+      {!outer && (<>
+        <p className="blk__label-sm">{swings ? 'Opens into' : 'Slides on the side of'}</p>
+        <div className="blk__chips">
+          {([-1, 1] as const).map((sd) => <button key={sd} className={d.side === sd ? 'is-on' : ''} onClick={() => blocks.setDoor(plan, k, { side: sd })}>{name(sd < 0 ? ca : cb)}</button>)}
+        </div>
+      </>)}
+      {d.type === 'single' && (<>
+        <p className="blk__label-sm">Hinge</p>
+        <div className="blk__chips">
+          {([0, 1] as const).map((h) => <button key={h} className={d.hinge === h ? 'is-on' : ''} onClick={() => blocks.setDoor(plan, k, { hinge: h })}>{horiz ? (h ? 'Right end' : 'Left end') : (h ? 'Front end' : 'Back end')}</button>)}
+        </div>
+      </>)}
+      <p className="blk__note">{outer ? 'An entrance opens inward. ' : ''}The floor it {swings ? 'swings over' : 'needs to step through'} is kept clear of walls and furniture.</p>
+      <button className="blk__danger" onClick={onRemove}>Remove this door</button>
+    </div>
+  );
+}
+
+/** the picked window: its size (T1-T4) and how it opens */
+function WindowPanel({ plan, b, k, onRemove }: { plan: PlanId; b: ReturnType<typeof blocks.get>['H']; k: string; onRemove: () => void }) {
+  const win = b.windows[k]; const style = b.winStyle?.[k] ?? 'casement';
+  return (
+    <div className="blk__edit">
+      <h3 className="blk__h">Window <small>{win} · {WIN_W[win].toFixed(2)} m wide</small></h3>
+      <p className="blk__label-sm">Size</p>
+      <div className="blk__chips">{WINDOWS.map((w) => <button key={w} className={win === w ? 'is-on' : ''} onClick={() => blocks.setWindow(plan, k, w)}>{w} <small>{WIN_W[w].toFixed(2)} m</small></button>)}</div>
+      <p className="blk__label-sm">Opens as</p>
+      <div className="blk__chips">{WIN_STYLES.map((x) => <button key={x.id} className={style === x.id ? 'is-on' : ''} onClick={() => blocks.setWinStyle(plan, k, x.id)}>{x.name}</button>)}</div>
+      <p className="blk__note">T1-T4 widths are placeholders until the final sizes are confirmed.</p>
+      <button className="blk__danger" onClick={onRemove}>Remove this window</button>
+    </div>
   );
 }

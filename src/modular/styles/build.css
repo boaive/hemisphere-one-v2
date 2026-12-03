@@ -1485,3 +1485,9 @@ html.is-cfg-full {
 .blk__plan--mat .blk__win text { fill: #eaf3ec; }
 .blk__plan--mat .blk__dim--live line { stroke: #fcd301; }
 .blk__plan--mat .blk__dim--live text { fill: #fcd301; }
+/* doors and windows by type */
+.blk__selopen { fill: rgba(252, 211, 1, 0.28); stroke: #e0b800; stroke-width: 0.02; pointer-events: none; }
+.blk__door .blk__panel { stroke-width: 0.035; stroke-dasharray: none; }
+.blk__door .blk__track { stroke-width: 0.008; stroke-dasharray: 0.05 0.04; opacity: 0.7; }
+.blk__door .blk__pocket { stroke-width: 0.02; stroke-dasharray: 0.04 0.03; }
+.blk__plan--mat .blk__selopen { fill: rgba(252, 211, 1, 0.35); }

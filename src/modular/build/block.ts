@@ -30,6 +30,23 @@ export const WINDOWS: WinType[] = ['T1', 'T2', 'T3', 'T4'];
 /** window widths in metres; placeholders until the client gives the T1-T4 sizes */
 export const WIN_W: Record<WinType, number> = { T1: 0.6, T2: 0.9, T3: 1.2, T4: 1.5 };
 export const DOOR_W = 0.9;
+/** window styles: how the sash opens (drawn in the plan and in 3D) */
+export type WinStyle = 'casement' | 'sliding' | 'fixed' | 'louvre';
+export const WIN_STYLES: { id: WinStyle; name: string }[] = [
+  { id: 'casement', name: 'Casement' }, { id: 'sliding', name: 'Sliding' }, { id: 'fixed', name: 'Fixed' }, { id: 'louvre', name: 'Louvre' },
+];
+/** door types and the clear widths each comes in (metres) */
+export type DoorType = 'single' | 'double' | 'sliding' | 'pocket';
+export const DOOR_TYPES: { id: DoorType; name: string; widths: number[] }[] = [
+  { id: 'single', name: 'Single swing', widths: [0.75, 0.8, 0.9, 1.0] },
+  { id: 'double', name: 'Double swing', widths: [1.2, 1.5, 1.8] },
+  { id: 'sliding', name: 'Sliding', widths: [0.9, 1.2, 1.5, 1.8] },
+  { id: 'pocket', name: 'Pocket', widths: [0.75, 0.8, 0.9] },
+];
+/** a door: its type, clear width, the side it swings into (+1: towards larger z or x) and the end its hinge is at */
+export interface DoorSpec { type: DoorType; width: number; side: 1 | -1; hinge: 0 | 1 }
+/** the space a person needs to step through a door that does not swing, either side */
+export const WALKWAY = 0.6;
 
 export const ROOM_TYPES = ['Living', 'Bedroom', 'Kitchen', 'Dining', 'Bathroom', 'Store', 'Utility'] as const;
 export type RoomType = (typeof ROOM_TYPES)[number];
@@ -65,6 +82,8 @@ export interface BlockLayout {
   walls: string[];                    // interior wall segments (see segKey)
   doors: string[];                    // interior segments that carry a door (each is also a wall)
   windows: Record<string, WinType>;   // outer segments that carry a window
+  doorSpec?: Record<string, Partial<DoorSpec>>;   // by door segment: type, width, swing side, hinge (defaults: single 0.9)
+  winStyle?: Record<string, WinStyle>;            // by window segment (default casement)
   rooms: Record<string, RoomMeta>;    // by room key (its first cell)
   use: boolean;                       // shells: use this block for every shell of its type in the house
 }
@@ -72,6 +91,10 @@ export interface BlockLayout {
 export interface BlocksState { H: BlockLayout; A: BlockLayout; B: BlockLayout; rev: number; notice: string }
 type Dims = Pick<BlockLayout, 'step' | 'L' | 'D'>;
 
+/** a by-segment record with its keys moved (a key mapped to null is dropped) */
+function rekey<V>(rec: Record<string, V> | undefined, f: (k: string) => string | null): Record<string, V> {
+  const out: Record<string, V> = {}; for (const [k, v] of Object.entries(rec ?? {})) { const n = f(k); if (n) out[n] = v; } return out;
+}
 const fresh = (step = DEFAULT_STEP): BlockLayout => ({ step, walls: [], doors: [], windows: {}, rooms: {}, use: true });
 
 // ---------------------------------------------------------------- grid geometry
@@ -139,8 +162,19 @@ export function roomsOf(t: PlanId, b: BlockLayout): Room[] {
 export const colourHex = (id: string) => WALL_COLOURS.find((c) => c.id === id)?.hex ?? WALL_COLOURS[0].hex;
 
 /** a straight run of wall along one grid line, with its door and window openings (metres along the run) */
-export interface Opening { kind: 'door' | 'window'; key: string; u0: number; u1: number; win?: WinType }
+export interface Opening { kind: 'door' | 'window'; key: string; u0: number; u1: number; win?: WinType; door?: DoorSpec; style?: WinStyle }
 export interface Run { horiz: boolean; at: number; u0: number; u1: number; outer: boolean; segs: string[]; openings: Opening[] }
+/** a door's full spec, with the defaults filled in; an entrance always swings inward */
+export function doorSpecOf(t: PlanId, b: BlockLayout, key: string): DoorSpec {
+  const s = b.doorSpec?.[key] ?? {}; const type = s.type ?? 'single';
+  const widths = DOOR_TYPES.find((d) => d.id === type)!.widths;
+  const width = s.width && widths.includes(s.width) ? s.width : type === 'single' ? 0.9 : widths[0];
+  let side = s.side ?? 1;
+  if (isOuter(key, t, b)) { const [d, a, c] = key.split(','); side = (d === 'h' ? +c : +a) === 0 ? 1 : -1; }
+  return { type, width, side, hinge: s.hinge ?? 0 };
+}
+/** how far a door's leaf reaches into the room it swings into (a double door: each leaf, half the width) */
+export const leafOf = (d: DoorSpec, w: number) => (d.type === 'single' ? w : d.type === 'double' ? w / 2 : 0);
 /** every wall as straight runs: the outer walls and the partitions, merged where segments meet end to end */
 export function runsOf(t: PlanId, b: BlockLayout): Run[] {
   const { nx, nz, step } = gridOf(t, b);
@@ -150,10 +184,12 @@ export function runsOf(t: PlanId, b: BlockLayout): Run[] {
     const u0 = start * step, u1 = (start + segs.length) * step; const openings: Opening[] = [];
     for (let n = 0; n < segs.length; n++) {
       const k = segs[n]; const mid = (start + n + 0.5) * step;
-      const want = doors.has(k) ? DOOR_W : b.windows[k] ? WIN_W[b.windows[k]] : 0; if (!want) continue;
-      const w = Math.min(want, u1 - u0 - (doors.has(k) ? 0.2 : 0.3));
+      const spec = doors.has(k) ? doorSpecOf(t, b, k) : null;
+      const want = spec ? spec.width : b.windows[k] ? WIN_W[b.windows[k]] : 0; if (!want) continue;
+      const w = Math.min(want, u1 - u0 - (spec ? 0.2 : 0.3));
       let a = mid - w / 2; a = Math.max(u0 + 0.1, Math.min(a, u1 - 0.1 - w));
-      openings.push(doors.has(k) ? { kind: 'door', key: k, u0: a, u1: a + w } : { kind: 'window', key: k, u0: a, u1: a + w, win: b.windows[k] });
+      openings.push(spec ? { kind: 'door', key: k, u0: a, u1: a + w, door: spec }
+        : { kind: 'window', key: k, u0: a, u1: a + w, win: b.windows[k], style: b.winStyle?.[k] ?? 'casement' });
     }
     out.push({ horiz, at: line * step, u0, u1, outer, segs, openings });
   };
@@ -246,9 +282,12 @@ const IN_THE_WAY = 'That would stand in a door’s way. The floor a door swings 
 /** the floor each door needs clear: the square its leaf swings over, and the same on the other side to walk through */
 export function doorZones(t: PlanId, b: BlockLayout): { key: string; horiz: boolean; at: number; rect: [number, number, number, number] }[] {
   return runsOf(t, b).flatMap((r) => r.openings.filter((o) => o.kind === 'door').map((o) => {
-    const w = o.u1 - o.u0;
-    // an entrance door (in the outer wall) needs only the floor inside; a door between rooms needs both sides
-    const lo = r.outer && r.at > 0 ? r.at - w : r.outer ? r.at : r.at - w, hi = r.outer && r.at > 0 ? r.at : r.at + w;
+    const w = o.u1 - o.u0; const d = o.door!;
+    // the side it swings into needs the leaf's reach; the other side (and both, for sliding and pocket doors) a walkway.
+    // An entrance needs only the floor inside.
+    const swing = Math.max(leafOf(d, w), WALKWAY);
+    const plus = d.side > 0 ? swing : WALKWAY, minus = d.side < 0 ? swing : WALKWAY;
+    const lo = r.outer && r.at === 0 ? r.at : r.at - minus, hi = r.outer && r.at > 0 ? r.at : r.at + plus;
     return { key: o.key, horiz: r.horiz, at: r.at, rect: (r.horiz ? [o.u0, lo, o.u1, hi] : [lo, o.u0, hi, o.u1]) as [number, number, number, number] };
   }));
 }
@@ -361,10 +400,10 @@ function regrid(t: PlanId, b: BlockLayout, step: number): BlockLayout {
     const [x, z, h] = mid(k, step); const o = segAt(b.step, !!h, x, z); if (o && old.has(o)) next.walls.push(k);
   }
   const walls = new Set(next.walls);
-  for (const k of b.doors) { const [x, z, h] = mid(k, b.step); const n = segAt(step, !!h, x, z); if (n && (walls.has(n) || onGrid(n, nx, nz, true))) next.doors.push(n); }
-  for (const [k, w] of Object.entries(b.windows)) {
-    const [x, z, h] = mid(k, b.step); const n = segAt(step, !!h, x, z); if (n && onGrid(n, nx, nz, true)) next.windows[n] = w;
-  }
+  const to = (k: string) => { const [x, z, h] = mid(k, b.step); return segAt(step, !!h, x, z); };
+  for (const k of b.doors) { const n = to(k); if (n && (walls.has(n) || onGrid(n, nx, nz, true))) next.doors.push(n); }
+  for (const [k, w] of Object.entries(b.windows)) { const n = to(k); if (n && onGrid(n, nx, nz, true)) next.windows[n] = w; }
+  next.doorSpec = rekey(b.doorSpec, to); next.winStyle = rekey(b.winStyle, to);
   return carry(t, b, next);
 }
 
@@ -431,6 +470,35 @@ export const blocks = {
     }
     edit(t, () => next);
   },
+  /** change a door's type, width, swing side or hinge; refused if it would no longer open or would hit a wall */
+  setDoor(t: PlanId, key: string, patch: Partial<DoorSpec>) {
+    load(); const b = state[t]; if (!b.doors.includes(key)) return false;
+    const cur = doorSpecOf(t, b, key); const nextSpec = { ...cur, ...patch };
+    if (patch.type && patch.type !== cur.type && !patch.width) {
+      const ws = DOOR_TYPES.find((d) => d.id === patch.type)!.widths; nextSpec.width = ws.reduce((p, q) => (Math.abs(q - cur.width) < Math.abs(p - cur.width) ? q : p));
+    }
+    const next = { ...b, doorSpec: { ...b.doorSpec, [key]: nextSpec } };
+    const fits = runsOf(t, next).some((r) => r.openings.some((o) => o.key === key && o.u1 - o.u0 >= nextSpec.width - 1e-6));
+    if (!fits) { refuse(`A ${nextSpec.width} m door does not fit in that stretch of wall.`); return false; }
+    if (blockedDoors(t, next).length > blockedDoors(t, b).length) { refuse('That door would have no room to open: a wall is in its way.'); return false; }
+    if (openingClashes(t, next).length > openingClashes(t, b).length) { refuse('That door would run into a wall junction or another opening.'); return false; }
+    edit(t, () => next); return true;
+  },
+  /** put a window in an outer wall (or change its size; null takes it out); refused if it would hit a wall or opening */
+  setWindow(t: PlanId, key: string, win: WinType | null) {
+    load(); const b = state[t]; if (!isOuter(key, t, b) || b.doors.includes(key)) return false;
+    const windows = { ...b.windows }; if (win) windows[key] = win; else delete windows[key];
+    const next = { ...b, windows };
+    if (win) {
+      const fits = runsOf(t, next).some((r) => r.openings.some((o) => o.key === key && o.u1 - o.u0 >= WIN_W[win] - 1e-6));
+      if (!fits) { refuse(`A ${win} window (${WIN_W[win]} m) does not fit in that wall.`); return false; }
+      if (openingClashes(t, next).length > openingClashes(t, b).length) { refuse('That window would run into a wall junction or another opening.'); return false; }
+    }
+    edit(t, () => next); return true;
+  },
+  setWinStyle(t: PlanId, key: string, style: WinStyle) {
+    load(); if (!state[t].windows[key]) return; edit(t, (x) => ({ ...x, winStyle: { ...x.winStyle, [key]: style } }));
+  },
   /** windows on the outer walls: none -> T1 -> T2 -> T3 -> T4 -> none */
   cycleWindow(t: PlanId, key: string) {
     load(); const b = state[t]; if (!isOuter(key, t, b) || b.doors.includes(key)) return;
@@ -464,8 +532,9 @@ export const blocks = {
         if (grow) walls.add(pk(f)); else { walls.delete(pk(f)); doors.delete(pk(f)); }
       }
     }
-    for (const k of p.segs) { walls.add(shift(k)); if (doors.has(k)) { doors.delete(k); doors.add(shift(k)); } }
-    return editWalls(t, (x) => ({ ...x, walls: [...walls], doors: [...doors].filter((k) => walls.has(k) || isOuter(k, t, x)) }), undoable) ? shift(key) : null;
+    const moved = new Map<string, string>();
+    for (const k of p.segs) { walls.add(shift(k)); if (doors.has(k)) { doors.delete(k); doors.add(shift(k)); moved.set(k, shift(k)); } }
+    return editWalls(t, (x) => ({ ...x, walls: [...walls], doors: [...doors].filter((k) => walls.has(k) || isOuter(k, t, x)), doorSpec: rekey(x.doorSpec, (k) => moved.get(k) ?? k) }), undoable) ? shift(key) : null;
   },
   /** take out a whole partition, from junction to junction */
   removeWall(t: PlanId, key: string) {
@@ -489,15 +558,12 @@ export const blocks = {
       if (d === 'v' && j === oz - 1) for (let u = oz; u < nz; u++) grown.add(segKey('v', i, u));
     }
     const walls = [...grown].filter((k) => onGrid(k, nx, nz, false));
+    // openings on the right and front walls move with them
+    const out = (k: string) => { const [d, a, c] = k.split(','); return d === 'v' && +a === ox ? segKey('v', nx, +c) : d === 'h' && +c === oz ? segKey('h', +a, nz) : k; };
     const windows: Record<string, WinType> = {};
-    for (const [k, w] of Object.entries(b.windows)) {
-      const [d, a, c] = k.split(','); const i = +a, j = +c;
-      const moved = d === 'v' && i === ox ? segKey('v', nx, j) : d === 'h' && j === oz ? segKey('h', i, nz) : k;
-      if (onGrid(moved, nx, nz, true)) windows[moved] = w;
-    }
-    const doors = b.doors.map((k) => { const [d, a, c] = k.split(','); return d === 'v' && +a === ox ? segKey('v', nx, +c) : d === 'h' && +c === oz ? segKey('h', +a, nz) : k; })
-      .filter((k) => walls.includes(k) || onGrid(k, nx, nz, true));
-    editWalls('H', () => ({ ...next, walls, doors, windows }));
+    for (const [k, w] of Object.entries(b.windows)) { const m = out(k); if (onGrid(m, nx, nz, true)) windows[m] = w; }
+    const doors = b.doors.map(out).filter((k) => walls.includes(k) || onGrid(k, nx, nz, true));
+    editWalls('H', () => ({ ...next, walls, doors, windows, doorSpec: rekey(b.doorSpec, out), winStyle: rekey(b.winStyle, out) }));
   },
   setRoom(t: PlanId, key: string, patch: Partial<RoomMeta>) {
     load(); const room = roomsOf(t, state[t]).find((r) => r.key === key); if (!room) return;
@@ -571,7 +637,7 @@ const hits = (a: Rect, b: Rect) => a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a
 /** the floor each door's leaf sweeps: furniture keeps clear of it */
 export function doorClearances(runs: Run[]): Rect[] {
   return runs.flatMap((r) => r.openings.filter((o) => o.kind === 'door').map((o): Rect => {
-    const w = o.u1 - o.u0, a = r.at, c = r.at + swingSign(r) * w;   // the side it opens into
+    const w = o.u1 - o.u0, a = r.at, c = r.at + o.door!.side * Math.max(leafOf(o.door!, w), WALKWAY);   // the side it opens into
     return r.horiz ? [o.u0, Math.min(a, c), o.u1, Math.max(a, c)] : [Math.min(a, c), o.u0, Math.max(a, c), o.u1];
   }));
 }
