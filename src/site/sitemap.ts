@@ -12,8 +12,8 @@ export const SITEMAP: Node[] = [
     { label: 'Premix', path: '/concrete/premix', children: [{ label: 'ENERMIX', path: '/concrete/premix/enermix' }, { label: 'TERRAMIX', path: '/concrete/premix/terramix' }] },
     { label: 'Chemicals', path: '/concrete/chemicals', children: [{ label: 'ACTIPOUR', path: '/concrete/chemicals/actipour' }, { label: 'ACTIMIX', path: '/concrete/chemicals/actimix' }] },
   ] },
-  { label: 'Solutions', path: '/solutions', blurb: 'Housing · Walling · Precast · Flooring · Infra.', children: [
-    { label: 'Housing', path: '/solutions/housing' }, { label: 'Walling', path: '/solutions/walling' }, { label: 'Precast', path: '/solutions/precast' },
+  { label: 'Solutions', path: '/solutions', blurb: 'Modular · Walling · Precast · Flooring · Infra.', children: [
+    { label: 'Modular', path: '/modular/' }, { label: 'Walling', path: '/solutions/walling' }, { label: 'Precast', path: '/solutions/precast' },
     { label: 'Flooring', path: '/solutions/flooring' }, { label: 'Infra', path: '/solutions/infra' },
   ] },
 ];
@@ -36,7 +36,11 @@ export function titleFor(path: string): string | null {
 type L = () => void;
 const ls = new Set<L>();
 export const onRoute = (fn: L) => { ls.add(fn); return () => { ls.delete(fn); }; };
+/** Pages that are their own entry (not this router's): a full page load. */
+export const isOwnPage = (path: string) => /^\/modular(\/|$|#|\?)/.test(path);
+
 export function navigate(path: string) {
+  if (isOwnPage(path)) { window.location.assign(path.replace(/^\/modular(?=$|[#?])/, '/modular/')); return; }
   if (path === window.location.pathname) return;
   window.history.pushState({}, '', path);
   window.scrollTo(0, 0);

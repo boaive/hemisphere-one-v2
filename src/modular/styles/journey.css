@@ -1,0 +1,63 @@
+/* Section 8 after the factory: the arrival. (The journey and the site are films: Transit.tsx, Installation.tsx.) */
+
+/* ---------- Arrival: four numbers, then the invitation ---------- */
+
+.arrival__facts {
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+.arrival__facts li {
+  display: grid;
+  gap: 0.4rem;
+  padding-block: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.arrival__n {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: clamp(3rem, 2rem + 4vw, 6rem);
+  font-weight: 620;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+.arrival__n span {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+.arrival__text {
+  max-width: 22rem;
+  color: var(--text-2);
+}
+@media (min-width: 900px) {
+  .arrival__facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-bottom: 1px solid var(--line);
+  }
+  .arrival__facts li {
+    padding: 2rem 1.5rem 2rem 0;
+    border-bottom: 0;
+  }
+  .arrival__facts li + li {
+    padding-left: 1.5rem;
+    border-left: 1px solid var(--line);
+  }
+}
+
+.arrival__cta {
+  display: grid;
+  gap: 2rem;
+  justify-items: start;
+  margin-top: clamp(4rem, 9vw, 8rem);
+}
+.arrival__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.75rem;
+}

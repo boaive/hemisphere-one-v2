@@ -1,0 +1,1302 @@
+/* Section 5: the configurator, and the shared look of its controls. */
+
+.build {
+  padding-bottom: clamp(4rem, 8vw, 7rem);
+}
+
+.cfg {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+@media (min-width: 1040px) {
+  .cfg {
+    grid-template-columns: minmax(0, 1fr) minmax(21rem, 25rem);
+    gap: 1.5rem;
+  }
+}
+
+/* The view and, under it, the build in figures: in the space that stood empty beside the foot of the panel. */
+.cfg__main {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+@media (min-width: 1040px) {
+  /* A little lower than it was, so that the area and the first figures show under it without scrolling. */
+  .cfg__main .cfg__viewport {
+    height: clamp(26rem, 68svh, 50rem);
+  }
+}
+
+/* ---------- Viewport ---------- */
+
+.cfg__viewport {
+  position: relative;
+  height: clamp(28rem, 76svh, 50rem);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: linear-gradient(180deg, #b6cbdb 0%, #dde4e4 55%, #c9cdb5 100%);
+  box-shadow: var(--shadow);
+  touch-action: pan-y;
+  cursor: crosshair;
+  outline-offset: 4px;
+}
+.cfg__stage {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.9s var(--ease);
+}
+.cfg__stage.is-ready {
+  opacity: 1;
+}
+.cfg__stage canvas {
+  display: block;
+}
+
+.cfg__toolbar {
+  position: absolute;
+  top: 0.85rem;
+  left: 0.85rem;
+  right: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.cfg__toolbar > * {
+  pointer-events: auto;
+}
+
+.glass,
+.seg,
+.cfg__acts,
+.cfg__view,
+.cfg__status {
+  background: rgb(255 255 255 / 0.78);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow:
+    0 0 0 1px rgb(17 18 20 / 0.08),
+    0 8px 24px -12px rgb(17 18 20 / 0.35);
+}
+
+.seg {
+  display: flex;
+  gap: 0.2rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+}
+.seg__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 540;
+  color: #3b3e43;
+  transition:
+    background-color 0.25s var(--ease),
+    color 0.25s var(--ease);
+}
+.seg__btn small {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  color: #6b6e74;
+}
+.seg__btn:hover {
+  color: #0f1a20;
+}
+.seg__btn.is-on {
+  background: #0f1a20;
+  color: #f7f5f0;
+}
+.seg__btn.is-on small {
+  color: #a3a6a9;
+}
+
+.shell-icon {
+  display: inline-block;
+  height: 0.75rem;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+.shell-icon--A {
+  width: 1.5rem;
+}
+.shell-icon--B {
+  width: 0.75rem;
+}
+.shell-icon--A.is-turned {
+  width: 0.75rem;
+  height: 1.5rem;
+}
+
+.cfg__placing {
+  min-height: 2.4rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.86rem;
+  font-weight: 560;
+  box-shadow: 0 8px 24px -12px rgb(17 18 20 / 0.45);
+}
+.cfg__viewport.is-placing {
+  cursor: copy;
+}
+
+/* DOM placed from 3D: plot handles and the selection pill. */
+.cfg__handles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.cfg__extend,
+.cfg__pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  will-change: transform;
+}
+.cfg__extend {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  margin: -1.15rem 0 0 -1.15rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.88);
+  color: #0f1a20;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1;
+  box-shadow:
+    0 0 0 1px rgb(17 18 20 / 0.12),
+    0 8px 20px -10px rgb(17 18 20 / 0.5);
+  transition:
+    background-color 0.2s var(--ease),
+    color 0.2s var(--ease),
+    transform 0.2s var(--ease);
+}
+.cfg__extend:hover,
+.cfg__extend:focus-visible {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.cfg__pill {
+  display: flex;
+  gap: 0.15rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: #0f1a20;
+  box-shadow: 0 10px 28px -12px rgb(17 18 20 / 0.6);
+  translate: -50% -100%;
+}
+.cfg__pill button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.1rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  color: #f7f5f0;
+  font-size: 0.84rem;
+  font-weight: 540;
+  white-space: nowrap;
+}
+.cfg__pill button:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+/* Panel controls */
+.seg--panel {
+  align-self: start;
+  background: var(--bg-2);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.seg--panel .seg__btn {
+  color: var(--text-2);
+}
+.seg--panel .seg__btn.is-on {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.steppers {
+  display: grid;
+  gap: 0.4rem;
+}
+.stepper {
+  display: grid;
+  grid-template-columns: 4.5rem 2.1rem 1fr 2.1rem;
+  align-items: center;
+  gap: 0.4rem;
+}
+.stepper .t-label {
+  color: var(--mute);
+}
+.stepper b {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+.stepper button {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.stepper button:hover:not(:disabled) {
+  border-color: var(--text);
+}
+.stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+.palette__btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.6rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.8rem;
+  border: 1px solid var(--line-strong);
+  text-align: left;
+  font-size: 0.88rem;
+  font-weight: 540;
+  transition:
+    background-color 0.2s var(--ease),
+    border-color 0.2s var(--ease),
+    color 0.2s var(--ease);
+}
+.palette__btn:hover {
+  border-color: var(--text);
+}
+.palette__btn.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.palette__count {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+.toggles--row {
+  grid-template-columns: 1fr;
+}
+.swatches__name {
+  margin-left: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--mute);
+}
+
+.cfg__acts {
+  display: flex;
+  gap: 0.15rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+}
+.tool {
+  min-height: 2.4rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 520;
+  color: #0f1a20;
+  white-space: nowrap;
+  transition: background-color 0.2s var(--ease);
+}
+.tool:hover {
+  background: rgb(17 18 20 / 0.07);
+}
+.tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: none;
+}
+/* Rotate is the action people look for first: give it weight. After .tool, which would take its colour back (it stood before it, and the word was ink on ink). */
+.tool--rotate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #0f1a20;
+  color: #f7f5f0;
+}
+.tool--rotate:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.tool--rotate span {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.cfg__view {
+  position: absolute;
+  right: 0.85rem;
+  bottom: 0.85rem;
+  display: flex;
+  gap: 0.15rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+}
+.cfg__view button {
+  min-width: 2.4rem;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 520;
+  color: #0f1a20;
+  transition: background-color 0.2s var(--ease);
+}
+.cfg__view button:hover {
+  background: rgb(17 18 20 / 0.07);
+}
+.cfg__status {
+  position: absolute;
+  left: 0.85rem;
+  bottom: 0.85rem;
+  max-width: min(32rem, calc(100% - 9rem));
+  margin: 0;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  color: #0f1a20;
+  pointer-events: none;
+}
+
+/* ---------- Panel ---------- */
+
+.cfg__panel {
+  display: grid;
+  gap: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+}
+@media (min-width: 1040px) {
+  .cfg__panel {
+    position: sticky;
+    top: calc(var(--hdr) + 1rem);
+    max-height: calc(100svh - var(--hdr) - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+
+.cfg__group {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1.25rem 1.35rem;
+  border-bottom: 1px solid var(--line);
+}
+.cfg__h {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.05rem;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+.cfg__tag {
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  background: var(--bg-2);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.cfg__note {
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--mute);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.chip {
+  display: inline-grid;
+  gap: 0.05rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--line-strong);
+  text-align: left;
+  font-size: 0.88rem;
+  font-weight: 540;
+  line-height: 1.2;
+  transition:
+    background-color 0.2s var(--ease),
+    border-color 0.2s var(--ease),
+    color 0.2s var(--ease);
+}
+.chip small {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.chip:hover {
+  border-color: var(--text);
+}
+.chip.is-on {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+.chip.is-on small {
+  color: rgb(var(--scrim) / 0.7);
+}
+.chip--quiet {
+  border-style: dashed;
+  color: var(--mute);
+}
+/* The designs to start from, two to a row: half the height of one long column (developer, 2026-10-10). */
+.chips--pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.chips--pair .chip {
+  display: grid;
+  min-width: 0;
+}
+.chips--pair .chip--quiet {
+  grid-column: 1 / -1;
+  justify-items: center;
+}
+
+.toggles {
+  display: grid;
+  gap: 0.15rem;
+}
+.toggle {
+  display: grid;
+  grid-template-columns: 1.15rem 1fr;
+  gap: 0.05rem 0.7rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.7rem;
+  text-align: left;
+  transition: background-color 0.2s var(--ease);
+}
+.toggle:hover {
+  background: var(--bg);
+}
+.toggle__box {
+  grid-row: span 2;
+  align-self: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 0.35rem;
+  border: 1.5px solid var(--line-strong);
+  transition:
+    background-color 0.2s var(--ease),
+    border-color 0.2s var(--ease);
+}
+.toggle.is-on .toggle__box {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+.toggle__name {
+  font-size: 0.94rem;
+  font-weight: 560;
+}
+.toggle__hint {
+  font-size: 0.78rem;
+  color: var(--mute);
+}
+
+.sides,
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.sides .t-label,
+.swatches .t-label {
+  min-width: 4.5rem;
+  color: var(--mute);
+}
+.side {
+  min-height: 2rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 0.8rem;
+}
+.side.is-on {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+.swatch {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.12),
+    0 0 0 2px var(--surface);
+  transition: box-shadow 0.2s var(--ease);
+}
+.swatch.is-on {
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.12),
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--text);
+}
+
+.cfg__sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.floors {
+  display: flex;
+  gap: 0.2rem;
+}
+.floor {
+  min-width: 2rem;
+  min-height: 2rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--mute);
+}
+.floor.is-on {
+  background: var(--text);
+  color: var(--bg);
+}
+
+/* ---------- The build in figures, under the view ---------- */
+
+.sum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.9rem clamp(1.25rem, 2.6vw, 2.5rem);
+  padding: 1.1rem 1.35rem 1.15rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+}
+/* The area and, beside it, what it would cost (client, 2026-10-11). */
+.sum__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.9rem 0;
+  padding-bottom: 0.95rem;
+  border-bottom: 1px solid var(--line);
+}
+.sum__area,
+.sum__price {
+  display: grid;
+  justify-items: start;
+  gap: 0.3rem;
+}
+.sum__area {
+  padding-right: clamp(1.25rem, 2.6vw, 2.5rem);
+  margin-right: clamp(1.25rem, 2.6vw, 2.5rem);
+  border-right: 1px solid var(--line);
+}
+.sum__value {
+  font-size: clamp(2.5rem, 1.7rem + 2.2vw, 3.6rem);
+  font-weight: 630;
+  font-stretch: 106%;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sum__value small {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.sum__sub {
+  font-size: 0.8rem;
+  color: var(--mute);
+}
+.sum__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
+}
+.sum__facts dt,
+.sum__label {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.sum__facts dd {
+  margin-top: 0.12rem;
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  font-variant-numeric: tabular-nums;
+}
+.sum__facts dd small {
+  font-size: 0.76rem;
+  font-weight: 450;
+  letter-spacing: 0;
+  color: var(--mute);
+}
+.sum__facts dd.sum__finish {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 520;
+}
+.sum__finish > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+.sum__finish i {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14);
+}
+.sum__addons {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+.sum__label {
+  flex: none;
+}
+.sum__addons ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.sum__addons li {
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+/* What comes with an upper floor, not chosen. */
+.sum__addons li.is-given {
+  border-style: dashed;
+  color: var(--mute);
+}
+.sum__none {
+  font-size: 0.86rem;
+  color: var(--mute);
+}
+/* How the estimate is made up: a line for each part, as laid out. */
+.sum__bill {
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+}
+.sum__bill summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+.sum__bill summary::-webkit-details-marker {
+  display: none;
+}
+.sum__bill summary .sum__label::after {
+  content: ' +';
+}
+.sum__bill[open] summary .sum__label::after {
+  content: ' −';
+}
+.sum__bill summary:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+.sum__bill-total {
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sum__bill table {
+  width: 100%;
+  margin-top: 0.6rem;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+.sum__bill th,
+.sum__bill td {
+  padding: 0.38rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: baseline;
+}
+.sum__bill th {
+  font-weight: 560;
+  padding-right: 1rem;
+}
+.sum__bill td {
+  color: var(--text-2);
+}
+.sum__bill td:last-child {
+  text-align: right;
+  color: var(--text);
+  white-space: nowrap;
+}
+.sum__bill-finish td:last-child {
+  color: var(--mute);
+}
+.sum__bill-note {
+  margin-top: 0.55rem;
+  font-size: 0.74rem;
+  color: var(--mute);
+}
+@media (max-width: 700px) {
+  .sum {
+    padding: 1.1rem;
+  }
+  /* The price goes under the area here, the rule between them across. */
+  .sum__head {
+    display: grid;
+    gap: 0.8rem;
+  }
+  .sum__area {
+    padding-right: 0;
+    margin-right: 0;
+    border-right: 0;
+  }
+  .sum__price {
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--line);
+  }
+  .sum__price .sum__value {
+    font-size: clamp(1.9rem, 8vw, 2.5rem);
+  }
+  .sum__bill td:nth-child(2) {
+    display: none;
+  }
+  .sum__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sum__addons {
+    display: grid;
+    gap: 0.5rem;
+  }
+}
+
+.cfg__cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.25rem 1.35rem 1.4rem;
+}
+.cfg__share {
+  font-size: 0.9rem;
+}
+
+/* ---------- Plan ---------- */
+
+.plan {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font-mono);
+}
+.plan__site {
+  fill: var(--surface-2);
+  stroke: var(--line-strong);
+  stroke-width: 0.06;
+}
+.plan__grid {
+  stroke: var(--line);
+  stroke-width: 0.03;
+}
+.plan__deck {
+  fill: rgb(169 120 75 / 0.22);
+  stroke: #a9784b;
+  stroke-width: 0.05;
+}
+/* The outer staircase that comes with an upper floor. */
+.plan__stair {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 0.06;
+  stroke-dasharray: 0.12 0.16;
+}
+/* A shell's door: the wall opened, and the leaf standing out from it. */
+.plan__door-gap {
+  stroke: var(--surface);
+  stroke-width: 0.2;
+}
+.plan__door {
+  stroke: var(--accent-line);
+  stroke-width: 0.1;
+  stroke-linecap: round;
+}
+.plan__terrace,
+.plan__below {
+  fill: none;
+  stroke: var(--mute);
+  stroke-width: 0.05;
+  stroke-dasharray: 0.3 0.22;
+}
+.plan__unit {
+  cursor: pointer;
+  outline: none;
+}
+.plan__unit rect {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 0.12;
+  transition:
+    fill 0.2s var(--ease),
+    stroke 0.2s var(--ease);
+}
+.plan__unit text {
+  font-size: 1.05px;
+  text-anchor: middle;
+  fill: var(--text);
+}
+.plan__front {
+  stroke: var(--text);
+  stroke-width: 0.06;
+}
+.plan__unit:hover rect,
+.plan__unit:focus-visible rect {
+  fill: var(--bg-2);
+}
+.plan__unit.is-selected rect {
+  stroke: var(--accent-line);
+  fill: rgb(226 73 29 / 0.08);
+}
+.plan__dim line {
+  stroke: var(--accent-line);
+  stroke-width: 0.05;
+}
+.plan__dim text {
+  font-size: 0.72px;
+  text-anchor: middle;
+  fill: var(--accent-ink);
+}
+.plan__street {
+  font-size: 0.66px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-anchor: middle;
+  fill: var(--mute);
+}
+
+/* ---------- Compact: one toolbar row, panel sections as swipeable rows ---------- */
+
+/* film/device.ts, COMPACT_QUERY. */
+@media (max-width: 860px), (max-width: 1100px) and (orientation: portrait) and (hover: none) and (pointer: coarse) {
+  .cfg__viewport {
+    height: 68svh;
+    min-height: 27rem;
+    border-radius: 1.1rem;
+  }
+  .cfg__toolbar {
+    top: 0.6rem;
+    left: 0.6rem;
+    right: 0.6rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: flex-start;
+    padding-bottom: 0.2rem;
+    /* The row runs on past the edge: it fades there, so it reads as one to swipe. */
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 2.2rem), transparent);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 2.2rem), transparent);
+    padding-right: 1.6rem;
+  }
+  .cfg__toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .seg,
+  .cfg__acts {
+    flex: none;
+  }
+  .seg__btn {
+    min-height: 2.2rem;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.82rem;
+  }
+  .seg__btn small {
+    display: none;
+  }
+  .tool {
+    min-height: 2.2rem;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.82rem;
+  }
+  .cfg__status {
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 3.4rem;
+    max-width: none;
+    border-radius: 0.9rem;
+    font-size: 0.8rem;
+  }
+  .cfg__view {
+    right: 0.6rem;
+    bottom: 0.6rem;
+    min-height: 2.2rem;
+    font-size: 0.82rem;
+  }
+  .cfg__group {
+    padding: 1.1rem 1.1rem;
+  }
+  .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -1.1rem;
+    padding-inline: 1.1rem;
+    scroll-snap-type: x proximity;
+  }
+  .chips::-webkit-scrollbar {
+    display: none;
+  }
+  .chip {
+    flex: none;
+    scroll-snap-align: start;
+  }
+  .toggles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+  .toggle {
+    grid-template-columns: 1.05rem 1fr;
+    padding: 0.55rem 0.6rem;
+    border-radius: 0.8rem;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .toggle.is-on {
+    box-shadow: 0 0 0 1.5px var(--accent-line);
+  }
+  .toggle__hint {
+    display: none;
+  }
+  .toggle__name {
+    font-size: 0.86rem;
+  }
+}
+
+/*
+ * Phones and tablets held upright (film/device.ts, COMPACT_QUERY): what a
+ * visitor on a phone needs, and no more (2026-10-15: "in mobile we dont
+ * want such huge thing to show"). The view to build in, with its tools on
+ * one row; under it the presets as small cards, each with its area and its
+ * estimated price; the build's two figures, with the rest folded under them;
+ * then every setting folded shut, its name and what it is set to on the
+ * fold and a chevron that says it opens.
+ */
+@media (max-width: 860px), (max-width: 1100px) and (orientation: portrait) and (hover: none) and (pointer: coarse) {
+  .cfg {
+    gap: 1rem;
+  }
+  .cfg__main {
+    gap: 0.9rem;
+  }
+  .cfg__viewport {
+    height: 56svh;
+    min-height: 21rem;
+  }
+  .cfg__toolbar {
+    justify-content: space-between;
+    overflow: visible;
+    padding-right: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  /* No blur behind the controls over the view: worked out again for every frame the view draws (2026-10-15). */
+  .seg,
+  .cfg__acts,
+  .cfg__view,
+  .cfg__status {
+    background: rgb(255 255 255 / 0.93);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .tool--icon {
+    min-width: 2.25rem;
+    padding: 0.3rem 0.55rem;
+    font-size: 1.02rem;
+    line-height: 1;
+  }
+  .cfg__presets {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .cfg__presets-h {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--title);
+  }
+  .cfg__presets-row {
+    display: flex;
+    gap: 0.55rem;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0.15rem var(--gutter) 0.35rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+  .cfg__presets-row::-webkit-scrollbar {
+    display: none;
+  }
+  .cfg__presets-row > li {
+    flex: none;
+    display: flex;
+    scroll-snap-align: start;
+  }
+  .preset {
+    display: grid;
+    align-content: start;
+    gap: 0.22rem;
+    width: 8.4rem;
+    padding: 0.75rem 0.85rem 0.8rem;
+    border-radius: 0.95rem;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+    text-align: left;
+    transition: box-shadow 0.25s var(--ease);
+  }
+  .preset.is-on {
+    box-shadow: 0 0 0 1.5px var(--accent-line);
+  }
+  .preset__name {
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+  .preset__sqft {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.04em;
+    color: var(--mute);
+  }
+  .preset__price {
+    margin-top: 0.3rem;
+    font-size: 1rem;
+    font-weight: 620;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .preset--clear {
+    background: none;
+    box-shadow: 0 0 0 1px var(--line-strong) inset;
+  }
+
+  /* The two figures side by side; the rest folded under them. */
+  .sum--compact {
+    gap: 0;
+    padding: 1rem 1.1rem 0.4rem;
+  }
+  .sum--compact .sum__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0;
+    padding-bottom: 0.9rem;
+  }
+  .sum--compact .sum__area {
+    padding-right: 0.9rem;
+    margin-right: 0.9rem;
+    border-right: 1px solid var(--line);
+  }
+  .sum--compact .sum__price {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .sum--compact .sum__value,
+  .sum--compact .sum__price .sum__value {
+    font-size: clamp(1.6rem, 7.2vw, 2.2rem);
+  }
+  .sum--compact .sum__sub {
+    font-size: 0.72rem;
+  }
+  .sum__more {
+    border-top: 0;
+  }
+
+  /* A fold: its name, what it is set to, and a chevron; open, what it holds. */
+  .cfg__group.cfg__fold {
+    gap: 0;
+    padding: 0 1.1rem;
+  }
+  .cfg__fold > summary {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.4rem;
+    padding-right: 1.6rem;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cfg__fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .cfg__fold > summary::after {
+    content: '';
+    position: absolute;
+    right: 0.25rem;
+    top: 50%;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-right: 1.6px solid currentColor;
+    border-bottom: 1.6px solid currentColor;
+    transform: translateY(-70%) rotate(45deg);
+    transition: transform 0.25s var(--ease);
+  }
+  .cfg__fold[open] > summary::after {
+    transform: translateY(-25%) rotate(-135deg);
+  }
+  .cfg__fold-name {
+    flex: none;
+    font-size: 0.98rem;
+    font-weight: 600;
+  }
+  .cfg__fold-value {
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    font-size: 0.8rem;
+    color: var(--mute);
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cfg__fold-body {
+    display: grid;
+    gap: 0.8rem;
+    padding-bottom: 1.1rem;
+  }
+  .cfg__group--sheet.cfg__fold .floors {
+    justify-self: start;
+  }
+  .cfg__cta {
+    padding: 1.1rem;
+  }
+}
+
+/*
+ * Full screen (desktop: the button by the view's own controls, 2026-10-15):
+ * the configurator alone over the whole screen, the view as tall as it is,
+ * the panel scrolling beside it. The browser's own full screen where it has
+ * one; over the page where it has not (.is-full on its own, the page held).
+ */
+.cfg.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  height: 100vh;
+  height: 100dvh;
+  padding: 1rem;
+  overflow: hidden;
+  background: var(--bg);
+  grid-template-columns: minmax(0, 1fr) minmax(21rem, 25rem);
+  align-items: stretch;
+}
+.cfg.is-full .cfg__main {
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+.cfg.is-full .cfg__main .cfg__viewport {
+  height: auto;
+  min-height: 0;
+}
+.cfg.is-full .sum__facts,
+.cfg.is-full .sum__addons,
+.cfg.is-full .sum__bill {
+  display: none;
+}
+.cfg.is-full .sum__head {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.cfg.is-full .cfg__panel {
+  position: static;
+  max-height: none;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cfg:fullscreen::backdrop {
+  background: var(--bg);
+}
+html.is-cfg-full {
+  overflow: hidden;
+}
+.cfg__full {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.cfg__full svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

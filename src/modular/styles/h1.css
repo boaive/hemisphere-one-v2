@@ -1,0 +1,35 @@
+/* Hemisphere One brand on the Modular page: one logo, the drawing that reads on its ground. */
+.brand {
+  display: inline-flex;
+  align-items: center;
+}
+.brand__h1 {
+  display: block;
+  width: auto;
+  height: 1.75rem;
+}
+.brand__h1--light,
+.theme-dark .brand__h1--ink,
+.on-ink .brand__h1--ink {
+  display: none;
+}
+.theme-dark .brand__h1--light,
+.on-ink .brand__h1--light {
+  display: block;
+}
+.brand--lg .brand__h1 {
+  height: 2.4rem;
+}
+.band__by a {
+  color: inherit;
+  text-decoration: none;
+}
+.band__by a + a {
+  margin-left: 1.25rem;
+}
+/* Product names are longer than the source's three-letter codes: the name on its own line, its note under it. */
+.ftr__col a .ftr__code {
+  display: block;
+  min-width: 0;
+  margin-bottom: 0.15rem;
+}

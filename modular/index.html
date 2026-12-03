@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f7f4eb" />
+    <title>Modular house · Hemisphere One</title>
+    <meta name="description" content="Hemisphere One modular houses: two precast concrete shells, made in the factory and set on your site, in footprints for every plot." />
+    <meta property="og:title" content="Modular house · Hemisphere One" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <script>document.documentElement.classList.replace('no-js', 'js');</script>
+  </head>
+  <body>
+    <div class="boot" data-boot="modular" aria-hidden="true">
+      <div class="boot__inner">
+        <img class="boot__logo" src="/brand/hemisphere-one-logo-ink.png" alt="Hemisphere One" width="208" />
+        <div class="boot__bar"><span data-boot-bar></span></div>
+        <p class="boot__meta"><span data-boot-msg>Preparing the site</span><span data-boot-pct>0%</span></p>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var el = document.querySelector('[data-boot]');
+        if (!el) return;
+        var id = el.getAttribute('data-boot');
+        var q = new URLSearchParams(location.search);
+        if (q.has('still') || q.has('noboot')) { el.remove(); return; }
+        var root = document.documentElement;
+        root.classList.add('is-booting');
+        var bar = el.querySelector('[data-boot-bar]');
+        var pct = el.querySelector('[data-boot-pct]');
+        var msg = el.querySelector('[data-boot-msg]');
+        var msgs = ['Preparing the site', 'Setting the foundation', 'Lifting the shells', 'Setting the light'];
+        var t0 = performance.now(), shown = 0, target = 0.06, fonts = false, ready = false, finished = false;
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fonts = true; });
+        else fonts = true;
+        addEventListener('h1:film-ready', function (e) { if (e.detail === id) ready = true; });
+        var hero = document.getElementById(id);
+        function finish() {
+          if (finished) return;
+          finished = true;
+          el.classList.add('is-done');
+          root.classList.remove('is-booting');
+          dispatchEvent(new CustomEvent('h1:booted'));
+          setTimeout(function () { el.remove(); }, 1100);
+        }
+        function frame(now) {
+          var t = (now - t0) / 1000;
+          if (!ready && t > 0.4) {
+            hero = hero || document.getElementById(id);
+            if (hero && hero.getBoundingClientRect().bottom <= 0) ready = true;
+          }
+          var wait = 0.9 * (1 - Math.exp(-t / 2.4));
+          target = ready && (fonts || t > 3) ? 1 : Math.max(target, fonts ? wait : wait * 0.85);
+          shown += (target - shown) * (target === 1 ? 0.2 : 0.08);
+          if (bar) bar.style.transform = 'scaleX(' + shown.toFixed(3) + ')';
+          if (pct) pct.textContent = Math.min(100, Math.round(shown * 100)) + '%';
+          if (msg) msg.textContent = msgs[Math.min(msgs.length - 1, Math.floor(shown * msgs.length))];
+          el.style.setProperty('--boot', shown.toFixed(3));
+          if ((target === 1 && shown > 0.992) || t > 14) return finish();
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      })();
+      (function () {
+        if (!location.hash || location.hash.length < 2) return;
+        var id;
+        try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { return; }
+        var moved = false;
+        var stop = function () { moved = true; };
+        ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (t) { addEventListener(t, stop, { passive: true, once: true }); });
+        var again = function () {
+          if (moved) return;
+          var el = document.getElementById(id);
+          if (!el) return;
+          var root = document.documentElement, was = root.style.scrollBehavior;
+          root.style.scrollBehavior = 'auto';
+          el.scrollIntoView({ block: 'start' });
+          root.style.scrollBehavior = was;
+        };
+        addEventListener('load', function () {
+          again();
+          if (document.fonts && document.fonts.ready) document.fonts.ready.then(again);
+          setTimeout(again, 700);
+          setTimeout(function () { moved = true; }, 4000);
+        });
+        addEventListener('h1:booted', again);
+      })();
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/modular/main.tsx"></script>
+  </body>
+</html>

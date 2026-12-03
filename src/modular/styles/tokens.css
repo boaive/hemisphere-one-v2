@@ -1,0 +1,107 @@
+/*
+ * Hemisphere One tokens for the Modular page. Fonts: Mona Sans (variable
+ * weight and width), as on the rest of the site. Palette: Yellow #FCD301,
+ * Ink #0F1A20, Paper #F7F4EB. One accent: the yellow.
+ */
+@import '@fontsource-variable/mona-sans/standard.css';
+
+/*
+ * Two themes. Every component reads the semantic tokens below; a chapter
+ * picks its theme with .theme-light or .theme-dark. The accent follows its
+ * ground, and is always Hemisphere One yellow: the yellow itself on ink;
+ * on paper, yellow for lines, dots and fills (with ink on them), and a deep
+ * gold of the same yellow for text, which the bright yellow cannot carry there.
+ */
+:root {
+  /* The accent on ink: Hemisphere One yellow. */
+  --yellow: #fcd301;
+  --ink: #0f1a20;
+}
+
+:root,
+.theme-light {
+  --bg: #f7f4eb;
+  --bg-2: #ece8dc;
+  --surface: #fcfbf6;
+  --surface-2: #f3efe3;
+  --text: #0f1a20;
+  --text-2: #36434b;
+  --mute: #65717a;
+  --line: rgba(15, 26, 32, 0.12);
+  --line-strong: rgba(15, 26, 32, 0.26);
+  /* Theme background as an RGB triplet, for scrims: rgb(var(--scrim) / 0.8). */
+  --scrim: 247 244 235;
+  --btn: #0f1a20;
+  --btn-text: #f7f4eb;
+  /* On paper: the yellow for marks, a deep gold of it for text (5 to 1 on the paper). */
+  --accent: #8a6a00;
+  --accent-ink: #7a5d00;
+  --accent-line: #e6be00;
+  --title: #7a5d00;
+  /* Text and icons on a fill of the accent. */
+  --on-accent: #fff;
+  --error: #b8320c;
+  --shadow: 0 1px 2px rgba(15, 26, 32, 0.05), 0 18px 48px -20px rgba(15, 26, 32, 0.22);
+  color-scheme: light;
+}
+
+.theme-dark,
+.on-ink {
+  --bg: #0f1a20;
+  --bg-2: #14222a;
+  --surface: #182831;
+  --surface-2: #1f313b;
+  --text: #f7f4eb;
+  --text-2: #c5cbce;
+  --mute: #8c979d;
+  --line: rgba(247, 244, 235, 0.12);
+  --line-strong: rgba(247, 244, 235, 0.28);
+  --scrim: 15 26 32;
+  --btn: #fcd301;
+  --btn-text: #0f1a20;
+  --accent: var(--yellow);
+  --accent-ink: var(--yellow);
+  --accent-line: var(--yellow);
+  --title: var(--yellow);
+  --on-accent: var(--ink);
+  --error: #ff9d7d;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+
+.theme-light,
+.theme-dark {
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+:root {
+  /*
+   * The yellow as a mark: a flat fill with ink on it, for a thing in play
+   * (the add-on that has just landed, a call-out box, a key under the
+   * pointer). The same on either theme.
+   */
+  --mark: var(--yellow);
+  --on-mark: var(--ink);
+
+  /* Type */
+  --font-sans: 'Mona Sans Variable', 'Mona Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Labels: Mona Sans too (the site has no mono face), set with tabular figures where it counts. */
+  --font-mono: 'Mona Sans Variable', 'Mona Sans', system-ui, sans-serif;
+
+  /* Layout */
+  --gutter: clamp(1rem, 4vw, 4rem);
+  --max: 90rem;
+  /* Tall enough for the wordmark with "Powered by" and the logo under it (Brand.astro). */
+  --hdr: 4.25rem;
+  --radius: clamp(1.1rem, 2vw, 1.75rem);
+  --radius-sm: 0.875rem;
+  --ease: cubic-bezier(0.22, 0.61, 0.21, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (max-width: 860px), (max-width: 1100px) and (orientation: portrait) and (hover: none) and (pointer: coarse) {
+  :root {
+    --hdr: 3.75rem;
+  }
+}

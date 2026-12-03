@@ -153,16 +153,16 @@ export const SERVICES: Service[] = [
     points: ['Workability', 'Strength', 'Clean finish'],
     links: [{ label: 'ACTIPOUR', href: '/concrete/chemicals/actipour' }, { label: 'ACTIMIX', href: '/concrete/chemicals/actimix' }] },
   { id: 'solutions', family: 'Solutions', name: 'Solutions', visual: { kind: 'img', src: '/home/solutions.webp' }, href: '/solutions', cta: 'View all solutions',
-    line: 'Housing, walling, precast, flooring and infrastructure.',
+    line: 'Modular, walling, precast, flooring and infrastructure.',
     about: 'Machinery, formwork, reinforcement and concrete chemistry combined into complete systems for the work you are building.',
     points: ['One partner for the whole system', 'Sized for every builder'],
-    links: [['Housing', '/solutions/housing'], ['Walling', '/solutions/walling'], ['Precast', '/solutions/precast'], ['Flooring', '/solutions/flooring'], ['Infrastructure', '/solutions/infra']].map(([label, href]) => ({ label, href })) },
+    links: [['Modular', '/modular/'], ['Walling', '/solutions/walling'], ['Precast', '/solutions/precast'], ['Flooring', '/solutions/flooring'], ['Infrastructure', '/solutions/infra']].map(([label, href]) => ({ label, href })) },
 ];
 
 // ------------------------------------------------------------------ footer sitemap (pages are placeholders for now)
 export const FOOTER_MAP = [
   { title: 'Products', links: [['H1-561 Series', '/h1-561-series'], ['Jet Formwork', '/jet-formwork'], ['RTARIUM™', RTARIUM_URL], ['Concrete Premix', '/concrete/premix'], ['Concrete Chemicals', '/concrete/chemicals']] },
-  { title: 'Solutions', links: [['Housing', '/solutions/housing'], ['Walling', '/solutions/walling'], ['Precast', '/solutions/precast'], ['Flooring', '/solutions/flooring'], ['Infrastructure', '/solutions/infra']] },
+  { title: 'Solutions', links: [['Modular', '/modular/'], ['Walling', '/solutions/walling'], ['Precast', '/solutions/precast'], ['Flooring', '/solutions/flooring'], ['Infrastructure', '/solutions/infra']] },
   { title: 'Company', links: [['About', '/about'], ['Join our ecosystem', '/ecosystem'], ['Contact', '/contact']] },
 ] as const;
 export const INQUIRY_URL = 'https://hemisphere-one.com/contact-us/';

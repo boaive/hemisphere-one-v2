@@ -34,6 +34,8 @@ export default defineConfig({
   server: { port: 5200, watch: { ignored: ['**/renders/**', '**/tools/**'] } },
   build: {
     target: 'es2020',
+    // two pages: the site, and the Modular page with its own styles (modular/index.html)
+    rollupOptions: { input: { main: path.resolve(__dirname, 'index.html'), modular: path.resolve(__dirname, 'modular/index.html') } },
     chunkSizeWarningLimit: 1600,
   },
 });
