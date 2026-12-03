@@ -102,7 +102,7 @@ const THEME: Record<Id, { floor: string; wall: string; fog: string }> = {
 };
 const SET_SPREAD = 1.7;
 /** the large screen every station has (room metres) and its canvas width in pixels */
-const BIG = { w: 8.0, h: 3.1, y0: 0.6, z: 5.3, px: 1600 };
+const BIG = { w: 8.4, h: 2.8, y0: 0.7, z: 5.3, px: 1600 };   // 3:1, the films' own shape: they fill it edge to edge
 /** each screen's frame, in its product's material: H1 black steel, JET green, RTARIUM bronze, Premix stone, Chemicals gold */
 const FRAME: Record<Id, { color: string; metal: number; rough: number; edge: string }> = {
   h1: { color: '#1b1f22', metal: 0.7, rough: 0.4, edge: '#fcd301' },

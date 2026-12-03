@@ -898,3 +898,11 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .sols__hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; }
 .sol--image .sol__media { align-self: stretch; min-height: 320px; }
 @media (max-width: 900px) { .sols__hero { min-height: 0; } }
+
+/* (2026-12-03) the products heading's lead stands exactly as tall as the two-line heading beside it: three of its lines
+   are two of the heading's, and the two share a foot */
+.frm__head { --tfs: clamp(1.9rem, 3vw, 3.2rem); }
+.frm__title { font-size: var(--tfs); }
+.frm__aside { padding-bottom: 0; max-width: 50ch; }
+.frm__lead { font-size: calc(var(--tfs) * 0.36); line-height: calc(var(--tfs) * 2 / 3); text-wrap: balance; }
+@media (max-width: 900px) { .frm__lead { font-size: 15px; line-height: 1.6; } }
