@@ -99,7 +99,9 @@ function Furniture({ it, L, D }: { it: Item; L: number; D: number }) {
     case 'basin': body = <>{C([0, 0.42, 0], 0.08, 0.84, '#ffffff')}{B([0, 0.86, 0], [w, 0.08, d], '#ffffff', 0.25)}</>; break;
     case 'shower': body = <>{B([0, 0.03, 0], [w, 0.06, d], '#ffffff', 0.3)}
       <mesh position={[-w / 2 + 0.01, 1.0, 0]}><boxGeometry args={[0.02, 2.0, d]} /><meshStandardMaterial color="#cfe6f3" transparent opacity={0.35} /></mesh>
-      <mesh position={[0, 1.0, d / 2 - 0.01]}><boxGeometry args={[w, 2.0, 0.02]} /><meshStandardMaterial color="#cfe6f3" transparent opacity={0.35} /></mesh></>; break;
+      <mesh position={[0, 1.0, -d / 2 + 0.01]}><boxGeometry args={[w, 2.0, 0.02]} /><meshStandardMaterial color="#cfe6f3" transparent opacity={0.35} /></mesh>
+      {/* the screen on its open side faces the room; the walls close the other two */}
+      {B([w / 2 - 0.06, 1.95, 0], [0.12, 0.03, 0.03], P.metal)}{C([w / 2 - 0.12, 1.9, 0], 0.09, 0.02, P.metal)}</>; break;
     case 'shelf': body = <>{[0.4, 0.8, 1.2, 1.6].map((y) => <group key={y}>{B([0, y, 0], [w, 0.03, d], P.wood)}</group>)}{B([0, 0.9, -hd + 0.01], [w, 1.8, 0.02], P.woodDark)}</>; break;
     case 'desk': body = B([0, 0.74, 0], [w, 0.04, d], P.woodDark); break;
     case 'plant': body = <>{C([0, 0.18, 0], 0.14, 0.36, '#9a6b47', 0.18)}<mesh position={[0, 0.62, 0]} castShadow><sphereGeometry args={[0.28, 16, 12]} /><meshStandardMaterial color="#5f9a2a" roughness={0.9} /></mesh></>; break;

@@ -19,7 +19,7 @@ import type { ShellType } from '../data/build';
 export type PlanId = 'H' | ShellType;
 export const SHELL_SIZE: Record<ShellType, { L: number; D: number }> = { A: { L: 6, D: 3 }, B: { L: 3, D: 3 } };
 /** the house plan opens at a usual one-bedroom size; its size can be changed within these limits */
-export const HOUSE_SIZE = { L: 9, D: 6, min: 3, maxL: 18, maxD: 12 };
+export const HOUSE_SIZE = { L: 12, D: 9, min: 3, maxL: 18, maxD: 12 };
 /** grid spacings offered */
 export const STEPS = [0.25, 0.5, 0.75, 1, 1.5] as const;
 export const DEFAULT_STEP = 1.5;   // shells: four positions along Shell A, as sketched
@@ -43,13 +43,12 @@ export const DOOR_TYPES: { id: DoorType; name: string; widths: number[] }[] = [
   { id: 'sliding', name: 'Sliding', widths: [0.9, 1.2, 1.5, 1.8] },
   { id: 'pocket', name: 'Pocket', widths: [0.75, 0.8, 0.9] },
 ];
-/** a door: its type, clear width, the side it swings into (+1: towards larger z or x) and the end its hinge is at */
-/** side: which way it opens across its wall (+1 / -1); open: drawn standing open (true) or shut */
+/** a door: its type, clear width, the side it swings into (+1: towards larger z or x), the end its hinge is at, and whether it is shown open */
 export interface DoorSpec { type: DoorType; width: number; side: 1 | -1; hinge: 0 | 1; open: boolean }
 /** the space a person needs to step through a door that does not swing, either side */
 export const WALKWAY = 0.6;
 
-export const ROOM_TYPES = ['Living', 'Bedroom', 'Kitchen', 'Dining', 'Bathroom', 'Store', 'Utility'] as const;
+export const ROOM_TYPES = ['Living', 'Bedroom', 'Kitchen', 'Dining', 'Bathroom', 'Hall', 'Store', 'Utility'] as const;
 export type RoomType = (typeof ROOM_TYPES)[number];
 export const WALL_COLOURS = [
   { id: 'white', name: 'White', hex: '#f6f5f1' },
@@ -103,6 +102,7 @@ export const EXTRAS: { k: Kind; name: string; w: number; d: number }[] = [
   { k: 'desk', name: 'Desk', w: 1.1, d: 0.55 }, { k: 'shelf', name: 'Bookshelf', w: 0.9, d: 0.35 }, { k: 'wardrobe', name: 'Wardrobe', w: 1.2, d: 0.6 },
   { k: 'chair', name: 'Chair', w: 0.45, d: 0.45 }, { k: 'sidetable', name: 'Side table', w: 0.42, d: 0.4 }, { k: 'rug', name: 'Rug', w: 1.6, d: 1.1 },
   { k: 'plant', name: 'Plant', w: 0.45, d: 0.45 }, { k: 'tv', name: 'TV unit', w: 0.4, d: 1.4 }, { k: 'coffee', name: 'Coffee table', w: 0.8, d: 0.45 },
+  { k: 'shower', name: 'Shower', w: 0.9, d: 0.9 }, { k: 'basin', name: 'Basin', w: 0.5, d: 0.42 },
 ];
 /** what each piece is called, for the lists */
 export const KIND_NAME: Record<Kind, string> = {
@@ -288,21 +288,45 @@ function houseDefault(): BlockLayout {
   const H = (z: number, x0: number, x1: number) => { const o: string[] = []; for (let i = g(x0); i < g(x1); i++) o.push(segKey('h', i, g(z))); return o; };
   const V = (x: number, z0: number, z1: number) => { const o: string[] = []; for (let j = g(z0); j < g(z1); j++) o.push(segKey('v', g(x), j)); return o; };
   const hs = (x: number, z: number) => segKey('h', g(x), g(z)), vs = (x: number, z: number) => segKey('v', g(x), g(z));
+  /*
+   * 12 x 9 m, about 108 m2. At the front, a living room, a dining room and a kitchen in a row; at the back, the master
+   * bedroom and a second bedroom either side of a small hall, with the bathroom off the hall.
+   *   back  | Master 4.5x4.5 | Bath 3x2.5 / Hall 3x2 | Bedroom 4.5x4.5 |
+   *   front | Living 6.5x4.5         | Dining 3x4.5 | Kitchen 2.5x4.5  |
+   */
+  const entrance = hs(3, 9);
   return {
-    step, L: HOUSE_SIZE.L, D: HOUSE_SIZE.D, use: true,
-    // kitchen and utility and bathroom at the back, living and bedroom at the front
-    walls: [...V(5, 0, 6), ...H(2.5, 0, 9), ...V(7, 0, 2.5)],
-    doors: [hs(3.5, 6), hs(3.5, 2.5), vs(5, 4.5), hs(8, 2.5), vs(5, 1)],   // the first is the entrance, into the living room
-    windows: { [hs(2, 6)]: 'T4', [hs(7, 6)]: 'T3', [vs(0, 1)]: 'T2', [hs(2, 0)]: 'T2', [vs(9, 1)]: 'T1' },
+    step, L: 12, D: 9, use: true,
+    walls: [...H(4.5, 0, 12), ...V(4.5, 0, 4.5), ...V(7.5, 0, 4.5), ...H(2.5, 4.5, 7.5), ...V(6.5, 4.5, 9), ...V(9.5, 4.5, 9)],
+    doors: [entrance, hs(5.5, 4.5), vs(4.5, 3.5), vs(7.5, 3.5), hs(5, 2.5), vs(6.5, 6.5), vs(9.5, 7)],
+    doorSpec: {
+      [entrance]: { type: 'double', width: 1.5 },
+      [hs(5.5, 4.5)]: { side: 1 },              // hall into the living room
+      [vs(4.5, 3.5)]: { side: -1 },             // into the master bedroom
+      [vs(7.5, 3.5)]: { side: 1 },              // into the second bedroom
+      [hs(5, 2.5)]: { type: 'pocket', width: 0.8 },   // the bathroom: a pocket door keeps the floor free
+      [vs(6.5, 6.5)]: { type: 'sliding', width: 1.8 }, // living and dining open into each other
+      [vs(9.5, 7)]: { side: 1 },
+    },
+    windows: {
+      [hs(1, 9)]: 'T4', [vs(0, 6.5)]: 'T3', [hs(7.5, 9)]: 'T3', [hs(10.5, 9)]: 'T2', [vs(12, 6.5)]: 'T2',
+      [hs(2, 0)]: 'T4', [vs(0, 2)]: 'T2', [hs(5.5, 0)]: 'T1', [hs(9.5, 0)]: 'T4', [vs(12, 2)]: 'T2',
+    },
+    winStyle: { [hs(1, 9)]: 'sliding', [hs(2, 0)]: 'sliding', [hs(9.5, 0)]: 'sliding' },
     rooms: {
-      '0,0': { type: 'Kitchen', colour: 'white', floor: 'tile', finish: 'paint' },
-      [`${g(5)},0`]: { type: 'Utility', colour: 'chalk', floor: 'tile', finish: 'paint' },
-      [`${g(7)},0`]: { type: 'Bathroom', colour: 'mist', floor: 'tile', finish: 'plaster' },
-      [`0,${g(2.5)}`]: { type: 'Living', colour: 'sand', floor: 'wood', finish: 'paint' },
-      [`${g(5)},${g(2.5)}`]: { type: 'Bedroom', colour: 'sage', floor: 'wood', finish: 'panel' },
+      '0,0': { type: 'Bedroom', colour: 'sage', floor: 'herringbone', finish: 'panel', kit: { bed: 'king', style: 'walnut' } },
+      [`${g(4.5)},0`]: { type: 'Bathroom', colour: 'white', floor: 'marble', finish: 'stone' },
+      [`${g(4.5)},${g(2.5)}`]: { type: 'Hall', colour: 'chalk', floor: 'wood', finish: 'paint' },
+      [`${g(7.5)},0`]: { type: 'Bedroom', colour: 'mist', floor: 'wood', finish: 'paint', kit: { bed: 'queen', style: 'oak' } },
+      [`0,${g(4.5)}`]: { type: 'Living', colour: 'sand', floor: 'wood', finish: 'plaster', kit: { sofa: 'L', style: 'oak' } },
+      [`${g(6.5)},${g(4.5)}`]: { type: 'Dining', colour: 'chalk', floor: 'wood', finish: 'paint', kit: { table: '6', style: 'oak' } },
+      [`${g(9.5)},${g(4.5)}`]: { type: 'Kitchen', colour: 'white', floor: 'terrazzo', finish: 'paint' },
     },
   };
 }
+/** the plan the planner used to start from (9 x 6 m): a save still holding it untouched moves up to the new one */
+const OLD_DEFAULT = { walls: 'v,10,0|v,10,1|v,10,2|v,10,3|v,10,4|v,10,5|v,10,6|v,10,7|v,10,8|v,10,9|v,10,10|v,10,11|h,0,5|h,1,5|h,2,5|h,3,5|h,4,5|h,5,5|h,6,5|h,7,5|h,8,5|h,9,5|h,10,5|h,11,5|h,12,5|h,13,5|h,14,5|h,15,5|h,16,5|h,17,5|v,14,0|v,14,1|v,14,2|v,14,3|v,14,4', L: 9, D: 6 };
+const isOldDefault = (h: Partial<BlockLayout>) => h.L === OLD_DEFAULT.L && h.D === OLD_DEFAULT.D && (h.walls ?? []).join('|') === OLD_DEFAULT.walls;
 const EMPTY: BlocksState = { H: houseDefault(), A: fresh(), B: fresh(), rev: 0, notice: '' };
 
 // ---------------------------------------------------------------- what makes a usable room
@@ -465,7 +489,7 @@ function load() {
   loaded = true;
   try {
     const j = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (j && j.A && j.B) state = { H: j.H ? { ...fresh(HOUSE_STEP), ...j.H } : houseDefault(), A: { ...fresh(), ...j.A }, B: { ...fresh(), ...j.B }, rev: 0, notice: '' };
+    if (j && j.A && j.B) state = { H: j.H && !isOldDefault(j.H) ? { ...fresh(HOUSE_STEP), ...j.H } : houseDefault(), A: { ...fresh(), ...j.A }, B: { ...fresh(), ...j.B }, rev: 0, notice: '' };
   } catch { /* a broken save starts afresh */ }
 }
 function set(next: BlocksState, undoable = true) {
@@ -818,9 +842,16 @@ function place(room: Room): Item[] {
     }
     case 'Bathroom': {
       if (w < 0.9 || d < 0.9) break;
+      // the shower takes the far corner first (glass on its two room sides), then the WC and basin along the back wall
+      if (w >= 1.4 && d >= 1.4) { const sw = w >= 2.6 && d >= 2.2 ? 1.2 : 0.9, sd = d >= 2.2 ? 0.9 : 0.86; add('shower', x1 - sw / 2 - 0.02, z1 - sd / 2 - 0.02, sw, sd); }
       add('wc', x0 + 0.28, z0 + 0.34, 0.4, 0.62);
       add('basin', x1 - 0.32, z0 + 0.24, 0.5, 0.42);
-      if (w >= 1.4 && d >= 1.4) add('shower', x1 - 0.46, z1 - 0.46, 0.86, 0.86);
+      if (w >= 2.6) add('basin', x1 - 0.9, z0 + 0.24, 0.5, 0.42);
+      break;
+    }
+    case 'Hall': {
+      // a hall stays clear to walk through: a plant in a corner at most
+      if (w >= 1.8 && d >= 1.8) add('plant', x0 + 0.3, z0 + 0.3, 0.4, 0.4);
       break;
     }
     case 'Store': case 'Utility': {
