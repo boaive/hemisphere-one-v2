@@ -79,7 +79,8 @@ export const FLOORS = [
 
 export interface RoomMeta { type: RoomType; colour: string; floor: string; finish: string; kit?: RoomKit }
 /** the furniture a room is given: a style, the sizes of its main pieces, pieces left out and pieces added */
-export interface RoomKit { style?: string; bed?: BedSize; sofa?: SofaSize; table?: TableSize; omit?: Kind[]; extra?: Kind[] }
+/** at: pieces the visitor moved, by piece id (kind:n): where they stand (plan metres) and their turn in degrees */
+export interface RoomKit { style?: string; bed?: BedSize; sofa?: SofaSize; table?: TableSize; omit?: Kind[]; extra?: Kind[]; at?: Record<string, [number, number, number]> }
 export type BedSize = 'single' | 'double' | 'queen' | 'king';
 export type SofaSize = '2' | '3' | 'L';
 export type TableSize = '4' | '6';
@@ -642,6 +643,15 @@ export const blocks = {
     editWalls('H', () => ({ ...next, walls, doors, windows, doorSpec: rekey(b.doorSpec, out), winStyle: rekey(b.winStyle, out) }));
   },
   /** change a room's furniture: style, sizes, pieces left out or added */
+  /** stand one piece of furniture where the visitor put it; refused (and not saved) if it would not fit there */
+  placeItem(t: PlanId, room: string, id: string, x: number, z: number, r: number) {
+    load(); const b = state[t]; const meta = b.rooms[room] ?? roomsOf(t, b).find((q) => q.key === room)?.meta; if (!meta) return false;
+    const next = withItemAt(b, room, meta, id, x, z, r);
+    if (!itemStands(t, next, room, id)) { refuse('It doesn’t fit there: furniture stays inside its room, clear of the doors and of other pieces.'); return false; }
+    edit(t, () => next); return true;
+  },
+  /** put a room's furniture back where we place it */
+  resetItems(t: PlanId, room: string) { load(); const m = state[t].rooms[room]; if (!m?.kit?.at) return; edit(t, (x) => ({ ...x, rooms: { ...x.rooms, [room]: { ...m, kit: { ...m.kit, at: {} } } } })); },
   setKit(t: PlanId, key: string, patch: Partial<RoomKit>) {
     load(); const room = roomsOf(t, state[t]).find((r) => r.key === key); if (!room) return;
     edit(t, (x) => ({ ...x, rooms: { ...x.rooms, [key]: { ...room.meta, kit: { ...room.meta.kit, ...patch } } } }));
@@ -695,7 +705,8 @@ export function segSides(key: string, t: PlanId, b: Dims): [string | null, strin
 /** a piece of furniture or a fixture, in the block's local metres: centre, size, turn (degrees) */
 export type Kind = 'bed' | 'sidetable' | 'wardrobe' | 'sofa' | 'sofaL' | 'rug' | 'coffee' | 'tv' | 'table' | 'chair' | 'counter' | 'sink' | 'hob' | 'fridge'
   | 'wc' | 'basin' | 'shower' | 'shelf' | 'plant' | 'desk';
-export interface Item { k: Kind; x: number; z: number; w: number; d: number; r: number; s?: string; extra?: boolean }
+/** id: kind and number within its room (bed:0, chair:2); room: the room's key; moved: placed by the visitor */
+export interface Item { k: Kind; x: number; z: number; w: number; d: number; r: number; s?: string; extra?: boolean; id?: string; room?: string; moved?: boolean }
 
 /** the largest rectangle of whole cells inside a room, so an L-shaped room keeps its furniture inside its walls */
 export function fitBox(room: Room): [number, number, number, number] {
@@ -732,6 +743,15 @@ export function doorClearances(runs: Run[]): Rect[] {
   }));
 }
 /** the default furniture for a whole plan, clear of the doors */
+/** the plan with one piece moved (not checked) */
+export function withItemAt(b: BlockLayout, room: string, meta: RoomMeta, id: string, x: number, z: number, r: number): BlockLayout {
+  const kit = meta.kit ?? {}; const rr = ((Math.round(r / 90) * 90) % 360 + 360) % 360;
+  return { ...b, rooms: { ...b.rooms, [room]: { ...meta, kit: { ...kit, at: { ...(kit.at ?? {}), [id]: [Math.round(x * 100) / 100, Math.round(z * 100) / 100, rr] } } } } };
+}
+/** whether a moved piece stands where it was put in this plan (inside its room, clear of doors and other pieces) */
+export function itemStands(t: PlanId, b: BlockLayout, room: string, id: string) {
+  return furnishPlan(t, b).some((it) => it.room === room && it.id === id && it.moved);
+}
 export function furnishPlan(t: PlanId, b: BlockLayout, rooms = roomsOf(t, b)): Item[] {
   const clear = doorClearances(runsOf(t, b));
   return rooms.flatMap((r) => furnish(r, clear));
@@ -750,8 +770,18 @@ export function furnish(room: Room, keepOut: Rect[] = []): Item[] {
     return !kept.some((o) => !mayShare(o.k, it.k) && footprint(o).some((a) => fp.some((c) => hits(a, c))));
   };
   let bedShift: [number, number] = [0, 0];
-  const style = room.meta.kit?.style;
-  for (const p0 of place(room)) {
+  const style = room.meta.kit?.style; const at = room.meta.kit?.at ?? {};
+  // every piece gets an id (its kind and number); pieces the visitor moved stand where they were put, and go first
+  const n: Partial<Record<Kind, number>> = {};
+  const ours = place(room).map((p) => ({ ...p, id: `${p.k}:${(n[p.k] = (n[p.k] ?? -1) + 1)}`, room: room.key }));
+  for (const p of ours) {
+    const m = at[p.id]; if (!m) continue; const it = { ...p, x: m[0], z: m[1], r: m[2], moved: true }; if (!fits(it)) continue;
+    kept.push({ ...it, s: style });
+    if (p.k === 'bed' && m[2] === p.r) bedShift = [m[0] - p.x, m[1] - p.z];   // its side tables go with it
+  }
+  for (const p0 of ours) {
+    // a moved piece that no longer fits where it was put (the room changed) goes back to our place for it
+    if (kept.some((k) => k.id === p0.id)) continue;
     // side tables follow the bed; small pieces that are in the way are left out rather than moved
     const it = p0.k === 'sidetable' ? { ...p0, x: p0.x + bedShift[0], z: p0.z + bedShift[1] } : p0;
     if (fits(it)) { kept.push({ ...it, s: style }); continue; }

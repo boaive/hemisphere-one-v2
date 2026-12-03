@@ -1734,3 +1734,14 @@ html.is-cfg-full {
 /* a door shown shut: the leaf lies in the wall, its swing faint */
 .blk__door .is-shut path { opacity: 0.35; }
 .blk__door .blk__leaf-shut { stroke-width: 0.05 !important; }
+/* moving furniture: the pieces take the pointer, the picked one is ringed, a piece that can't stand where it is goes red */
+.blk__furniture.is-movable { pointer-events: auto; }
+.blk__furniture.is-movable .blk__item { cursor: grab; }
+.blk__furniture.is-movable .blk__item:active { cursor: grabbing; }
+.blk__itemhit { fill: transparent; stroke: none; }
+.blk__furniture.is-movable .blk__item:hover .blk__itemhit { fill: rgba(252, 211, 1, 0.18); }
+.blk__item.is-sel .blk__itemhit { fill: rgba(252, 211, 1, 0.22); stroke: #d4b000; stroke-width: 0.03; }
+.blk__item.is-drag .blk__itemhit { fill: rgba(252, 211, 1, 0.3); stroke: #d4b000; stroke-width: 0.03; }
+.blk__item.is-bad .blk__itemhit { fill: rgba(200, 40, 16, 0.3); stroke: #c8280f; }
+.blk__movefurn { margin-bottom: 12px; }
+.blk:focus { outline: none; }

@@ -15,7 +15,7 @@ import { FloorPatterns, Piece } from './blockArt';
 import { finishURL } from './finishes';
 import { floorURL } from './floors';
 import { downloadPNG, downloadSVG, planSheet, printPDF } from '../../build/planSheet';
-import { BED_SIZES, EXTRAS, FURN_STYLES, KIND_NAME, SOFA_SIZES, TABLE_SIZES, doorClearances, furnish, furnStyle, roomPieces, type Kind } from '../../build/block';
+import { BED_SIZES, EXTRAS, FURN_STYLES, KIND_NAME, SOFA_SIZES, TABLE_SIZES, doorClearances, furnish, furnStyle, itemStands, roomPieces, withItemAt, type Kind } from '../../build/block';
 
 // the 3D view (three.js) loads only when it is opened
 let block3dReady = false;
@@ -26,18 +26,19 @@ import { Joystick } from './stick';
 
 type Paper = 'mat' | 'green' | 'blue';
 const PAPERS: { id: Paper; name: string }[] = [{ id: 'mat', name: 'Green grid' }, { id: 'green', name: 'Light green grid paper' }, { id: 'blue', name: 'Blue grid paper' }];
-type Tool = 'select' | 'wall' | 'door' | 'window' | 'room' | 'view';
+type Tool = 'select' | 'wall' | 'door' | 'window' | 'room' | 'view' | 'furn';
 /** the planner goes step by step: walls first, then doors and windows, then each room's finishes, then furniture */
 type Step = 'walls' | 'openings' | 'rooms' | 'furniture';
 const STEP_UI: { id: Step; label: string; tools: Tool[] }[] = [
   { id: 'walls', label: 'Walls', tools: ['select', 'wall'] },
   { id: 'openings', label: 'Doors & windows', tools: ['door', 'window'] },
   { id: 'rooms', label: 'Rooms & finishes', tools: ['room'] },
-  { id: 'furniture', label: 'Furniture', tools: ['view'] },
+  { id: 'furniture', label: 'Furniture', tools: ['view', 'furn'] },
 ];
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'room', label: 'Rooms', hint: 'Click a room to say what it is, then choose its wall finish, wall colour and floor.' },
   { id: 'view', label: 'View', hint: 'Our furniture for each kind of room, kept clear of the doors. Click a room to choose its style, the size of its main piece, and the pieces it keeps or adds.' },
+  { id: 'furn', label: 'Move furniture', hint: 'Drag a piece of furniture to move it; R (or Turn) turns the one you picked. Red means it can’t stand there: it must stay in its room, clear of the doors and of other pieces.' },
   { id: 'select', label: 'Move', hint: 'Click a wall to move it: drag it, or type its distance. A room can be no smaller than 1.2 m across.' },
   { id: 'wall', label: 'Walls', hint: 'Click a grid line to add a wall, click it again to remove it. Drag along the grid to draw several.' },
   { id: 'door', label: 'Doors', hint: 'Click a wall to put a door in it; click a door to choose its type, width, swing and hinge. A door in an outer wall is the entrance. Red means it has no room to open.' },
@@ -108,6 +109,31 @@ export default function BlockEditor() {
   const hitAt = useMemo(() => { const m = new Map<string, Hit>(); for (const h of hits) for (const k of h.keys) m.set(k, h); return m; }, [hits]);
   const walls = useMemo(() => new Set(b.walls), [b.walls]);
   const items = useMemo(() => (stepUI === 'furniture' ? furnishPlan(plan, b, rooms) : []), [stepUI, plan, b, rooms]);
+  // moving furniture: the piece picked, and the one being dragged (where it is now, and whether it may stand there)
+  const [selItem, setSelItem] = useState<{ room: string; id: string } | null>(null);
+  const itemDrag = useRef<null | { room: string; id: string; dx: number; dz: number; r: number; moved: boolean; at?: { room: string; id: string; x: number; z: number; r: number } }>(null);
+  const [dragAt, setDragAt] = useState<null | { room: string; id: string; x: number; z: number; r: number }>(null);
+  const dragOk = useMemo(() => {
+    if (!dragAt) return true; const meta = b.rooms[dragAt.room] ?? rooms.find((q) => q.key === dragAt.room)?.meta; if (!meta) return false;
+    return itemStands(plan, withItemAt(b, dragAt.room, meta, dragAt.id, dragAt.x, dragAt.z, dragAt.r), dragAt.room, dragAt.id);
+  }, [dragAt, b, plan, rooms]);
+  const itemOf = (room: string, id: string) => items.find((it) => it.room === room && it.id === id);
+  const turnItem = () => { if (!selItem) return; const it = itemOf(selItem.room, selItem.id); if (it) blocks.placeItem(plan, selItem.room, selItem.id, it.x, it.z, it.r + 90); };
+  useEffect(() => { setSelItem(null); setDragAt(null); itemDrag.current = null; }, [plan, stepUI]);
+  useEffect(() => {
+    const SNAP = 0.05;
+    const mv = (e: PointerEvent) => {
+      const d = itemDrag.current; if (!d) return; const [x, y] = toPlan(e);
+      d.moved = true; d.at = { room: d.room, id: d.id, x: Math.round((x - d.dx) / SNAP) * SNAP, z: Math.round((y - d.dz) / SNAP) * SNAP, r: d.r }; setDragAt(d.at);
+    };
+    const up = () => {
+      const d = itemDrag.current; itemDrag.current = null; if (!d) return;
+      if (d.moved && d.at) blocks.placeItem(plan, d.at.room, d.at.id, d.at.x, d.at.z, d.at.r);
+      setDragAt(null);
+    };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    return () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+  }, [plan]);   // eslint-disable-line react-hooks/exhaustive-deps
   const room = rooms.find((r) => r.key === selRoom) ?? null;
   const part = selWall ? partitionOf(b, selWall) : null;
   useEffect(() => { if (selRoom && !room) setSelRoom(null); }, [room, selRoom]);
@@ -330,7 +356,9 @@ export default function BlockEditor() {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === ' ') { space.current = true; if (full) e.preventDefault(); return; }
     const acts: Record<string, () => void> = {
-      v: () => use('select'), w: () => use('wall'), d: () => use('door'), n: () => use('window'), r: () => use('room'), f: () => use('view'),
+      v: () => use('select'), w: () => use('wall'), d: () => use('door'), n: () => use('window'), f: () => use('view'), m: () => use('furn'),
+      // R turns the picked piece of furniture; otherwise it picks the Rooms tool
+      r: () => { if (tool === 'furn' && selItem) turnItem(); else use('room'); },
       '2': () => setView('2d'), '3': () => setView('3d'), '0': () => setZoom(null),
       delete: () => removePicked(),
       backspace: () => removePicked(),
@@ -351,7 +379,7 @@ export default function BlockEditor() {
   const label = (p: PlanId) => (p === 'H' ? `${L} × ${D} m` : p === 'A' ? '6 × 3 m' : '3 × 3 m');
 
   return (
-    <div ref={root} className={`blk ${full ? 'blk--full' : ''}`}>
+    <div ref={root} className={`blk ${full ? 'blk--full' : ''}`} tabIndex={-1}>
       <ol className="blk__steps" aria-label="Steps">
         {STEP_UI.map((x, i) => (
           <li key={x.id}>
@@ -478,7 +506,25 @@ export default function BlockEditor() {
           <g className="blk__grid-lines">
             {hits.map((h) => { const [x1, y1, x2, y2] = h.ends; return <line key={`g${h.id}`} x1={x1} y1={y1} x2={x2} y2={y2} />; })}
           </g>
-          <g className="blk__furniture" aria-hidden="true">{items.map((it, i) => <Piece key={i} it={it} />)}</g>
+          <g className={`blk__furniture ${tool === 'furn' ? 'is-movable' : ''}`} aria-hidden="true">{items.map((it, i) => {
+            const dragging = dragAt && dragAt.room === it.room && dragAt.id === it.id;
+            const shown = dragging ? { ...it, x: dragAt.x, z: dragAt.z, r: dragAt.r } : it;
+            const sel = selItem && selItem.room === it.room && selItem.id === it.id;
+            const turned = Math.round(shown.r / 90) % 2 !== 0; const fw = turned ? shown.d : shown.w, fd = turned ? shown.w : shown.d;
+            return (
+              <g key={i} className={`blk__item ${sel ? 'is-sel' : ''} ${dragging ? (dragOk ? 'is-drag' : 'is-drag is-bad') : ''}`}
+                onPointerDown={tool === 'furn' ? (e) => {
+                  e.preventDefault(); e.stopPropagation(); (e.target as Element).releasePointerCapture?.(e.pointerId);
+                  // the planner takes the keys from here (R turns the piece)
+                  root.current?.focus({ preventScroll: true });
+                  const [x, y] = toPlan(e); setSelItem({ room: it.room!, id: it.id! }); setSelRoom(it.room!); setSelWall(null);
+                  itemDrag.current = { room: it.room!, id: it.id!, dx: x - it.x, dz: y - it.z, r: it.r, moved: false };
+                } : undefined}>
+                <Piece it={shown} />
+                {tool === 'furn' && <rect className="blk__itemhit" x={shown.x - fw / 2} y={shown.z - fd / 2} width={fw} height={fd} />}
+              </g>
+            );
+          })}</g>
           {/* walls, cut round their doors and windows */}
           <g className="blk__walls">{runs.map((r, i) => <Wall key={i} r={r} />)}</g>
           {/* a partition off the drawing grid shows red: move it onto a line, or draw on a finer grid */}
@@ -588,7 +634,21 @@ export default function BlockEditor() {
         ) : open === 'window' && selOpen ? (
           <WindowPanel plan={plan} b={b} k={selOpen} onRemove={() => { blocks.setWindow(plan, selOpen, null); setSelOpen(null); }} />
         ) : room && stepUI === 'furniture' ? (
-          <FurniturePanel plan={plan} b={b} room={room} />
+          <>
+            {tool === 'furn' && (
+              <div className="blk__edit blk__movefurn">
+                <h3 className="blk__h">Move furniture <small>{room.meta.type}</small></h3>
+                {selItem && selItem.room === room.key && itemOf(selItem.room, selItem.id)
+                  ? <p className="blk__note">Picked: <b>{KIND_NAME[itemOf(selItem.room, selItem.id)!.k]}</b>. Drag it, or turn it.</p>
+                  : <p className="blk__note">Drag any piece in the plan to move it. Click one to pick it.</p>}
+                <div className="blk__chips">
+                  <button disabled={!selItem || selItem.room !== room.key} onClick={turnItem}>Turn 90° <small>R</small></button>
+                  <button disabled={!Object.keys(room.meta.kit?.at ?? {}).length} onClick={() => { blocks.resetItems(plan, room.key); setSelItem(null); }}>Put the furniture back</button>
+                </div>
+              </div>
+            )}
+            <FurniturePanel plan={plan} b={b} room={room} />
+          </>
         ) : part && wallInfo ? (
           <div className="blk__edit">
             <h3 className="blk__h">Wall <small>{m(wallInfo.len)} long</small></h3>
