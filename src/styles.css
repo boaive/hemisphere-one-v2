@@ -925,3 +925,22 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .hdr--bare .hdr__nav, .hdr--bare .hdr__menu { text-shadow: 0 1px 14px rgba(0, 0, 0, 0.18); }
 /* no blur work at all while the header is bare over the film (backdrop blur over moving video is costly) */
 .hdr--bare::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* (2026-12-03) the buttoned header, as on the Modular page: no band across the top; the links sit in one frosted glass
+   capsule in the section's tone and Contact us is a solid pill in the type's colour, the pair reading as one control */
+.hdr::before { display: none; }
+.hdr { height: var(--hdr); }
+.hdr__nav { gap: 10px; margin-right: 0; }
+.hdr__lines { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; border-radius: 999px;
+  background: rgba(9, 13, 16, 0.42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 10px 30px -18px rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); transition: background-color 0.4s, box-shadow 0.4s; }
+.hdr--light .hdr__lines { background: rgba(242, 239, 232, 0.7); box-shadow: inset 0 0 0 1px rgba(15, 26, 32, 0.1), 0 10px 30px -18px rgba(0, 0, 0, 0.3); }
+.hdr__lines .hdr__link { min-height: 44px; }
+.hdr__lines .hdr__link::after { bottom: 10px; background: currentColor; height: 1.5px; }
+.hdr__link[aria-current='page'], .hdr--light .hdr__link[aria-current='page'] { color: inherit; }
+.hdr__cta { min-height: 44px; padding: 0 20px; border-radius: 999px; opacity: 1; font-weight: 500;
+  background: var(--tx); color: var(--bg); box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.5); transition: opacity 0.3s, background 0.4s, color 0.4s; text-shadow: none !important; }
+.hdr--light .hdr__cta { background: var(--ink); color: #f2efe8; }
+.hdr__cta::after { display: none; }
+.hdr__cta:hover { opacity: 0.86; }
+.hdr--bare .hdr__nav, .hdr--bare .hdr__menu { text-shadow: none; }

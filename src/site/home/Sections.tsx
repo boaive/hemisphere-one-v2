@@ -76,10 +76,13 @@ export function Header({ theme, page = 'home', bare = false }: { theme: 'light' 
           <img className="hdr__mark hdr__mark--dark" src="/brand/hemisphere-one-logo-ink.png" alt="" aria-hidden="true" width={460} height={87} />
         </a>
         <nav className="hdr__nav" aria-label="Primary">
+          {/* (2026-12-03) as on the Modular page: the links in one frosted capsule, Contact us a solid pill beside it */}
+          <span className="hdr__lines">
           <a className="hdr__link" href="/" aria-current={home ? 'page' : undefined} onClick={toHome('story')}>Home</a>
           <NavDrop label="Products" items={PRODUCTS} triggerClass="hdr__link" onGo={goTo} onTrigger={() => { if (home) go('showcase'); else navigate('/#showcase'); }} />
           <NavDrop label="Solutions" items={SOLUTIONS} triggerClass="hdr__link" onGo={goTo} current={page === 'solutions' ? location.pathname.replace(/\/$/, '') : undefined} onTrigger={() => navigate('/solutions')} />
-          <a className="hdr__link" href="#contact" onClick={(e) => { e.preventDefault(); go('contact'); }}>Contact us</a>
+          </span>
+          <a className="hdr__link hdr__cta" href="#contact" onClick={(e) => { e.preventDefault(); go('contact'); }}>Contact us</a>
         </nav>
         <div className="hdr__right">
           <button ref={trigger} className="hdr__menu" aria-expanded={open} aria-controls="side" onClick={() => { setView('menu'); setOpen(true); }}>
