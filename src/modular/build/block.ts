@@ -217,7 +217,7 @@ function houseDefault(): BlockLayout {
     step, L: HOUSE_SIZE.L, D: HOUSE_SIZE.D, use: true,
     // kitchen and utility and bathroom at the back, living and bedroom at the front
     walls: [...V(5, 0, 6), ...H(2.5, 0, 9), ...V(7, 0, 2.5)],
-    doors: [hs(3.5, 2.5), vs(5, 4.5), hs(8, 2.5), vs(5, 1)],
+    doors: [hs(3.5, 6), hs(3.5, 2.5), vs(5, 4.5), hs(8, 2.5), vs(5, 1)],   // the first is the entrance, into the living room
     windows: { [hs(2, 6)]: 'T4', [hs(7, 6)]: 'T3', [vs(0, 1)]: 'T2', [hs(2, 0)]: 'T2', [vs(9, 1)]: 'T1' },
     rooms: {
       '0,0': { type: 'Kitchen', colour: 'white', floor: 'tile', finish: 'paint' },
@@ -239,6 +239,89 @@ export function roomFits(r: Room) {
 }
 export const crampedRooms = (t: PlanId, b: BlockLayout) => roomsOf(t, b).filter((r) => !roomFits(r));
 const REFUSED = `That would leave a room too small to use. Every room needs at least ${MIN_ROOM.width} m clear across and ${MIN_ROOM.area} m² of floor.`;
+const CLASH = 'That would put a wall through a door or window. Walls can meet a wall only beside its openings.';
+const IN_THE_WAY = 'That would stand in a door’s way. The floor a door swings over, and the space to walk through it, must stay clear of walls.';
+
+// ---------------------------------------------------------------- doors need room to open
+/** the floor each door needs clear: the square its leaf swings over, and the same on the other side to walk through */
+export function doorZones(t: PlanId, b: BlockLayout): { key: string; horiz: boolean; at: number; rect: [number, number, number, number] }[] {
+  return runsOf(t, b).flatMap((r) => r.openings.filter((o) => o.kind === 'door').map((o) => {
+    const w = o.u1 - o.u0;
+    // an entrance door (in the outer wall) needs only the floor inside; a door between rooms needs both sides
+    const lo = r.outer && r.at > 0 ? r.at - w : r.outer ? r.at : r.at - w, hi = r.outer && r.at > 0 ? r.at : r.at + w;
+    return { key: o.key, horiz: r.horiz, at: r.at, rect: (r.horiz ? [o.u0, lo, o.u1, hi] : [lo, o.u0, hi, o.u1]) as [number, number, number, number] };
+  }));
+}
+/** whether a wall segment passes through the inside of a rectangle (touching its edge is fine) */
+function segCrosses(key: string, step: number, [x0, z0, x1, z1]: [number, number, number, number]) {
+  const [ax, az, bx, bz] = segEnds(key, step); const e = 0.02;
+  if (az === bz) return az > z0 + e && az < z1 - e && Math.min(bx, x1) - Math.max(ax, x0) > e;
+  return ax > x0 + e && ax < x1 - e && Math.min(bz, z1) - Math.max(az, z0) > e;
+}
+/** doors that cannot open or be walked through: a wall (or the outer wall) inside their clear floor, or it runs outside the plan */
+export function blockedDoors(t: PlanId, b: BlockLayout) {
+  const { L, D, step } = gridOf(t, b); const segs = allSegments(t, b).filter((k) => isOuter(k, t, b) || b.walls.includes(k));
+  // the door's own wall runs through its zone, and that is fine: only walls across it, or the plan's edge, get in the way
+  const own = (k: string, horiz: boolean, at: number) => { const [ax, az, bx] = segEnds(k, step); return (ax === bx) !== horiz && Math.abs((horiz ? az : ax) - at) < 0.01; };
+  return doorZones(t, b).filter(({ rect, horiz, at }) => rect[0] < -0.01 || rect[1] < -0.01 || rect[2] > L + 0.01 || rect[3] > D + 0.01
+    || segs.some((k) => !own(k, horiz, at) && segCrosses(k, step, rect)));
+}
+
+/** doors and windows that run into a place where another wall meets theirs, or into each other */
+export function openingClashes(t: PlanId, b: BlockLayout): string[] {
+  const { step } = gridOf(t, b); const walls = new Set(b.walls); const out = new Set<string>();
+  const half = 0.06;   // half an inside wall, and a little for the frame
+  for (const r of runsOf(t, b)) {
+    const line = Math.round(r.at / step);
+    const meets: number[] = [];
+    for (let u = Math.round(r.u0 / step) + 1; u < Math.round(r.u1 / step); u++) {
+      const pair = r.horiz ? [segKey('v', u, line - 1), segKey('v', u, line)] : [segKey('h', line - 1, u), segKey('h', line, u)];
+      if (pair.some((k) => walls.has(k))) meets.push(u * step);
+    }
+    const os = [...r.openings].sort((p, q) => p.u0 - q.u0);
+    os.forEach((o, n) => {
+      if (meets.some((p) => o.u0 < p + half && o.u1 > p - half)) out.add(o.key);
+      const nx = os[n + 1]; if (nx && nx.u0 < o.u1 + 0.1) { out.add(o.key); out.add(nx.key); }
+    });
+  }
+  return [...out];
+}
+
+/** a door's swing goes into the room on the + side of its wall, but always inward for an entrance */
+export function swingSign(r: Run) { return r.outer && r.at > 0 ? -1 : 1; }
+
+/** what a builder would query on the plan as drawn: no way in, rooms with no door, living rooms with no window */
+export interface PlanCheck { text: string; room?: string }
+const NEEDS_WINDOW: RoomType[] = ['Living', 'Bedroom', 'Kitchen', 'Dining'];
+export function planChecks(t: PlanId, b: BlockLayout): PlanCheck[] {
+  const rooms = roomsOf(t, b); if (!rooms.length) return [];
+  const byCell = cellRooms(rooms); const out: PlanCheck[] = [];
+  const roomAt = (c: string | null) => (c ? byCell.get(c) ?? null : null);
+  // the rooms joined by doors, and the ones an entrance opens into
+  const links = new Map<string, Set<string>>(rooms.map((r) => [r.key, new Set()]));
+  const entered = new Set<string>();
+  for (const d of b.doors) {
+    const [p, q] = segSides(d, t, b).map(roomAt);
+    if (p && q && p !== q) { links.get(p.key)!.add(q.key); links.get(q.key)!.add(p.key); }
+    else if (isOuter(d, t, b)) { const r = p ?? q; if (r) entered.add(r.key); }
+  }
+  if (t === 'H') {
+    if (!entered.size) out.push({ text: 'There is no way into the house: put an entrance door in an outer wall.' });
+    else {
+      const seen = new Set(entered); const todo = [...entered];
+      while (todo.length) for (const n of links.get(todo.pop()!)!) if (!seen.has(n)) { seen.add(n); todo.push(n); }
+      for (const r of rooms) if (!seen.has(r.key)) out.push({ room: r.key, text: `${r.meta.type}: there is no door to reach it from the entrance.` });
+    }
+  } else for (const r of rooms) if (rooms.length > 1 && !links.get(r.key)!.size) out.push({ room: r.key, text: `${r.meta.type}: it has no door.` });
+  for (const r of rooms) {
+    if (!NEEDS_WINDOW.includes(r.meta.type)) continue;
+    const cells = new Set(r.cells.map((c) => c.join(',')));
+    const lit = Object.keys(b.windows).some((k) => segSides(k, t, b).some((c) => c && cells.has(c)));
+    if (!lit) out.push({ room: r.key, text: `${r.meta.type}: it needs a window for daylight and air.` });
+  }
+  for (const k of openingClashes(t, b)) out.push({ text: `A ${b.doors.includes(k) ? 'door' : 'window'} runs into a wall or another opening: move it along.` });
+  return out;
+}
 
 // ---------------------------------------------------------------- keeping rooms' settings through an edit
 /** after the walls change, each new room takes the settings of the old room it mostly covers */
@@ -278,7 +361,7 @@ function regrid(t: PlanId, b: BlockLayout, step: number): BlockLayout {
     const [x, z, h] = mid(k, step); const o = segAt(b.step, !!h, x, z); if (o && old.has(o)) next.walls.push(k);
   }
   const walls = new Set(next.walls);
-  for (const k of b.doors) { const [x, z, h] = mid(k, b.step); const n = segAt(step, !!h, x, z); if (n && walls.has(n)) next.doors.push(n); }
+  for (const k of b.doors) { const [x, z, h] = mid(k, b.step); const n = segAt(step, !!h, x, z); if (n && (walls.has(n) || onGrid(n, nx, nz, true))) next.doors.push(n); }
   for (const [k, w] of Object.entries(b.windows)) {
     const [x, z, h] = mid(k, b.step); const n = segAt(step, !!h, x, z); if (n && onGrid(n, nx, nz, true)) next.windows[n] = w;
   }
@@ -311,12 +394,15 @@ const edit = (t: PlanId, f: (b: BlockLayout) => BlockLayout, undoable = true) =>
  * an edit that changes the walls: rooms keep their settings, and an edit that would leave a room too small to use
  * (more cramped rooms than before) is refused with a notice. Returns whether it went through.
  */
+function refuse(why: string) {
+  if (state.notice !== why) { state = { ...state, notice: why, rev: state.rev + 1 }; listeners.forEach((l) => l()); }
+}
 function editWalls(t: PlanId, f: (b: BlockLayout) => BlockLayout, undoable = true) {
   const b = state[t]; const next = carry(t, b, f(b));
-  if (crampedRooms(t, next).length > crampedRooms(t, b).length) {
-    if (state.notice !== REFUSED) { state = { ...state, notice: REFUSED, rev: state.rev + 1 }; listeners.forEach((l) => l()); }
-    return false;
-  }
+  const why = crampedRooms(t, next).length > crampedRooms(t, b).length ? REFUSED
+    : blockedDoors(t, next).length > blockedDoors(t, b).length ? IN_THE_WAY
+    : openingClashes(t, next).length > openingClashes(t, b).length ? CLASH : '';
+  if (why) { refuse(why); return false; }
   set({ ...state, [t]: next, notice: '' }, undoable);
   return true;
 }
@@ -336,15 +422,26 @@ export const blocks = {
   },
   /** a door in a partition: only on a wall */
   toggleDoor(t: PlanId, key: string) {
-    load(); const b = state[t]; if (!b.walls.includes(key)) return;
-    edit(t, (x) => ({ ...x, doors: toggle(x.doors, key) }));
+    load(); const b = state[t]; if (!b.walls.includes(key) && !isOuter(key, t, b)) return;
+    const windows = { ...b.windows }; delete windows[key];   // an entrance door takes the place of a window
+    const next = { ...b, doors: toggle(b.doors, key), windows };
+    if (next.doors.length > b.doors.length) {
+      if (blockedDoors(t, next).length > blockedDoors(t, b).length) { refuse('There isn’t room for a door to open there: a wall is in its way.'); return; }
+      if (openingClashes(t, next).length > openingClashes(t, b).length) { refuse('A door there would run into a wall junction or another opening. Try a little further along.'); return; }
+    }
+    edit(t, () => next);
   },
   /** windows on the outer walls: none -> T1 -> T2 -> T3 -> T4 -> none */
   cycleWindow(t: PlanId, key: string) {
-    load(); const b = state[t]; if (!isOuter(key, t, b)) return;
-    const cur = b.windows[key]; const next = cur ? WINDOWS[WINDOWS.indexOf(cur) + 1] : 'T1';
-    const windows = { ...b.windows }; if (next) windows[key] = next; else delete windows[key];
-    edit(t, (x) => ({ ...x, windows }));
+    load(); const b = state[t]; if (!isOuter(key, t, b) || b.doors.includes(key)) return;
+    const cur = b.windows[key]; const was = openingClashes(t, b).length;
+    // the next size up that fits beside the walls and openings around it; past the largest, none
+    for (const w of [...WINDOWS.slice(cur ? WINDOWS.indexOf(cur) + 1 : 0), undefined]) {
+      const windows = { ...b.windows }; if (w) windows[key] = w; else delete windows[key];
+      if (w && openingClashes(t, { ...b, windows }).length > was) continue;
+      if (!cur && !w) { refuse('No window fits there: it would run into a wall junction or another opening.'); return; }
+      edit(t, (x) => ({ ...x, windows })); return;
+    }
   },
   /**
    * move a partition (the straight wall `key` is part of) by `by` grid steps across itself; walls that end on it
@@ -368,7 +465,7 @@ export const blocks = {
       }
     }
     for (const k of p.segs) { walls.add(shift(k)); if (doors.has(k)) { doors.delete(k); doors.add(shift(k)); } }
-    return editWalls(t, (x) => ({ ...x, walls: [...walls], doors: [...doors].filter((k) => walls.has(k)) }), undoable) ? shift(key) : null;
+    return editWalls(t, (x) => ({ ...x, walls: [...walls], doors: [...doors].filter((k) => walls.has(k) || isOuter(k, t, x)) }), undoable) ? shift(key) : null;
   },
   /** take out a whole partition, from junction to junction */
   removeWall(t: PlanId, key: string) {
@@ -398,7 +495,9 @@ export const blocks = {
       const moved = d === 'v' && i === ox ? segKey('v', nx, j) : d === 'h' && j === oz ? segKey('h', i, nz) : k;
       if (onGrid(moved, nx, nz, true)) windows[moved] = w;
     }
-    editWalls('H', () => ({ ...next, walls, doors: b.doors.filter((k) => walls.includes(k)), windows }));
+    const doors = b.doors.map((k) => { const [d, a, c] = k.split(','); return d === 'v' && +a === ox ? segKey('v', nx, +c) : d === 'h' && +c === oz ? segKey('h', +a, nz) : k; })
+      .filter((k) => walls.includes(k) || onGrid(k, nx, nz, true));
+    editWalls('H', () => ({ ...next, walls, doors, windows }));
   },
   setRoom(t: PlanId, key: string, patch: Partial<RoomMeta>) {
     load(); const room = roomsOf(t, state[t]).find((r) => r.key === key); if (!room) return;
@@ -472,7 +571,8 @@ const hits = (a: Rect, b: Rect) => a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a
 /** the floor each door's leaf sweeps: furniture keeps clear of it */
 export function doorClearances(runs: Run[]): Rect[] {
   return runs.flatMap((r) => r.openings.filter((o) => o.kind === 'door').map((o): Rect => {
-    const w = o.u1 - o.u0; return r.horiz ? [o.u0, r.at, o.u1, r.at + w] : [r.at, o.u0, r.at + w, o.u1];   // the side it opens into
+    const w = o.u1 - o.u0, a = r.at, c = r.at + swingSign(r) * w;   // the side it opens into
+    return r.horiz ? [o.u0, Math.min(a, c), o.u1, Math.max(a, c)] : [Math.min(a, c), o.u0, Math.max(a, c), o.u1];
   }));
 }
 /** the default furniture for a whole plan, clear of the doors */

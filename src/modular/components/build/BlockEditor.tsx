@@ -7,7 +7,7 @@
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blocks, colourHex, crampedRooms, fitBox, furnishPlan, gridOf, MIN_ROOM,
+  FLOORS, HOUSE_SIZE, ROOM_TYPES, STEPS, WALL_COLOURS, WALL_FINISHES, WINDOWS, allSegments, blockedDoors, blocks, planChecks, swingSign, colourHex, crampedRooms, fitBox, furnishPlan, gridOf, MIN_ROOM,
   isOuter, partitionOf, roomsOf, runsOf, segEnds, segKey, solidOf, useBlocks, type PlanId, type Run,
 } from '../../build/block';
 import { FloorPatterns, Piece } from './blockArt';
@@ -30,7 +30,7 @@ const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'view', label: 'View', hint: 'Our furniture for each kind of room, kept clear of the doors. Choosing your own pieces comes next.' },
   { id: 'select', label: 'Move', hint: 'Click a wall to move it: drag it, or type its distance. A room can be no smaller than 1.2 m across.' },
   { id: 'wall', label: 'Walls', hint: 'Click a grid line to add a wall, click it again to remove it. Drag along the grid to draw several.' },
-  { id: 'door', label: 'Doors', hint: 'Click a wall to put a door in it, again to take it out.' },
+  { id: 'door', label: 'Doors', hint: 'Click a wall to put a door in it, again to take it out. A door in an outer wall is the entrance. Red means it has no room to open.' },
   { id: 'window', label: 'Windows', hint: 'Click an outer wall to add a window; each click moves through T1, T2, T3, T4 and none.' },
 ];
 const PLANS: { id: PlanId; label: string }[] = [{ id: 'H', label: 'House' }, { id: 'A', label: 'Shell A' }, { id: 'B', label: 'Shell B' }];
@@ -65,6 +65,21 @@ export default function BlockEditor() {
   const go = (s: Step) => { setStepUI(s); setTool(STEP_UI.find((x) => x.id === s)!.tools[0]); setSelRoom(null); setSelWall(null); };
   const stepIdx = STEP_UI.findIndex((x) => x.id === stepUI);
 
+  // the workspace: the planner can fill the screen, like a drawing program, with zoom and pan, a cursor readout and keys
+  const root = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  const [zoom, setZoom] = useState<null | { x: number; y: number; w: number; h: number }>(null);   // null: the whole plan
+  const [cursor, setCursor] = useState<null | [number, number]>(null);
+  const toggleFull = () => {
+    if (full) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setFull(false); setZoom(null); return; }
+    setFull(true); root.current?.requestFullscreen?.().catch(() => {});   // the browser's own full screen where allowed; the page fills the window either way
+  };
+  useEffect(() => {
+    const off = () => { if (!document.fullscreenElement) { setFull(false); setZoom(null); } };
+    document.addEventListener('fullscreenchange', off); return () => document.removeEventListener('fullscreenchange', off);
+  }, []);
+  useEffect(() => { if (!full) return; const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = o; }; }, [full]);
+
   // drawing: the first segment decides add or remove, the rest follow while the pointer is down
   const drag = useRef<null | boolean>(null);
   // moving a wall: where the pointer started, across the wall, and how many steps it has moved
@@ -96,12 +111,12 @@ export default function BlockEditor() {
     } else if (tool === 'wall' && !outer) {
       if (start) { drag.current = !walls.has(k); blocks.mark(); }
       if (drag.current !== null) blocks.setWall(plan, k, drag.current, false);
-    } else if (start && tool === 'door' && walls.has(k)) blocks.toggleDoor(plan, k);
+    } else if (start && tool === 'door' && (walls.has(k) || outer)) blocks.toggleDoor(plan, k);
     else if (start && tool === 'window' && outer) blocks.cycleWindow(plan, k);
   };
   const usable = (k: string) => {
     const outer = isOuter(k, plan, b);
-    return tool === 'select' || tool === 'door' ? walls.has(k) : tool === 'wall' ? !outer : tool === 'window' ? outer : false;
+    return tool === 'door' ? walls.has(k) || outer : tool === 'select' ? walls.has(k) : tool === 'wall' ? !outer : tool === 'window' ? outer : false;
   };
   const onRoom = (key: string) => { setSelRoom(key); setSelWall(null); };
 
@@ -131,21 +146,87 @@ export default function BlockEditor() {
     return { xs: s(xs), zs: s(zs) };
   }, [runs, L, D]);
 
-  // with Walls in hand: a line that would leave a room too small shows red, with the room it would make
+  // a line the tool in hand may not use shows red, with what it would spoil: the too-small room, or the door it blocks
   const ghost = useMemo(() => {
-    if (tool !== 'wall' || !hot || walls.has(hot) || isOuter(hot, plan, b)) return null;
-    const before = new Set(crampedRooms(plan, b).map((r) => r.cells.map((c) => c.join(',')).join(';')));
-    const after = crampedRooms(plan, { ...b, walls: [...b.walls, hot] }).filter((r) => !before.has(r.cells.map((c) => c.join(',')).join(';')));
-    return after.length ? after : null;
+    if (!hot) return null;
+    let next;
+    if (tool === 'wall' && !walls.has(hot) && !isOuter(hot, plan, b)) next = { ...b, walls: [...b.walls, hot] };
+    else if (tool === 'door' && (walls.has(hot) || isOuter(hot, plan, b)) && !b.doors.includes(hot)) { const windows = { ...b.windows }; delete windows[hot]; next = { ...b, doors: [...b.doors, hot], windows }; }
+    else return null;
+    const id = (r: { cells: number[][] }) => r.cells.map((c) => c.join(',')).join(';');
+    const before = new Set(crampedRooms(plan, b).map(id));
+    const rooms = tool === 'wall' ? crampedRooms(plan, next).filter((r) => !before.has(id(r))) : [];
+    const was = new Set(blockedDoors(plan, b).map((z) => z.key));
+    const zones = blockedDoors(plan, next).filter((z) => !was.has(z.key));
+    if (!rooms.length && !zones.length) return null;
+    return { rooms, zones, why: rooms.length ? `Too small: a room needs ${MIN_ROOM.width} m across and ${MIN_ROOM.area} m²` : tool === 'door' ? 'No room for this door to open' : 'In a door’s way' };
   }, [tool, hot, walls, plan, b]);
   const pad = 1.25;
+  const whole = { x: -pad, y: -pad, w: L + 2 * pad, h: D + 2 * pad };
+  const vb = zoom ?? whole;
+  useEffect(() => { setZoom(null); }, [plan, L, D]);
+  // in the workspace the wheel zooms about the pointer, and the middle button (or Space held) pans
+  const pan = useRef<null | { x: number; y: number; vb: typeof vb }>(null);
+  const space = useRef(false);
+  useEffect(() => {
+    const el = svg.current; if (!el || !full || view !== '2d') return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const [px, py] = toPlan(e); const k = Math.min(Math.max(e.deltaY > 0 ? 1.15 : 1 / 1.15, 0), 10);
+      setZoom((z) => {
+        const c = z ?? whole; const w = Math.min(Math.max(c.w * k, 1.5), whole.w * 3); const f = w / c.w;
+        return { x: px - (px - c.x) * f, y: py - (py - c.y) * f, w, h: c.h * f };
+      });
+    };
+    const down = (e: PointerEvent) => {
+      if (e.button !== 1 && !(e.button === 0 && space.current)) return;
+      e.preventDefault(); e.stopPropagation(); pan.current = { x: e.clientX, y: e.clientY, vb };
+    };
+    const mv = (e: PointerEvent) => {
+      const p = pan.current; if (!p) return;
+      const r = el.getBoundingClientRect(); const s = Math.max(p.vb.w / r.width, p.vb.h / r.height);
+      setZoom({ ...p.vb, x: p.vb.x - (e.clientX - p.x) * s, y: p.vb.y - (e.clientY - p.y) * s });
+    };
+    const up = () => { pan.current = null; };
+    el.addEventListener('wheel', wheel, { passive: false }); el.addEventListener('pointerdown', down, true);
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    return () => { el.removeEventListener('wheel', wheel); el.removeEventListener('pointerdown', down, true); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+  });
+  // keys: V move, W walls, D doors, N windows, R rooms, F furniture, 2 / 3 views, Ctrl+Z undo, Delete removes the picked wall,
+  // 0 fits the plan, Space pans, Esc leaves the picked wall (and then the workspace)
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('input, select, textarea')) return;
+    if (!full && !root.current?.contains(t)) return;
+    const k = e.key.toLowerCase();
+    const use = (tl: Tool) => { const st = STEP_UI.find((x) => x.tools.includes(tl))!; if (st.id !== stepUI) go(st.id); setTool(tl); setSelWall(null); };
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); blocks.undo(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === ' ') { space.current = true; if (full) e.preventDefault(); return; }
+    const acts: Record<string, () => void> = {
+      v: () => use('select'), w: () => use('wall'), d: () => use('door'), n: () => use('window'), r: () => use('room'), f: () => use('view'),
+      '2': () => setView('2d'), '3': () => setView('3d'), '0': () => setZoom(null),
+      delete: () => { if (selWall) { blocks.removeWall(plan, selWall); setSelWall(null); } },
+      backspace: () => { if (selWall) { blocks.removeWall(plan, selWall); setSelWall(null); } },
+      escape: () => { if (selWall || selRoom) { setSelWall(null); setSelRoom(null); } else if (full) toggleFull(); },
+    };
+    if (acts[k]) { e.preventDefault(); acts[k](); }
+  };
+  useEffect(() => {
+    const kd = (e: KeyboardEvent) => keyRef.current(e);
+    const ku = (e: KeyboardEvent) => { if (e.key === ' ') space.current = false; };
+    addEventListener('keydown', kd); addEventListener('keyup', ku);
+    return () => { removeEventListener('keydown', kd); removeEventListener('keyup', ku); };
+  }, []);
   const area = rooms.reduce((s, r) => s + r.area, 0);
+  const checks = useMemo(() => planChecks(plan, b), [plan, b]);
   const wallLen = b.walls.length * step;
   const winCount = WINDOWS.map((w) => [w, Object.values(b.windows).filter((x) => x === w).length] as const).filter(([, n]) => n);
   const label = (p: PlanId) => (p === 'H' ? `${L} × ${D} m` : p === 'A' ? '6 × 3 m' : '3 × 3 m');
 
   return (
-    <div className="blk">
+    <div ref={root} className={`blk ${full ? 'blk--full' : ''}`}>
       <ol className="blk__steps" aria-label="Steps">
         {STEP_UI.map((x, i) => (
           <li key={x.id}>
@@ -189,6 +270,9 @@ export default function BlockEditor() {
             <button onClick={() => blocks.undo()} disabled={!blocks.canUndo()}>Undo</button>
             <button onClick={() => { if (confirm(plan === 'H' ? 'Go back to the ready one-bedroom layout?' : 'Empty this shell?')) { blocks.reset(plan); setSelRoom(null); setSelWall(null); } }}>Reset</button>
             <button onClick={() => { blocks.clear(plan); setSelRoom(null); setSelWall(null); }}>Clear</button>
+            <button className="blk__fullbtn" onClick={toggleFull} aria-pressed={full} title={full ? 'Leave the workspace (Esc)' : 'Open the full-screen workspace'}>
+              {full ? 'Exit full screen' : 'Full screen'}
+            </button>
           </div>
         </div>
 
@@ -203,7 +287,8 @@ export default function BlockEditor() {
             <p className="blk__3dhint">Drag the floor to look around · scroll to zoom</p>
           </div>
         ) : (
-        <svg ref={svg} className={`blk__plan blk__plan--${tool} blk__plan--${paper}`} viewBox={`${-pad} ${-pad} ${L + 2 * pad} ${D + 2 * pad}`} role="group"
+        <svg ref={svg} className={`blk__plan blk__plan--${tool} blk__plan--${paper}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} role="group"
+          onPointerMove={(e) => { const [x, y] = toPlan(e); setCursor([x, y]); }} onPointerLeave={() => setCursor(null)}
           aria-label={`Floor plan, ${L} by ${D} metres, grid every ${step} metres: ${rooms.length} room${rooms.length === 1 ? '' : 's'}`}>
           <FloorPatterns />
           <defs>
@@ -241,7 +326,9 @@ export default function BlockEditor() {
             </g>
           )}
           {/* the room a refused wall would make */}
-          {ghost?.map((r) => <g key={`gh${r.key}`} className="blk__ghost">{r.cells.map(([x, z]) => <rect key={`${x},${z}`} x={x * step} y={z * step} width={step} height={step} />)}</g>)}
+          {ghost?.rooms.map((r) => <g key={`gh${r.key}`} className="blk__ghost">{r.cells.map(([x, z]) => <rect key={`${x},${z}`} x={x * step} y={z * step} width={step} height={step} />)}</g>)}
+          {/* ...or the floor a door needs clear */}
+          {ghost?.zones.map(({ key, rect: [x0, z0, x1, z1] }) => <g key={`gz${key}`} className="blk__ghost blk__ghost--door"><rect x={x0} y={z0} width={x1 - x0} height={z1 - z0} /></g>)}
           {/* room names, areas and sizes */}
           {rooms.map((r) => {
             const [x0, z0, x1, z1] = fitBox(r); const rect = Math.abs((x1 - x0) * (z1 - z0) - r.area) < 1e-6;
@@ -259,7 +346,7 @@ export default function BlockEditor() {
               <line key={`h${k}`} className={`blk__hit ${walls.has(k) ? 'is-wall' : ''} ${hot === k && ghost ? 'is-bad' : ''}`} x1={x1} y1={y1} x2={x2} y2={y2}
                 onPointerDown={(e) => { e.preventDefault(); (e.target as Element).releasePointerCapture?.(e.pointerId); onSeg(k, true, e); }}
                 onPointerEnter={() => { setHot(k); if (drag.current !== null) onSeg(k, false); }} onPointerLeave={() => setHot((h) => (h === k ? null : h))}>
-                {hot === k && ghost && <title>{`Too small: a room needs ${MIN_ROOM.width} m across and ${MIN_ROOM.area} m²`}</title>}
+                {hot === k && ghost && <title>{ghost.why}</title>}
               </line>
             );
           })}
@@ -272,6 +359,13 @@ export default function BlockEditor() {
             <text className="blk__frontlabel" x={L / 2} y={D + 0.62}>Front</text>
           </g>
         </svg>
+        )}
+        {full && (
+          <div className="blk__status" aria-live="off">
+            <span>{cursor && view === '2d' ? `X ${cursor[0].toFixed(2)} m · Y ${cursor[1].toFixed(2)} m` : '—'}</span>
+            <span>Grid {step} m · {Math.round((whole.w / vb.w) * 100)}%{zoom && <button onClick={() => setZoom(null)}>Fit</button>}</span>
+            <span className="blk__keys"><kbd>V</kbd> move <kbd>W</kbd> walls <kbd>D</kbd> doors <kbd>N</kbd> windows <kbd>R</kbd> rooms <kbd>F</kbd> furniture <kbd>2</kbd>/<kbd>3</kbd> view <kbd>Del</kbd> remove <kbd>Ctrl Z</kbd> undo · wheel zoom · Space-drag pan</span>
+          </div>
         )}
         <p className="blk__hint">{TOOLS.find((x) => x.id === tool)!.hint}</p>
         <div className="blk__nav">
@@ -338,11 +432,19 @@ export default function BlockEditor() {
           </div>
         ) : <p className="blk__note">{{
           walls: `Draw the walls first. Every room must be at least ${MIN_ROOM.width} m across and ${MIN_ROOM.area} m², so a wall that would make a room too small is refused.`,
-          openings: 'Put a door in each partition you want to walk through, and windows in the outer walls (T1 smallest to T4 largest).',
+          openings: 'Put an entrance in an outer wall, a door into every room, and windows in the outer walls (T1 smallest to T4 largest). Living rooms, bedrooms and kitchens each need a window.',
           rooms: 'Click a room on the plan, or in the list, to choose what it is and how it is finished.',
           furniture: 'Each room is furnished for its kind. Furniture is never placed in a door’s swing or over another piece.',
         }[stepUI]}</p>}
 
+        {checks.length > 0 && stepIdx >= 1 && (
+          <div className="blk__checks" role="status">
+            <h3 className="blk__h">Plan checks <small>{checks.length}</small></h3>
+            <ul>{checks.map((c, n) => (
+              <li key={n}>{c.room ? <button onClick={() => { setSelRoom(c.room!); setSelWall(null); }}>{c.text}</button> : c.text}</li>
+            ))}</ul>
+          </div>
+        )}
         <h3 className="blk__h">Rooms</h3>
         <ul className="blk__rooms">
           {rooms.map((r) => (
@@ -394,11 +496,12 @@ function Wall({ r }: { r: Run }) {
             </g>
           );
         }
-        const [hx, hy] = pt(o.u0), [ex, ey] = pt(o.u1), [tx, ty] = r.horiz ? [o.u0, r.at + w] : [r.at + w, o.u0];
+        const sg = swingSign(r);   // entrances open inward
+        const [hx, hy] = pt(o.u0), [ex, ey] = pt(o.u1), [tx, ty] = r.horiz ? [o.u0, r.at + sg * w] : [r.at + sg * w, o.u0];
         return (
           <g key={o.key} className="blk__door">
             <line x1={hx} y1={hy} x2={tx} y2={ty} />
-            <path d={`M${tx} ${ty} A${w} ${w} 0 0 ${r.horiz ? 0 : 1} ${ex} ${ey}`} />
+            <path d={`M${tx} ${ty} A${w} ${w} 0 0 ${(r.horiz ? 0 : 1) ^ (sg < 0 ? 1 : 0)} ${ex} ${ey}`} />
           </g>
         );
       })}
