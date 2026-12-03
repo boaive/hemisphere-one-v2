@@ -37,13 +37,13 @@ export const SOLUTIONS: Solution[] = [
     parts: ['Two standard shells', 'Up to G+4', 'Eight add-ons'],
   },
   {
-    id: 'walling', name: 'Walling', href: '/solutions/walling', image: '/solutions/walling-site.webp',
+    id: 'walling', name: 'Walling', href: '/solutions/walling', image: '/solutions/partition-wall.webp',
     line: 'Smart walling for precision, speed and structural reliability.',
     about: 'Monolithic reinforced concrete walls cast in reusable modular formwork, with services cast in: partitions, boundary walls, insulated external walls and retaining walls.',
     parts: ['Partition wall', 'Rapid boundary wall', 'External thermal wall', 'Retainer wall'],
     blocks: [
       {
-        title: 'Partition wall', image: '/solutions/partition-wall.webp',
+        title: 'Partition wall', image: '/solutions/walling-interior.webp',
         points: [
           { title: '3–9 m in a single pour', text: 'No lift joints: better structural continuity, and faster on site.' },
           { title: 'Code compliant', text: 'Mullions and bond beams engineered within the wall thickness.' },
@@ -123,7 +123,7 @@ export const SOLUTIONS: Solution[] = [
     ],
   },
   {
-    id: 'infra', name: 'Infrastructure', href: '/solutions/infra', image: '/solutions/walling-interior.webp',
+    id: 'infra', name: 'Infrastructure', href: '/solutions/infra', image: '/solutions/walling-site.webp',
     line: 'Systems for infrastructure work.',
     about: 'Infrastructure solutions are being prepared. Tell us about your project and our engineers will recommend the right system.',
   },

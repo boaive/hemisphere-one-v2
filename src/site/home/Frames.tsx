@@ -9,7 +9,7 @@ import { PreviewDialog } from './PreviewDialog';
  * softly lit space. The section holds while scrolling glides the row sideways (the same horizontal feel as the
  * showcase); the frames sway a little and turn towards the pointer in 3D. Any frame opens its preview.
  */
-const ORDER = ['h1', 'formwork', 'rtarium', 'premix', 'admix', 'solutions'];
+const ORDER = ['h1', 'formwork', 'rtarium', 'premix', 'admix'];   // (2026-12-03) the five products only
 const ITEMS = ORDER.map((id) => SERVICES.find((s) => s.id === id)!).filter(Boolean);
 const prefersReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const picture = (s: Service) => s.stage ?? (s.visual.kind === 'img' ? s.visual.src : '');

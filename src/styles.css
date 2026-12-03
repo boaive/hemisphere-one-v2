@@ -848,3 +848,19 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
   .sold__vs { grid-template-columns: 1fr; }
   .sold__compare { overflow-x: auto; }
 }
+/* (2026-12-03) the overview as rows, not cards: one solution at a time, the photograph on one side, its text beside it */
+.sols__grid { grid-template-columns: 1fr; gap: 0; }
+.solc { flex-direction: row; align-items: center; gap: clamp(32px, 5vw, 88px); padding: clamp(40px, 7vh, 80px) 0; overflow: visible;
+  border: 0; border-bottom: 1px solid var(--p-line); border-radius: 0; background: none; box-shadow: none; }
+.solc:first-child { padding-top: 0; }
+.solc:nth-child(even) { flex-direction: row-reverse; }
+.solc:hover, .js .solc.is-in:hover { transform: none; box-shadow: none; }
+.solc__media { flex: 0 0 54%; aspect-ratio: 16 / 10; border-radius: 12px; box-shadow: 0 30px 60px -38px rgba(15, 26, 32, 0.45); }
+.solc__body { flex: 1; padding: 0; gap: 12px; }
+.solc__name { font-size: clamp(36px, 4vw, 64px); font-weight: 640; letter-spacing: -0.03em; }
+.solc__line { font-size: clamp(18px, 1.5vw, 22px); color: var(--p-tx); max-width: 32ch; }
+.solc__parts { font-size: 15px; max-width: 46ch; }
+.solc__more { margin-top: 14px; align-self: start; padding: 12px 22px; border-radius: 999px; background: var(--p-tx); color: var(--p-bg); }
+.solc:hover .solc__more { text-decoration: none; opacity: 0.88; }
+@media (max-width: 900px) { .solc, .solc:nth-child(even) { flex-direction: column; align-items: stretch; } .solc__media { flex-basis: auto; } }
+.solc__more { justify-self: start; }
