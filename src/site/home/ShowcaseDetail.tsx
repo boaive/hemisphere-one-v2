@@ -72,53 +72,55 @@ export default function ShowcaseDetail({ service: s, index, total, make, from, o
       <button ref={closeBtn} className="dtl__close" type="button" onClick={leave} aria-label="Close and return to the showcase">
         <span aria-hidden="true" />
       </button>
-      <div className="dtl__stage">
-        <div className="dtl__canvas" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          <Canvas dpr={[1, 1.8]} camera={{ fov: 28, position: [0, 1.9, 8.8] }} gl={{ antialias: true, alpha: true }}
-            onCreated={({ gl, camera }) => { gl.toneMapping = THREE.AgXToneMapping; gl.setClearColor(0x000000, 0); camera.lookAt(0, 0.45, 0); }}>
-            <Suspense fallback={null}>
-              <Piece make={make} drag={drag} scrolled={scrolled} from={from} cut={cut} />
-            </Suspense>
-            <ambientLight intensity={0.35} />
-            <directionalLight position={[-4, 7, 5]} intensity={2.2} color="#fff8ee" />
-            <directionalLight position={[5, 3, -4]} intensity={0.8} color="#dfe8f0" />
-            <Environment resolution={128} frames={1}>
-              <color attach="background" args={['#d9d5cc']} />
-              <Lightformer form="rect" intensity={2.2} color="#ffffff" scale={[10, 3, 1]} position={[0, 6, 4]} rotation-x={-Math.PI / 3} />
-              <Lightformer form="rect" intensity={1.2} color="#ffffff" scale={[3, 7, 1]} position={[-7, 2, 0]} rotation-y={Math.PI / 2} />
-              <Lightformer form="rect" intensity={1.0} color="#f2efe8" scale={[3, 7, 1]} position={[7, 2, 0]} rotation-y={-Math.PI / 2} />
-              <Lightformer form="rect" intensity={0.6} color="#fcd301" scale={[10, 0.4, 1]} position={[0, 0.5, -6]} />
-            </Environment>
-          </Canvas>
-        </div>
+      {/* (2026-12-03) one screen: the name across the top, the product on the left, its story on the right */}
+      <div className="dtl__layout">
         <header className="dtl__head">
           <p className="dtl__kicker"><span>{String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span>{s.family}</p>
           <h2 className="dtl__title" id="dtl-title">{s.name}</h2>
           <p className="dtl__line">{s.line}</p>
         </header>
-        <p className="dtl__hint" aria-hidden="true">Drag to turn · Scroll for more</p>
-      </div>
-
-      <article className="dtl__story">
-        <div className="dtl__progress" aria-hidden="true"><i /></div>
-        <p className="dtl__about">{s.about}</p>
-        <ul className="dtl__points">
-          {s.points.map((p, i) => <li key={p}><span>{String(i + 1).padStart(2, '0')}</span>{p}</li>)}
-        </ul>
-        {s.links && (
-          <nav className="dtl__links" aria-label={`${s.name} range`}>
-            {s.links.map((l) => <a key={l.href} href={l.href} onClick={(e) => { e.preventDefault(); onOpenPage(l.href); }}>{l.label}</a>)}
-          </nav>
-        )}
-        <div className="dtl__actions">
-          {s.external ? (
-            <a className="dtl__btn" href={s.href} target="_blank" rel="noopener noreferrer">{s.cta} <span aria-hidden="true">↗</span></a>
-          ) : (
-            <a className="dtl__btn" href={s.href} onClick={(e) => { e.preventDefault(); onOpenPage(s.href); }}>{s.cta} <span aria-hidden="true">→</span></a>
-          )}
-          <button className="dtl__back" type="button" onClick={leave}>Back to the showcase</button>
+        <div className="dtl__stage">
+          <div className="dtl__canvas" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+            <Canvas dpr={[1, 1.8]} camera={{ fov: 28, position: [0, 1.7, 7.2] }} gl={{ antialias: true, alpha: true }}
+              onCreated={({ gl, camera }) => { gl.toneMapping = THREE.AgXToneMapping; gl.setClearColor(0x000000, 0); camera.lookAt(0, 0.45, 0); }}>
+              <Suspense fallback={null}>
+                <Piece make={make} drag={drag} scrolled={scrolled} from={from} cut={cut} />
+              </Suspense>
+              <ambientLight intensity={0.35} />
+              <directionalLight position={[-4, 7, 5]} intensity={2.2} color="#fff8ee" />
+              <directionalLight position={[5, 3, -4]} intensity={0.8} color="#dfe8f0" />
+              <Environment resolution={128} frames={1}>
+                <color attach="background" args={['#d9d5cc']} />
+                <Lightformer form="rect" intensity={2.2} color="#ffffff" scale={[10, 3, 1]} position={[0, 6, 4]} rotation-x={-Math.PI / 3} />
+                <Lightformer form="rect" intensity={1.2} color="#ffffff" scale={[3, 7, 1]} position={[-7, 2, 0]} rotation-y={Math.PI / 2} />
+                <Lightformer form="rect" intensity={1.0} color="#f2efe8" scale={[3, 7, 1]} position={[7, 2, 0]} rotation-y={-Math.PI / 2} />
+                <Lightformer form="rect" intensity={0.6} color="#fcd301" scale={[10, 0.4, 1]} position={[0, 0.5, -6]} />
+              </Environment>
+            </Canvas>
+          </div>
+          <p className="dtl__hint" aria-hidden="true">Drag to turn</p>
         </div>
-      </article>
+
+        <article className="dtl__story">
+          <p className="dtl__about">{s.about}</p>
+          <ul className="dtl__points">
+            {s.points.map((p, i) => <li key={p}><span>{String(i + 1).padStart(2, '0')}</span>{p}</li>)}
+          </ul>
+          {s.links && (
+            <nav className="dtl__links" aria-label={`${s.name} range`}>
+              {s.links.map((l) => <a key={l.href} href={l.href} onClick={(e) => { e.preventDefault(); onOpenPage(l.href); }}>{l.label}</a>)}
+            </nav>
+          )}
+          <div className="dtl__actions">
+            {s.external ? (
+              <a className="dtl__btn" href={s.href} target="_blank" rel="noopener noreferrer">{s.cta} <span aria-hidden="true">↗</span></a>
+            ) : (
+              <a className="dtl__btn" href={s.href} onClick={(e) => { e.preventDefault(); onOpenPage(s.href); }}>{s.cta} <span aria-hidden="true">→</span></a>
+            )}
+            <button className="dtl__back" type="button" onClick={leave}>Back to the showcase</button>
+          </div>
+        </article>
+      </div>
     </div>
   );
 }

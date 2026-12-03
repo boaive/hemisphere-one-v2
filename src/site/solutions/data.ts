@@ -20,6 +20,8 @@ export type Block = {
 };
 export type Solution = {
   id: string;
+  /** the key figures shown under the solution on the overview */
+  facts?: Stat[];
   name: string;
   line: string;
   about: string;
@@ -31,12 +33,14 @@ export type Solution = {
 
 export const SOLUTIONS: Solution[] = [
   {
+    facts: [{ value: '2', label: 'standard shells' }, { value: '300–800', label: 'sq.ft footprints' }, { value: 'G+4', label: 'up to five floors' }, { value: '8', label: 'add-ons' }],
     id: 'modular', name: 'Modular', href: '/modular/', image: '/modular/images/range/kind-mod.webp',
     line: 'Factory-made modular houses.',
     about: 'Insulated precast concrete homes built from two standard shells, made in the factory, carried to site and set on their foundation.',
     parts: ['Two standard shells', 'Up to G+4', 'Eight add-ons'],
   },
   {
+    facts: [{ value: '3–9 m', label: 'partition walls cast in a single pour' }, { value: '500 m', label: 'of boundary wall a month' }, { value: '0.30–0.45', label: 'U-value, W/m²·K, external thermal wall' }, { value: '300+', label: 'reuses of the formwork' }],
     id: 'walling', name: 'Walling', href: '/solutions/walling', image: '/solutions/partition-wall.webp',
     line: 'Smart walling for precision, speed and structural reliability.',
     about: 'Monolithic reinforced concrete walls cast in reusable modular formwork, with services cast in: partitions, boundary walls, insulated external walls and retaining walls.',
@@ -83,6 +87,7 @@ export const SOLUTIONS: Solution[] = [
     ],
   },
   {
+    facts: [{ value: 'Up to 60%', label: 'lighter than conventional precast' }, { value: '3 × 4 m', label: 'panels, up to 3 m high and 4 m long' }, { value: 'Footing or pile', label: 'foundation, to suit the site' }],
     id: 'precast', name: 'Precast', href: '/solutions/precast', image: '/solutions/precast-boundary.webp',
     line: 'A lighter precast boundary wall.',
     about: 'Precast boundary wall panels made on a mobile or site-based setup, on a footing or pile foundation, without fixed moulds or a large factory.',
@@ -106,6 +111,7 @@ export const SOLUTIONS: Solution[] = [
     ],
   },
   {
+    facts: [{ value: '50%', label: 'thinner slab' }, { value: '70%', label: 'less concrete' }, { value: '80%', label: 'more tensile and impact strength' }, { value: '20 mm', label: 'typical screed, against 30–50 mm' }],
     id: 'flooring', name: 'Flooring', href: '/solutions/flooring', image: '/solutions/industrial-flooring.webp',
     line: 'Industrial flooring and top screed, reinforced with RTARIUM.',
     about: 'Industrial floors and self-levelling, pumpable top screeds built on RTARIUM basalt reinforcement.',

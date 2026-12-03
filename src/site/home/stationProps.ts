@@ -121,11 +121,7 @@ function chemicals() {
   g.add(mesh(new THREE.BoxGeometry(W, H, D), stone, X(4, 0), H / 2, 0));
   for (const z of [-D / 2, D / 2]) g.add(mesh(new THREE.BoxGeometry(W + 0.006, 0.025, 0.012), gold, X(4, 0), H - 0.035, z));
   for (const x of [-W / 2, W / 2]) g.add(mesh(new THREE.BoxGeometry(0.012, 0.025, D + 0.006), gold, X(4, x), H - 0.035, 0));
-  // a double ring of light on the floor
-  for (const [r, t, o] of [[2.3, 0.03, 0.95], [2.55, 0.012, 0.5]] as const) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, t, 8, 180), new THREE.MeshBasicMaterial({ color: '#fcd301', transparent: true, opacity: o }));
-    ring.rotation.x = Math.PI / 2; ring.position.set(X(4, 0), 0.01, 0.1); g.add(ring);
-  }
+  // (2026-12-03) no rings of light on the floor: the plinth is the stage
   // the glass case on its column, lit from its foot, a concrete core inside
   const v = new THREE.Group(); v.position.set(X(4, 3.6), 0, 1.0); g.add(v);
   v.add(mesh(new THREE.BoxGeometry(0.5, 1.15, 0.5), stone, 0, 0.575, 0));
@@ -135,9 +131,7 @@ function chemicals() {
   v.add(mesh(new THREE.BoxGeometry(0.52, 0.62, 0.52), glass, 0, 1.49, 0));
   v.add(mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.38, 48), std('#c4bfb5', 0.5), 0, 1.38, 0));
   const lamp = new THREE.PointLight('#ffe3a0', 6, 2.2, 1.6); lamp.position.set(0, 1.3, 0); v.add(lamp);
-  // brushed-gold columns either side of the round screen
-  const cols: [number, number, number, number][] = [[3.2, 3.4, 0.32, 3.6], [2.6, 2.3, 0.24, 4.2], [-3.2, 3.0, 0.3, 3.7], [-2.6, 1.9, 0.22, 4.3]];
-  for (const [x, h, r, z] of cols) g.add(mesh(new THREE.CylinderGeometry(r, r, h, 64), gold, X(4, x), h / 2, z));
+  // (2026-12-03) no columns: the large screen behind is the backdrop
   return g;
 }
 
@@ -156,23 +150,10 @@ function inlay(g: THREE.Group, cx: number, z: number, w: number, d: number, plat
   for (const dx of [-w / 2, w / 2]) g.add(mesh(new THREE.BoxGeometry(t, 0.008, d + t), line, cx + dx, 0.006, z));
 }
 
-/** H1: black steel I-beam pylons at the curved screen's ends, a yellow light strip in each, a steel deck plate under the machine */
+/** H1: a steel deck plate under the machine with a yellow line (2026-12-03: no pylons, the wide screen fills the back) */
 function h1Frame() {
   const g = new THREE.Group();
-  const steel = std('#1b1f22', 0.42, 0.75), yellow = light('#fcd301'), plate = std('#2a2f33', 0.55, 0.6);
-  for (const side of [-1, 1]) {
-    const p = new THREE.Group(); p.position.set(X(0, side * 5.45), 0, 3.55); p.rotation.y = side * 0.32; g.add(p);
-    const H = 3.9;
-    p.add(mesh(new THREE.BoxGeometry(0.46, H, 0.05), steel, 0, H / 2, -0.2));            // flanges
-    p.add(mesh(new THREE.BoxGeometry(0.46, H, 0.05), steel, 0, H / 2, 0.2));
-    p.add(mesh(new THREE.BoxGeometry(0.05, H, 0.4), steel, 0, H / 2, 0));                // web
-    p.add(mesh(new THREE.BoxGeometry(0.62, 0.1, 0.6), steel, 0, 0.05, 0));               // base plate
-    p.add(mesh(new THREE.BoxGeometry(0.03, H - 0.5, 0.03), yellow, -side * 0.21, H / 2 + 0.1, -0.23)); // the light strip, on the face to the room
-    for (let y = 0.6; y < H; y += 0.9) for (const z of [-0.2, 0.2]) {                     // bolt rows on the flanges
-      const b = mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 10), steel, 0.14, y, z + Math.sign(z) * 0.03); b.rotation.x = Math.PI / 2; p.add(b);
-      const b2 = b.clone(); b2.position.x = -0.14; p.add(b2);
-    }
-  }
+  const yellow = light('#fcd301'), plate = std('#2a2f33', 0.55, 0.6);
   inlay(g, X(0, 0), 0.4, 9.6, 3.4, plate, yellow);
   return g;
 }
@@ -197,19 +178,16 @@ function rtariumFrame() {
   return g;
 }
 
-/** Premix: cast-concrete columns either side of the narrow screen, a yellow band at the top of each (its set already has bags, a block wall and a mesh) */
+/** Premix: the two bags on a mini stand, a low honed-stone block with a dark reveal and a fine light line at its foot */
+export const PREMIX_LIFT = 0.3;
 function premixFrame() {
   const g = new THREE.Group();
-  const concrete = new THREE.MeshPhysicalMaterial({ color: '#cbc6bc', roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.5 });
-  const yellow = light('#fcd301'), plate = std('#d4cfc4', 0.5);
-  for (const [side, H] of [[-1, 3.6], [1, 3.0]] as const) {
-    const cx = X(3, side * 2.7);
-    g.add(mesh(new THREE.CylinderGeometry(0.34, 0.38, H, 64), concrete, cx, H / 2, 5.0));
-    g.add(mesh(new THREE.CylinderGeometry(0.345, 0.345, 0.06, 64), yellow, cx, H - 0.25, 5.0));
-  }
-  // a polished disc under the bag stands, a yellow ring round it
-  g.add(mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.012, 96), plate, X(3, 0), 0.006, 0.4));
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.02, 8, 160), yellow); ring.rotation.x = Math.PI / 2; ring.position.set(X(3, 0), 0.012, 0.4); g.add(ring);
+  const stone = new THREE.MeshPhysicalMaterial({ color: '#d9d3c7', roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.3 });
+  const reveal = std('#2a2d30', 0.6), line = new THREE.MeshBasicMaterial({ color: '#fcd301', toneMapped: false });
+  const W = 2.5, D = 1.05, H = PREMIX_LIFT;
+  g.add(mesh(new THREE.BoxGeometry(W - 0.12, 0.06, D - 0.12), reveal, X(3, 0), 0.03, 0));        // the shadow gap at its foot
+  g.add(mesh(new THREE.BoxGeometry(W, H - 0.06, D), stone, X(3, 0), 0.06 + (H - 0.06) / 2, 0));
+  g.add(mesh(new THREE.BoxGeometry(W * 0.5, 0.01, 0.012), line, X(3, 0), 0.03, -D / 2 + 0.04));
   return g;
 }
 

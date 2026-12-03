@@ -1,6 +1,8 @@
 import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, MeshReflectorMaterial, Sparkles, useGLTF } from '@react-three/drei';
+import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette, Noise } from '@react-three/postprocessing';
+import { BlendFunction, ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import { SERVICES } from '../content';
 import { navigate } from '../sitemap';
@@ -8,7 +10,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js';
 import { machine, formwork, rtarium, premix, admix } from '../three/models';
 import ShowcaseDetail, { type From } from './ShowcaseDetail';
-import { CHEM_LIFT, stationProps } from './stationProps';
+import { CHEM_LIFT, PREMIX_LIFT, stationProps } from './stationProps';
 
 /**
  * The live product showcase (docs/SHOWCASE_3D.md): the five baked product stations (tools/stage/gallery.py ->
@@ -99,7 +101,49 @@ const THEME: Record<Id, { floor: string; wall: string; fog: string }> = {
   admix: { floor: '#f0dca6', wall: '#463818', fog: '#14110a' },
 };
 const SET_SPREAD = 1.7;
-const FILM_WIDEN: Partial<Record<Id, number>> = { formwork: 1.75 };                                        // (2026-12-03) wider: the room has space either side
+/** the large screen every station has (room metres) and its canvas width in pixels */
+const BIG = { w: 8.0, h: 3.1, y0: 0.6, z: 5.3, px: 1600 };
+/** each screen's frame, in its product's material: H1 black steel, JET green, RTARIUM bronze, Premix stone, Chemicals gold */
+const FRAME: Record<Id, { color: string; metal: number; rough: number; edge: string }> = {
+  h1: { color: '#1b1f22', metal: 0.7, rough: 0.4, edge: '#fcd301' },
+  formwork: { color: '#3fb535', metal: 0, rough: 0.45, edge: '#d9f5cf' },
+  rtarium: { color: '#8a6e52', metal: 0.9, rough: 0.35, edge: '#e8b878' },
+  premix: { color: '#d4cec2', metal: 0, rough: 0.6, edge: '#fcd301' },
+  admix: { color: '#d2ad62', metal: 1, rough: 0.28, edge: '#fff1c4' },
+};
+function bigScreen(id: Id, i: number, mat: THREE.Material) {
+  const g = new THREE.Group(); g.position.set(13 * i, 0, BIG.z); g.name = `BIG_${id}`;
+  const f = FRAME[id], frame = new THREE.MeshStandardMaterial({ color: f.color, metalness: f.metal, roughness: f.rough });
+  const edge = new THREE.MeshBasicMaterial({ color: f.edge, toneMapped: false });
+  const yc = BIG.y0 + BIG.h / 2, b = 0.1;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(BIG.w, BIG.h), mat); scr.position.set(0, yc, 0); scr.rotation.y = Math.PI; g.add(scr);
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); };
+  box(BIG.w + 2 * b, b, 0.14, 0, BIG.y0 + BIG.h + b / 2, 0.03, frame); box(BIG.w + 2 * b, b, 0.14, 0, BIG.y0 - b / 2, 0.03, frame);
+  box(b, BIG.h, 0.14, -BIG.w / 2 - b / 2, yc, 0.03, frame); box(b, BIG.h, 0.14, BIG.w / 2 + b / 2, yc, 0.03, frame);
+  box(BIG.w + 2 * b, BIG.h + 2 * b, 0.06, 0, yc, 0.12, new THREE.MeshStandardMaterial({ color: '#0c0f11', roughness: 0.8 }));
+  box(BIG.w * 0.6, 0.014, 0.02, 0, BIG.y0 - b - 0.012, -0.05, edge);                       // a fine line of light under it
+  for (const x of [-BIG.w * 0.32, BIG.w * 0.32]) box(0.12, BIG.y0 - b, 0.12, x, (BIG.y0 - b) / 2, 0.05, frame);   // its two legs
+  g.traverse((o) => { (o as THREE.Mesh).castShadow = false; });
+  return g;
+}
+/** one frame of a station's film onto its screen: a soft blow-up behind, the film itself in the middle */
+function drawWall(w: { v: HTMLVideoElement; ctx: CanvasRenderingContext2D; cv: HTMLCanvasElement; small: HTMLCanvasElement; sctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture }) {
+  const { v, ctx, cv, small, sctx } = w, vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return;
+  const W = cv.width, H = cv.height, a = W / H, va = vw / vh;
+  // cover, into the small canvas (its upscale is the blur)
+  let sw = vw, sh = vh, sx = 0, sy = 0;
+  if (va > a) { sw = vh * a; sx = (vw - sw) / 2; } else { sh = vw / a; sy = (vh - sh) / 2; }
+  sctx.drawImage(v, sx, sy, sw, sh, 0, 0, small.width, small.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.filter = 'blur(36px) saturate(1.1)';                   // a real soft blur, overscanned so its edges don't darken
+  ctx.drawImage(small, -80, -80, W + 160, H + 160);
+  ctx.filter = 'none';
+  ctx.fillStyle = 'rgba(6, 8, 10, 0.6)'; ctx.fillRect(0, 0, W, H);
+  // contain, sharp, in the middle
+  const k = Math.min(W / vw, H / vh), dw = vw * k, dh = vh * k;
+  ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  w.tex.needsUpdate = true;
+}                                        // (2026-12-03) wider: the room has space either side
 const TURN: Record<Id, number> = { h1: -32, formwork: -24, rtarium: -24, premix: -18, admix: -20 };   // as staged in Blender
 
 /** where we are on the journey: the station, its local progress through the hold (0..1; beyond it while turning) */
@@ -168,10 +212,19 @@ export default function Showcase3D({ id }: { id: string }) {
           <Canvas className="show3d__canvas" dpr={[1, 1.6]} gl={{ antialias: true, powerPreference: 'high-performance' }}
             onCreated={({ gl }) => { gl.toneMapping = THREE.AgXToneMapping; gl.outputColorSpace = THREE.SRGBColorSpace; }}>
             <color attach="background" args={['#070b0e']} />
-            <fog attach="fog" args={['#0b1217', 16, 46]} />
+            <fog attach="fog" args={['#0b1217', 13, 38]} />
             <Suspense fallback={null}>
               <Room time={time} measure={measure} onStation={setAt} glow={glow} burst={burst} exploring={detail?.id ?? null} />
             </Suspense>
+            {/* (2026-12-03) the grade: contact shadows (AO) ground the models, a soft bloom on the screens and light lines,
+                AgX, then a vignette and a fine grain */}
+            <EffectComposer multisampling={0} enableNormalPass={false} frameBufferType={THREE.HalfFloatType}>
+              <N8AO halfRes aoRadius={1.2} distanceFalloff={0.6} intensity={2.6} quality="performance" color="#050607" />
+              <Bloom mipmapBlur luminanceThreshold={1.15} luminanceSmoothing={0.25} intensity={0.35} radius={0.6} />
+              <ToneMapping mode={ToneMappingMode.AGX} />
+              <Vignette offset={0.28} darkness={0.62} />
+              <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.22} />
+            </EffectComposer>
           </Canvas>
         )}
         <div className="show__scrim" aria-hidden="true" />
@@ -210,11 +263,12 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
   const heroes = useRef<Partial<Record<Id, THREE.Object3D[]>>>({});
   // the live products stand outside the mirrored room, so their labels read the right way round
   const live = useMemo(() => new THREE.Group(), []);
+  const walls = useRef<{ i: number; v: HTMLVideoElement; ctx: CanvasRenderingContext2D; cv: HTMLCanvasElement; small: HTMLCanvasElement; sctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture }[]>([]);
   // the round room's floor: polished, pale where the stations stand on the ring, dark in the middle and at the walls
   const floorGeo = useMemo(() => {
     const g = new THREE.CircleGeometry(30, 160, 0, Math.PI * 2);
     const P = g.attributes.position, col = new Float32Array(P.count * 3);
-    const lit = new THREE.Color('#8a8e94'), dark = new THREE.Color('#0e1012'), c = new THREE.Color();
+    const lit = new THREE.Color('#4f5256'), dark = new THREE.Color('#08090a'), c = new THREE.Color();
     for (let i = 0; i < P.count; i++) {
       const r = Math.hypot(P.getX(i), P.getY(i));
       const u = Math.pow(THREE.MathUtils.smoothstep(r, 3, 13), 1.6) * (1 - THREE.MathUtils.smoothstep(r, 17, 27));
@@ -227,8 +281,12 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
   const drum = useMemo(() => {
     const g = new THREE.CylinderGeometry(26, 26, 11, 128, 8, true); g.translate(0, 5.5, 0);
     const P = g.attributes.position, col = new Float32Array(P.count * 3);
-    const low = new THREE.Color('#ffffff'), high = new THREE.Color('#1a1a1a'), c = new THREE.Color();   // tinted by the station's wall colour
-    for (let i = 0; i < P.count; i++) c.copy(low).lerp(high, THREE.MathUtils.smoothstep(P.getY(i), 0.5, 8)).toArray(col, i * 3);
+    // tinted by the station's wall colour: dark at the floor line (where the floor's dark rim meets it), a glow band
+    // a metre or two up, then falling away to black overhead, like a lit cyclorama
+    for (let i = 0; i < P.count; i++) {
+      const y = P.getY(i), v = THREE.MathUtils.smoothstep(y, 0, 1.6) * 0.75 + 0.25 - THREE.MathUtils.smoothstep(y, 1.8, 8) * 0.93;
+      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = Math.max(0.03, v);
+    }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
   }, []);
@@ -237,18 +295,22 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
   useEffect(() => {
     const videos: HTMLVideoElement[] = [];
     const films: Record<string, { mat: THREE.MeshBasicMaterial }> = {};
-    const film = (id: string, still: THREE.Texture | null) => {
+    // (2026-12-03) every station's film plays on one large landscape screen of the same size (BIG): the film sharp in
+    // the middle at its own shape, the rest of the screen filled with a soft, darkened blow-up of the same film, so a
+    // portrait or square film still reads as a big screen, not a door. Drawn each frame for the stations on show.
+    const film = (id: string) => {
       if (films[id]) return films[id].mat;
       const v = document.createElement('video');
       Object.assign(v, { src: `/home/screens/${id}.mp4`, muted: true, loop: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous' });
-      const tex = new THREE.VideoTexture(v); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; unmirror(tex);
-      const pic = still ? unmirror(still.clone()) : null;
-      const w = FILM_WIDEN[id as Id];
-      if (w) for (const t of [tex, pic]) if (t) { t.repeat.y = 1 / w; t.offset.y = (1 - 1 / w) / 2; }
-      const mat = new THREE.MeshBasicMaterial({ map: pic, toneMapped: false, color: new THREE.Color(0.8, 0.8, 0.8), side: THREE.DoubleSide, fog: false });
-      v.addEventListener('canplay', () => { mat.map = tex; mat.needsUpdate = true; }, { once: true });
+      const cv = document.createElement('canvas'); cv.width = BIG.px; cv.height = Math.round(BIG.px * BIG.h / BIG.w);
+      const ctx = cv.getContext('2d')!; ctx.fillStyle = THEME[id as Id].fog; ctx.fillRect(0, 0, cv.width, cv.height);
+      const small = document.createElement('canvas'); small.width = 64; small.height = Math.round(96 * BIG.h / BIG.w);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; unmirror(tex);
+      const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(0.78, 0.78, 0.78), side: THREE.DoubleSide, fog: false });
       v.play().catch(() => {});
-      videos.push(v); films[id] = { mat }; return mat;
+      videos.push(v); films[id] = { mat };
+      walls.current.push({ i: ORDER.indexOf(id as Id), v, ctx, cv, small, sctx: small.getContext('2d')!, tex });
+      return mat;
     };
     scene.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
@@ -257,7 +319,7 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
       if (!m.userData.orig) m.userData.orig = m.material;
       const src = m.userData.orig as THREE.MeshStandardMaterial;
       if (o.name.startsWith('SCREEN_')) {
-        m.material = film(o.name.split('_')[1], src.emissiveMap ?? null);          // SCREEN_<station>_<k>: one film per station
+        film(o.name.split('_')[1]);                                                 // SCREEN_<station>_<k>: one film per station
       } else if (o.name === 'FLOOR') {
         m.visible = false;                                                         // drawn below as a polished floor
       } else if (o.name === 'SHELL' && src.emissiveMap) {
@@ -287,28 +349,12 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
       for (const o of scene.children) {
         if (/^(HERO|SET|SCREEN|BEZEL)_/.test(o.name) && o.name.split('_')[1] === id) rings[i].room.add(o.clone());
       }
-      // the screens stand no higher than SCREEN_TOP, so the station's title above never overlaps them: each station's
-      // screens and bezels shrink together (keeping their shape) about the middle of their bottom edge
-      const parts = rings[i].room.children.filter((o) => /^(SCREEN|BEZEL)_/.test(o.name));
-      if (parts.length) {
-        const box = new THREE.Box3(); parts.forEach((o) => {
-          const g = (o as THREE.Mesh).geometry; if (!g) return; o.updateMatrix();
-          if (!g.boundingBox) g.computeBoundingBox(); box.union(g.boundingBox!.clone().applyMatrix4(o.matrix));
-        });
-        const k = Math.min(1, (SCREEN_TOP - box.min.y) / Math.max(0.01, box.max.y - box.min.y));
-        const pin = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
-        for (const o of parts) { o.scale.multiplyScalar(k); o.position.sub(pin).multiplyScalar(k).add(pin); }
-        // (2026-12-03) JET's two portrait screens read small in the room: each is widened about its own middle, its
-        // film cropped top and bottom to match (FILM_WIDEN), so the picture keeps its shape
-        const wide = FILM_WIDEN[id];
-        if (wide) for (const o of parts) {
-          const g = (o as THREE.Mesh).geometry; if (!g) continue; o.updateMatrix();
-          const b = g.boundingBox!.clone().applyMatrix4(o.matrix); const cx = (b.min.x + b.max.x) / 2;
-          o.scale.x *= wide; o.position.x = cx + (o.position.x - cx) * wide;
-        }
-      }
+      // the staged screens give way to the large screen, framed in the station's own colour (bigScreen)
+      for (const o of rings[i].room.children) if (/^(SCREEN|BEZEL)_/.test(o.name)) o.visible = false;
+      const mat = films[id]?.mat; if (mat) rings[i].room.add(bigScreen(id, i, mat));
     });
     return () => {
+      walls.current = [];
       videos.forEach((v) => { v.pause(); v.removeAttribute('src'); v.load(); });
       rings.forEach((r) => r.room.clear());
     };
@@ -338,7 +384,7 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
           const b = new THREE.Box3().setFromObject(item); const hgt = b.getSize(new THREE.Vector3()).y;
           const pv = new THREE.Group(); pv.add(item); item.position.y -= b.min.y;
           pv.scale.setScalar(((mark.userData.height as number) || 1.4) / Math.max(0.001, hgt));
-          pv.position.set(-(mark.position.x + xs[i]), mark.position.y + (id === 'admix' ? CHEM_LIFT : 0), mark.position.z); home.add(pv);
+          pv.position.set(-(mark.position.x + xs[i]), mark.position.y + (id === 'admix' ? CHEM_LIFT : id === 'premix' ? PREMIX_LIFT : 0), mark.position.z); home.add(pv);
           return pv;
         });
         heroes.current[id] = pivots; return;
@@ -436,6 +482,7 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
   const floorMat = useRef<THREE.MeshStandardMaterial & { color: THREE.Color }>(null) as React.MutableRefObject<any>;
   const themes = useMemo(() => ORDER.map((id) => ({ floor: new THREE.Color(THEME[id].floor), wall: new THREE.Color(THEME[id].wall), fog: new THREE.Color(THEME[id].fog) })), []);
   const tc = useMemo(() => new THREE.Color(), []);
+  const rim = useRef<THREE.DirectionalLight>(null);
   useFrame((_, dt) => {
     const T = time.current;
     T.now += (T.target - T.now) * (1 - Math.exp(-dt * 5.5));          // the ~1 s glide after scrolling stops
@@ -448,11 +495,19 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
       const v = k === c % n ? c : k === (c + 1) % n ? c + 1 : -1;
       r.outer.visible = v >= 0; if (v >= 0) setPlace(r, v % 2);
     });
+    for (const w of walls.current) if (rings[w.i].outer.visible && w.v.readyState >= 2) drawWall(w);
     // the room takes the colours of the station in front, cross-fading through the turn to the next
     {
       const a = themes[c % n], b = themes[(c + 1) % n], f = THREE.MathUtils.smoothstep(J - c, 0.31, 0.69);
       if (floorMat.current) floorMat.current.color.copy(a.floor).lerp(b.floor, f);
       if (drumMat.current) drumMat.current.color.copy(a.wall).lerp(b.wall, f);
+      if (rim.current) rim.current.color.copy(a.floor).lerp(b.floor, f);
+      // the rim always comes from behind the station in front (the camera turns round the room)
+      if (rim.current) {
+        const L = rim.current; L.target.position.copy(cam3.look);
+        L.position.copy(cam3.look).sub(cam3.pos).setY(0).normalize().multiplyScalar(9).add(cam3.look).setY(6);
+        L.target.updateMatrixWorld();
+      }
       const fog = camera.parent && (camera.parent as THREE.Scene).fog;
       if (fog) (fog as THREE.Fog).color.copy(tc.copy(a.fog).lerp(b.fog, f));
     }
@@ -504,6 +559,8 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
       <hemisphereLight args={['#ffffff', '#2b3238', 0.9]} />
       <directionalLight position={[-6, 9, -6]} intensity={2.4} color="#fff6e8" />
       <directionalLight position={[6, 4, 6]} intensity={0.9} color="#dbe6f0" />
+      {/* a rim from behind in the station's colour, so every model has an edge that belongs to its room */}
+      <directionalLight ref={rim} position={[0, 5, 12]} intensity={2.2} color="#ffffff" />
       {/* a studio all round: glossy surfaces always have something to reflect, so no face turns black */}
       <Environment resolution={128} frames={1}>
         <color attach="background" args={['#3a4248']} />
@@ -511,7 +568,6 @@ function Room({ time, measure, onStation, glow, burst, exploring }: { time: Ease
         <Lightformer form="rect" intensity={1.0} color="#e8eef2" scale={[3, 7, 1]} position={[-8, 2, 0]} rotation-y={Math.PI / 2} />
         <Lightformer form="rect" intensity={1.0} color="#e8eef2" scale={[3, 7, 1]} position={[8, 2, 0]} rotation-y={-Math.PI / 2} />
         <Lightformer form="rect" intensity={0.8} color="#ffffff" scale={[10, 4, 1]} position={[0, 3, 8]} rotation-y={Math.PI} />
-        <Lightformer form="rect" intensity={0.5} color="#fcd301" scale={[10, 0.4, 1]} position={[0, 0.6, -6]} />
       </Environment>
     </>
   );

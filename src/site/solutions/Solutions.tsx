@@ -35,19 +35,46 @@ function useHeaderTheme(initial: 'light' | 'dark') {
   return theme;
 }
 
-function Card({ s, i }: { s: Solution; i: number }) {
-  const ref = useReveal<HTMLAnchorElement>(0.12);
+/** (2026-12-03) the first overview's rows, now with a photograph for every solution: name and line, what it is, its
+ * systems and products, the photograph beside it, and its key figures across the foot */
+function Block({ s, i }: { s: Solution; i: number }) {
+  const ref = useReveal<HTMLElement>(0.15);
+  const cta = s.id === 'modular' ? 'Explore Modular' : `View ${s.name}`;
   return (
-    <a ref={ref} className="solc" href={s.href} onClick={go(s.href)} id={s.id}>
-      <span className="solc__media"><img src={s.image} alt="" width={800} height={560} loading="lazy" decoding="async" /></span>
-      <span className="solc__body">
-        <span className="solc__n">{String(i + 1).padStart(2, '0')}</span>
-        <span className="solc__name">{s.name}</span>
-        <span className="solc__line">{s.line}</span>
-        {s.parts && <span className="solc__parts">{s.parts.join(' · ')}</span>}
-        <span className="solc__more">{s.id === 'modular' ? 'Open the Modular page' : 'View details'} <span aria-hidden="true">→</span></span>
-      </span>
-    </a>
+    <article ref={ref} id={s.id} className="sol sol--image" aria-labelledby={`${s.id}-title`}>
+      <header className="sol__head">
+        <p className="sol__n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</p>
+        <h2 className="sol__name" id={`${s.id}-title`}>{s.name}</h2>
+        <p className="sol__line">{s.line}</p>
+      </header>
+      <div className="sol__body">
+        <p className="sol__about">{s.about}</p>
+        {s.parts && (
+          <ul className="sol__parts" aria-label={`${s.name} systems`}>
+            {s.parts.map((p) => <li key={p}>{p}</li>)}
+          </ul>
+        )}
+        {s.blocks?.flatMap((b) => b.uses ?? []).filter((u, k, all) => all.findIndex((x) => x.href === u.href) === k).length ? (
+          <p className="sol__uses">
+            <span>Built with</span>
+            {s.blocks.flatMap((b) => b.uses ?? []).filter((u, k, all) => all.findIndex((x) => x.href === u.href) === k)
+              .map((u) => <a key={u.href} href={u.href} onClick={go(u.href)} {...ext(u.href)}>{u.label}</a>)}
+          </p>
+        ) : null}
+        <div className="sol__actions">
+          <a className={`btn ${s.id === 'modular' ? 'btn--accent' : 'btn--line'}`} href={s.href} onClick={go(s.href)}>{cta} <span aria-hidden="true">→</span></a>
+          {!s.facts?.length && <button className="btn btn--accent" onClick={openInquiry}>Send an inquiry</button>}
+        </div>
+      </div>
+      <a className="sol__media" href={s.href} onClick={go(s.href)} tabIndex={-1} aria-hidden="true">
+        <img src={s.image} alt="" width={960} height={600} loading="lazy" decoding="async" />
+      </a>
+      {s.facts && s.facts.length > 0 && (
+        <dl className="sol__facts">
+          {s.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
+        </dl>
+      )}
+    </article>
   );
 }
 
@@ -74,12 +101,8 @@ export function Solutions() {
             </div>
           </div>
         </section>
-        <section id="solutions-list" className="paper sols__grid-wrap" data-theme="light" aria-label="All solutions">
-          <div className="wrap">
-            <div className="sols__grid">
-              {SOLUTIONS.map((s, i) => <Card key={s.id} s={s} i={i} />)}
-            </div>
-          </div>
+        <section id="solutions-list" className="wrap sols__list" data-theme="dark" aria-label="All solutions">
+          {SOLUTIONS.map((s, i) => <Block key={s.id} s={s} i={i} />)}
         </section>
       </main>
       <Footer />

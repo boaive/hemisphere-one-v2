@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SERVICES, type Service } from '../content';
 import { Words, useReveal } from './Sections';
-import { openInquiry } from './Sidebar';
 import { PreviewDialog } from './PreviewDialog';
 
 /**
@@ -77,7 +76,6 @@ export default function Frames({ id }: { id: string }) {
           </div>
           <div className="frm__aside">
             <p className="frm__lead">Machinery, formwork, reinforcement and concrete chemistry, designed to work together on the same site. Open any frame to see what it does.</p>
-            <button className="btn btn--dark btn--sm" onClick={openInquiry}>Send an inquiry</button>
           </div>
         </div>
         <div className="frm__room">

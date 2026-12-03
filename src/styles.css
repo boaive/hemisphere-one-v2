@@ -874,3 +874,27 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .dtl__btn { padding: 15px 26px; background: var(--ink); color: #f2efe8; }
 .dtl__actions { gap: 24px; }
 .dtl { transition-duration: 0.45s; }
+
+/* (2026-12-03) Explore on one screen: the name across the top, the product turning on the left, the story on the right */
+.dtl__layout { position: relative; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  column-gap: clamp(24px, 4vw, 72px); row-gap: 2vh; padding: clamp(84px, 11vh, 120px) var(--g) clamp(24px, 5vh, 56px); max-width: 1680px; margin: 0 auto; }
+.dtl__head { position: static; grid-column: 1 / -1; justify-items: start; text-align: left; gap: 8px; padding: 0; pointer-events: auto; opacity: var(--ui); transform: translateY(calc((1 - var(--ui)) * 14px)); }
+.dtl__title { font-size: clamp(2rem, 4vw, 3.8rem); }
+.dtl__line { max-width: 60ch; }
+.dtl__stage { position: relative; top: auto; height: auto; min-height: 0; overflow: visible; }
+.dtl__hint { bottom: 0; opacity: var(--ui); }
+.dtl__story { align-self: center; margin: 0; padding: 0; max-width: 640px; gap: 26px; background: none; }
+.dtl__about { font-size: clamp(16px, 1.2vw, 19px); }
+.dtl__points { grid-template-columns: 1fr; gap: 0; }
+.dtl__points li { grid-template-columns: 34px 1fr; align-items: baseline; gap: 12px; padding: 12px 0; border: 0; border-top: 1px solid rgba(15, 26, 32, 0.14); border-radius: 0; background: none; font-size: 16px; }
+.dtl__points li:last-child { border-bottom: 1px solid rgba(15, 26, 32, 0.14); }
+@media (min-width: 901px) { .dtl { overflow: hidden; } .dtl__layout { height: 100svh; } }
+@media (max-width: 900px) {
+  .dtl__layout { grid-template-columns: 1fr; grid-template-rows: auto 44svh auto; padding-top: 84px; }
+  .dtl__story { padding-bottom: 6vh; }
+}
+
+/* (2026-12-03) Solutions: the opening fills the screen; every row carries its photograph */
+.sols__hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; }
+.sol--image .sol__media { align-self: stretch; min-height: 320px; }
+@media (max-width: 900px) { .sols__hero { min-height: 0; } }
