@@ -864,3 +864,13 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .solc:hover .solc__more { text-decoration: none; opacity: 0.88; }
 @media (max-width: 900px) { .solc, .solc:nth-child(even) { flex-direction: column; align-items: stretch; } .solc__media { flex-basis: auto; } }
 .solc__more { justify-self: start; }
+/* (2026-12-03) Explore's text: one neat centred column under the product, ordinary reading sizes, no reading rail */
+.dtl__progress { display: none; }
+.dtl__story { margin: 0 auto; padding: 8vh var(--g) 14vh; max-width: 920px; gap: 40px; }
+.dtl__about { max-width: 62ch; font-size: clamp(18px, 1.35vw, 21px); line-height: 1.6; font-weight: 400; letter-spacing: 0; color: rgba(15, 26, 32, 0.82); text-wrap: pretty; }
+.dtl__points { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; max-width: none; }
+.dtl__points li { gap: 8px; padding: 18px 20px; border: 1px solid rgba(15, 26, 32, 0.12); border-radius: 10px; background: rgba(255, 255, 255, 0.55); font-size: 16.5px; line-height: 1.4; font-weight: 520; }
+.dtl__points span { color: rgba(15, 26, 32, 0.45); letter-spacing: 0.16em; }
+.dtl__btn { padding: 15px 26px; background: var(--ink); color: #f2efe8; }
+.dtl__actions { gap: 24px; }
+.dtl { transition-duration: 0.45s; }

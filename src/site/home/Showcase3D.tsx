@@ -140,9 +140,8 @@ export default function Showcase3D({ id }: { id: string }) {
   // room as they gather back (the detail view forms the product where they were)
   const open = (id: Id) => {
     if (opening.current) return;
-    const from = measure.current?.() ?? null;
-    const go = () => { opening.current = false; setDetail({ id, from }); history.pushState({ explore: id }, '', `#/explore/${id}`); };
-    if (burst.current?.(id)) { opening.current = true; window.setTimeout(go, 620); } else go();
+    // (2026-12-03) a plain fade to the product's view: no particle burst, no match cut
+    setDetail({ id, from: null }); history.pushState({ explore: id }, '', `#/explore/${id}`);
   };
   const close = (pop = false) => {
     setDetail(null);
