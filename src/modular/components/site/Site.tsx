@@ -1,4 +1,6 @@
-import { bandNav, primaryNav, sections, site, story } from '../../data/site';
+import { PRODUCTS, SOLUTIONS } from '../../../site/nav';
+import { NavDrop } from '../../../site/NavDrop';
+import { bandNav, sections, site, story } from '../../data/site';
 
 /** Hemisphere One logo: the light drawing on ink, the ink drawing on paper (public/brand). */
 export const LOGO_LIGHT = '/brand/hemisphere-one-logo.png';
@@ -17,27 +19,21 @@ export function Brand({ className = '' }: { className?: string }) {
 }
 
 export function Header() {
-  const path = typeof location !== 'undefined' ? location.pathname : '/modular/';
-  const isCurrent = (href: string) => !href.includes('#') && !external(href) && href !== '/' && path.startsWith(href.replace(/\/$/, ''));
-  const lines = primaryNav.filter((n) => n.label !== 'Contact');
-  const contact = primaryNav.find((n) => n.label === 'Contact');
   return (
     <>
       <header className="hdr" data-hdr>
         <Brand />
         <nav className="hdr__nav" aria-label="Primary">
           <span className="hdr__lines">
-            {lines.map((item) => (
-              <a key={item.href} className="hdr__link hdr__link--line" href={item.href} aria-label={`${item.label}: ${item.note}`} aria-current={isCurrent(item.href) ? 'page' : undefined} {...ext(item.href)}>
-                {item.label}
-              </a>
-            ))}
-          </span>
-          {contact && (
-            <a className="hdr__link hdr__link--cta" href={contact.href}>
-              {contact.label}
+            <a className="hdr__link hdr__link--line" href="/">
+              Home
             </a>
-          )}
+            <NavDrop label="Products" items={PRODUCTS} triggerClass="hdr__link hdr__link--line" />
+            <NavDrop label="Solutions" items={SOLUTIONS} triggerClass="hdr__link hdr__link--line" current="/modular/" />
+          </span>
+          <a className="hdr__link hdr__link--cta" href="#contact">
+            Contact us
+          </a>
         </nav>
         <button className="hdr__toggle" type="button" aria-expanded="false" aria-controls="site-menu" data-menu-toggle>
           <span>Menu</span>
@@ -47,12 +43,20 @@ export function Header() {
 
       <div className="menu theme-dark" id="site-menu" data-menu {...{ inert: '' }}>
         <nav className="menu__primary" aria-label="Primary">
-          {primaryNav.map((item) => (
-            <a key={item.href} href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined} {...ext(item.href)}>
+          <a href="/">
+            Home
+            <span>Overview</span>
+          </a>
+          {[...PRODUCTS, ...SOLUTIONS].map((item) => (
+            <a key={item.href} href={item.href} aria-current={item.href === '/modular/' ? 'page' : undefined} {...ext(item.href)}>
               {item.label}
-              <span>{item.note}</span>
+              <span>{PRODUCTS.includes(item) ? 'Product' : 'Solution'}</span>
             </a>
           ))}
+          <a href="#contact">
+            Contact us
+            <span>Enquire</span>
+          </a>
         </nav>
         <nav className="menu__sections" aria-label="On this page">
           {sections.map((s) => (
@@ -109,7 +113,6 @@ export function Reach() {
 export function Footer() {
   const year = new Date().getFullYear();
   const { email, phone, address } = site.contact;
-  const products = primaryNav.filter((n) => n.line);
   return (
     <footer className="ftr theme-dark" data-theme="dark">
       <div className="wrap">
@@ -121,10 +124,18 @@ export function Footer() {
           <div className="ftr__cols">
             <div className="ftr__col">
               <h2 className="t-label">Products</h2>
-              {products.map((n) => (
+              {PRODUCTS.map((n) => (
                 <a key={n.href} href={n.href} {...ext(n.href)}>
                   <span className="ftr__code">{n.label}</span>
                   {n.note}
+                </a>
+              ))}
+            </div>
+            <div className="ftr__col">
+              <h2 className="t-label">Solutions</h2>
+              {SOLUTIONS.map((n) => (
+                <a key={n.href} href={n.href}>
+                  {n.label}
                 </a>
               ))}
             </div>

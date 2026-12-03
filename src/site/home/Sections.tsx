@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sidebar, openInquiry, type SideView } from './Sidebar';
 import { CONTACT, FOOTER_MAP, enquiry } from '../content';
-import { NAV, navigate } from '../sitemap';
+import { navigate } from '../sitemap';
+import { PRODUCTS, SOLUTIONS } from '../nav';
+import { NavDrop } from '../NavDrop';
+
+const goTo = (href: string, e: React.MouseEvent) => { e.preventDefault(); navigate(href); };
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
@@ -64,16 +68,10 @@ export function Header({ theme }: { theme: 'light' | 'dark' }) {
           <img className="hdr__mark hdr__mark--dark" src="/brand/hemisphere-one-logo-ink.png" alt="" aria-hidden="true" width={460} height={87} />
         </a>
         <nav className="hdr__nav" aria-label="Primary">
-          {NAV.map((n) => {
-            const ext = /^https?:/.test(n.href);
-            const here = n.href === '/';
-            return (
-              <a key={n.href} className="hdr__link" href={n.href} aria-label={`${n.label}: ${n.note}`} aria-current={here ? 'page' : undefined}
-                {...(ext ? { target: '_blank', rel: 'noopener noreferrer' } : { onClick: (e: React.MouseEvent) => { e.preventDefault(); if (here) go('story'); else navigate(n.href); } })}>
-                {n.label}
-              </a>
-            );
-          })}
+          <a className="hdr__link" href="/" aria-current="page" onClick={(e) => { e.preventDefault(); go('story'); }}>Home</a>
+          <NavDrop label="Products" items={PRODUCTS} triggerClass="hdr__link" onGo={goTo} />
+          <NavDrop label="Solutions" items={SOLUTIONS} triggerClass="hdr__link" onGo={goTo} />
+          <a className="hdr__link" href="#contact" onClick={(e) => { e.preventDefault(); go('contact'); }}>Contact us</a>
         </nav>
         <div className="hdr__right">
           <button className="btn btn--accent btn--sm hdr__cta" onClick={openInquiry}>Send an inquiry</button>
