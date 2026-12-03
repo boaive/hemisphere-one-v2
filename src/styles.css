@@ -912,3 +912,7 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
   -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
   background: rgba(9, 13, 16, 0.38); border-bottom: 1px solid rgba(255, 255, 255, 0.06); transition: background 0.4s, border-color 0.4s; }
 .hdr--light::before { background: rgba(242, 239, 232, 0.66); border-bottom-color: rgba(15, 26, 32, 0.08); }
+
+/* (2026-12-03) every solution's photograph in the same frame as Modular's: 16:10, cropped to fill */
+.sol--image .sol__media { align-self: start; min-height: 0; aspect-ratio: 16 / 10; }
+.sol__media img { display: block; width: 100%; height: 100%; object-fit: cover; }
