@@ -10,7 +10,7 @@ import { ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import {
-  colourHex, fitBox, furnishPlan, gridOf, roomsOf, runsOf, segEnds, segSides, cellRooms, solidOf,
+  colourHex, fitBox, furnStyle, furnishPlan, gridOf, roomsOf, runsOf, segEnds, segSides, cellRooms, solidOf,
   type BlockLayout, type Item, type PlanId, type Run,
 } from '../../build/block';
 import { FINISH_M, drawFinish } from './finishes';
@@ -41,21 +41,22 @@ function Furniture({ it, L, D }: { it: Item; L: number; D: number }) {
   const C = (p: [number, number, number], r: number, h: number, c: string, r2?: number) => (
     <mesh position={p} castShadow><cylinderGeometry args={[r2 ?? r, r, h, 24]} /><meshStandardMaterial color={c} roughness={0.5} /></mesh>
   );
+  const P = furnStyle(it.s);
   let body: React.ReactNode = null;
   const hd = d / 2;
   switch (it.k) {
-    case 'bed': body = <>{B([0, 0.18, 0], [w, 0.36, d], '#6f4f31')}{B([0, 0.42, 0.06], [w - 0.06, 0.14, d - 0.12], '#f4f2ed')}{B([0, 0.5, 0.28], [w - 0.04, 0.06, d - 0.6], '#8cc63f')}
-      {B([0, 0.6, -hd + 0.04], [w, 0.95, 0.08], '#5c4129')}{w > 1.2 ? <>{B([-w / 4, 0.54, -hd + 0.3], [w / 2 - 0.12, 0.12, 0.32], '#ffffff')}{B([w / 4, 0.54, -hd + 0.3], [w / 2 - 0.12, 0.12, 0.32], '#ffffff')}</> : B([0, 0.54, -hd + 0.3], [w - 0.2, 0.12, 0.32], '#ffffff')}</>; break;
-    case 'sidetable': body = <>{B([0, 0.25, 0], [w, 0.5, d], '#7d5a39')}{C([0, 0.62, 0], 0.06, 0.24, '#e9dfc4', 0.12)}</>; break;
-    case 'wardrobe': body = B([0, 1.0, 0], [w, 2.0, d], '#8a6340'); break;
-    case 'sofa': body = <>{B([0, 0.22, 0.05], [w, 0.44, d - 0.1], '#8a5a2b')}{B([0, 0.55, -hd + 0.1], [w, 0.5, 0.2], '#7a4e24')}{B([-w / 2 + 0.1, 0.42, 0], [0.2, 0.3, d], '#7a4e24')}{B([w / 2 - 0.1, 0.42, 0], [0.2, 0.3, d], '#7a4e24')}</>; break;
-    case 'sofaL': body = <>{B([-w / 2 + 0.42, 0.22, -0.4], [0.85, 0.44, d - 0.85], '#8a5a2b')}{B([0, 0.22, hd - 0.42], [w, 0.44, 0.85], '#8a5a2b')}
-      {B([-w / 2 + 0.1, 0.55, -0.1], [0.2, 0.5, d - 0.2], '#7a4e24')}{B([0.1, 0.55, hd - 0.1], [w - 0.2, 0.5, 0.2], '#7a4e24')}</>; break;
-    case 'rug': body = <mesh position={[0, 0.012, 0]} scale={[w / 2, 1, d / 2]} receiveShadow><cylinderGeometry args={[1, 1, 0.012, 48]} /><meshStandardMaterial color="#7cb342" roughness={0.95} /></mesh>; break;
-    case 'coffee': body = B([0, 0.2, 0], [w, 0.4, d], '#6b4a2e', 0.5); break;
-    case 'tv': body = <>{B([0, 0.25, 0], [w, 0.5, d], '#5d4331')}{B([0, 0.95, 0], [0.05, 0.7, d - 0.2], '#151515', 0.3)}</>; break;
-    case 'table': body = <>{B([0, 0.74, 0], [w, 0.04, d], '#e7e6e2', 0.4)}{[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, c], i) => <group key={i}>{B([a * (w / 2 - 0.08), 0.36, c * (hd - 0.08)], [0.05, 0.72, 0.05], '#9a9a96')}</group>)}</>; break;
-    case 'chair': body = <>{B([0, 0.45, 0.02], [w, 0.05, d - 0.04], '#b9bcbf')}{B([0, 0.75, -hd + 0.03], [w, 0.55, 0.05], '#8f9396')}{B([0, 0.22, 0], [0.04, 0.44, 0.04], '#777')}</>; break;
+    case 'bed': body = <>{B([0, 0.18, 0], [w, 0.36, d], P.wood)}{B([0, 0.42, 0.06], [w - 0.06, 0.14, d - 0.12], '#f4f2ed')}{B([0, 0.5, 0.28], [w - 0.04, 0.06, d - 0.6], P.accent)}
+      {B([0, 0.6, -hd + 0.04], [w, 0.95, 0.08], P.woodDark)}{w > 1.2 ? <>{B([-w / 4, 0.54, -hd + 0.3], [w / 2 - 0.12, 0.12, 0.32], '#ffffff')}{B([w / 4, 0.54, -hd + 0.3], [w / 2 - 0.12, 0.12, 0.32], '#ffffff')}</> : B([0, 0.54, -hd + 0.3], [w - 0.2, 0.12, 0.32], '#ffffff')}</>; break;
+    case 'sidetable': body = <>{B([0, 0.25, 0], [w, 0.5, d], P.wood)}{C([0, 0.62, 0], 0.06, 0.24, '#e9dfc4', 0.12)}</>; break;
+    case 'wardrobe': body = B([0, 1.0, 0], [w, 2.0, d], P.wood); break;
+    case 'sofa': body = <>{B([0, 0.22, 0.05], [w, 0.44, d - 0.1], P.fabric)}{B([0, 0.55, -hd + 0.1], [w, 0.5, 0.2], P.fabricDark)}{B([-w / 2 + 0.1, 0.42, 0], [0.2, 0.3, d], P.fabricDark)}{B([w / 2 - 0.1, 0.42, 0], [0.2, 0.3, d], P.fabricDark)}</>; break;
+    case 'sofaL': body = <>{B([-w / 2 + 0.42, 0.22, -0.4], [0.85, 0.44, d - 0.85], P.fabric)}{B([0, 0.22, hd - 0.42], [w, 0.44, 0.85], P.fabric)}
+      {B([-w / 2 + 0.1, 0.55, -0.1], [0.2, 0.5, d - 0.2], P.fabricDark)}{B([0.1, 0.55, hd - 0.1], [w - 0.2, 0.5, 0.2], P.fabricDark)}</>; break;
+    case 'rug': body = <mesh position={[0, 0.012, 0]} scale={[w / 2, 1, d / 2]} receiveShadow><cylinderGeometry args={[1, 1, 0.012, 48]} /><meshStandardMaterial color={P.rug} roughness={0.95} /></mesh>; break;
+    case 'coffee': body = B([0, 0.2, 0], [w, 0.4, d], P.woodDark, 0.5); break;
+    case 'tv': body = <>{B([0, 0.25, 0], [w, 0.5, d], P.woodDark)}{B([0, 0.95, 0], [0.05, 0.7, d - 0.2], '#151515', 0.3)}</>; break;
+    case 'table': body = <>{B([0, 0.74, 0], [w, 0.04, d], P.top, 0.4)}{[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, c], i) => <group key={i}>{B([a * (w / 2 - 0.08), 0.36, c * (hd - 0.08)], [0.05, 0.72, 0.05], P.metal)}</group>)}</>; break;
+    case 'chair': body = <>{B([0, 0.45, 0.02], [w, 0.05, d - 0.04], P.fabric)}{B([0, 0.75, -hd + 0.03], [w, 0.55, 0.05], P.fabricDark)}{B([0, 0.22, 0], [0.04, 0.44, 0.04], '#777')}</>; break;
     case 'counter': body = <>{B([0, 0.43, 0], [w, 0.86, d], '#f2f1ee')}{B([0, 0.88, 0], [w + 0.02, 0.04, d + 0.02], '#5f6366', 0.35)}</>; break;
     case 'sink': body = B([0, 0.9, 0], [w, 0.01, d], '#c4c8cc', 0.2); break;
     case 'hob': body = B([0, 0.905, 0], [w, 0.01, d], '#1e1e1e', 0.3); break;
@@ -65,8 +66,8 @@ function Furniture({ it, L, D }: { it: Item; L: number; D: number }) {
     case 'shower': body = <>{B([0, 0.03, 0], [w, 0.06, d], '#ffffff', 0.3)}
       <mesh position={[-w / 2 + 0.01, 1.0, 0]}><boxGeometry args={[0.02, 2.0, d]} /><meshStandardMaterial color="#cfe6f3" transparent opacity={0.35} /></mesh>
       <mesh position={[0, 1.0, d / 2 - 0.01]}><boxGeometry args={[w, 2.0, 0.02]} /><meshStandardMaterial color="#cfe6f3" transparent opacity={0.35} /></mesh></>; break;
-    case 'shelf': body = <>{[0.4, 0.8, 1.2, 1.6].map((y) => <group key={y}>{B([0, y, 0], [w, 0.03, d], '#c8a57a')}</group>)}{B([0, 0.9, -hd + 0.01], [w, 1.8, 0.02], '#b8946a')}</>; break;
-    case 'desk': body = B([0, 0.74, 0], [w, 0.04, d], '#6b4a2e'); break;
+    case 'shelf': body = <>{[0.4, 0.8, 1.2, 1.6].map((y) => <group key={y}>{B([0, y, 0], [w, 0.03, d], P.wood)}</group>)}{B([0, 0.9, -hd + 0.01], [w, 1.8, 0.02], P.woodDark)}</>; break;
+    case 'desk': body = B([0, 0.74, 0], [w, 0.04, d], P.woodDark); break;
     case 'plant': body = <>{C([0, 0.18, 0], 0.14, 0.36, '#9a6b47', 0.18)}<mesh position={[0, 0.62, 0]} castShadow><sphereGeometry args={[0.28, 16, 12]} /><meshStandardMaterial color="#5f9a2a" roughness={0.9} /></mesh></>; break;
   }
   return <group position={[it.x - L / 2, 0, it.z - D / 2]} rotation-y={-THREE.MathUtils.degToRad(it.r)}>{body}</group>;
@@ -267,7 +268,7 @@ function Scene({ t, b, cut, tool, usable, onSeg, onRoom, selWall, selRoom, dragg
         shadow-camera-left={-span} shadow-camera-right={span} shadow-camera-top={span} shadow-camera-bottom={-span} />
       {/* floors, cell by cell in each room's finish; a click picks the room */}
       {rooms.map((r) => (
-        <group key={r.key} onClick={(e) => { if (tool === 'room' && !dragging()) { e.stopPropagation(); onRoom(r.key); } }}>
+        <group key={r.key} onClick={(e) => { if ((tool === 'room' || tool === 'view') && !dragging()) { e.stopPropagation(); onRoom(r.key); } }}>
           {r.cells.map(([cx, cz]) => {
             const map = floorTexture(r.meta.floor);
             const m = map.clone(); m.needsUpdate = true; m.repeat.set(step / TEX_M, step / TEX_M); m.offset.set((cx * step) / TEX_M, (cz * step) / TEX_M);

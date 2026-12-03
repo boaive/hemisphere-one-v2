@@ -77,7 +77,38 @@ export const FLOORS = [
   { id: 'concrete', name: 'Polished concrete' },
 ] as const;
 
-export interface RoomMeta { type: RoomType; colour: string; floor: string; finish: string }
+export interface RoomMeta { type: RoomType; colour: string; floor: string; finish: string; kit?: RoomKit }
+/** the furniture a room is given: a style, the sizes of its main pieces, pieces left out and pieces added */
+export interface RoomKit { style?: string; bed?: BedSize; sofa?: SofaSize; table?: TableSize; omit?: Kind[]; extra?: Kind[] }
+export type BedSize = 'single' | 'double' | 'queen' | 'king';
+export type SofaSize = '2' | '3' | 'L';
+export type TableSize = '4' | '6';
+export const BED_SIZES: { id: BedSize; name: string; w: number }[] = [
+  { id: 'single', name: 'Single 0.9 m', w: 0.9 }, { id: 'double', name: 'Double 1.4 m', w: 1.4 }, { id: 'queen', name: 'Queen 1.6 m', w: 1.6 }, { id: 'king', name: 'King 1.8 m', w: 1.8 },
+];
+export const SOFA_SIZES: { id: SofaSize; name: string }[] = [{ id: '2', name: '2-seater' }, { id: '3', name: '3-seater' }, { id: 'L', name: 'Corner' }];
+export const TABLE_SIZES: { id: TableSize; name: string }[] = [{ id: '4', name: 'Seats 4' }, { id: '6', name: 'Seats 6' }];
+/** furniture styles: the timber, fabric and accent colours the pieces are made in */
+export interface FurnStyle { id: string; name: string; wood: string; woodDark: string; fabric: string; fabricDark: string; accent: string; rug: string; metal: string; top: string }
+export const FURN_STYLES: FurnStyle[] = [
+  { id: 'walnut', name: 'Walnut & olive', wood: '#6f4f31', woodDark: '#5c4129', fabric: '#8a5a2b', fabricDark: '#7a4e24', accent: '#8cc63f', rug: '#7cb342', metal: '#9a9a96', top: '#e7e6e2' },
+  { id: 'oak', name: 'Light oak & linen', wood: '#c9a374', woodDark: '#b08a5c', fabric: '#d9cdb8', fabricDark: '#c7b9a0', accent: '#c98b6b', rug: '#d8c7a8', metal: '#b9b5ad', top: '#efe9dd' },
+  { id: 'nordic', name: 'Nordic white', wood: '#e8e2d6', woodDark: '#d8d0c0', fabric: '#b9bec2', fabricDark: '#a3a9ae', accent: '#9fb4c7', rug: '#dfe3e6', metal: '#f4f4f2', top: '#f6f5f2' },
+  { id: 'industrial', name: 'Industrial', wood: '#4a3a2c', woodDark: '#2d2925', fabric: '#7a4a2a', fabricDark: '#5e381f', accent: '#3d4449', rug: '#6b6e70', metal: '#2b2d2f', top: '#3a3c3e' },
+];
+export const furnStyle = (id?: string) => FURN_STYLES.find((f) => f.id === id) ?? FURN_STYLES[0];
+/** pieces that can be added to any room, with the size each comes in */
+export const EXTRAS: { k: Kind; name: string; w: number; d: number }[] = [
+  { k: 'desk', name: 'Desk', w: 1.1, d: 0.55 }, { k: 'shelf', name: 'Bookshelf', w: 0.9, d: 0.35 }, { k: 'wardrobe', name: 'Wardrobe', w: 1.2, d: 0.6 },
+  { k: 'chair', name: 'Chair', w: 0.45, d: 0.45 }, { k: 'sidetable', name: 'Side table', w: 0.42, d: 0.4 }, { k: 'rug', name: 'Rug', w: 1.6, d: 1.1 },
+  { k: 'plant', name: 'Plant', w: 0.45, d: 0.45 }, { k: 'tv', name: 'TV unit', w: 0.4, d: 1.4 }, { k: 'coffee', name: 'Coffee table', w: 0.8, d: 0.45 },
+];
+/** what each piece is called, for the lists */
+export const KIND_NAME: Record<Kind, string> = {
+  bed: 'Bed', sidetable: 'Side table', wardrobe: 'Wardrobe', sofa: 'Sofa', sofaL: 'Corner sofa', rug: 'Rug', coffee: 'Coffee table', tv: 'TV unit',
+  table: 'Dining table', chair: 'Chair', counter: 'Counter', sink: 'Sink', hob: 'Hob', fridge: 'Fridge', wc: 'WC', basin: 'Basin', shower: 'Shower',
+  shelf: 'Shelf', plant: 'Plant', desk: 'Desk',
+};
 /** the floor a room gets unless chosen: wet rooms tiled, the rest timber */
 export const floorFor = (t: RoomType) => (t === 'Bathroom' || t === 'Kitchen' || t === 'Utility' ? 'tile' : t === 'Store' ? 'concrete' : 'wood');
 export interface BlockLayout {
@@ -569,6 +600,11 @@ export const blocks = {
     const doors = b.doors.map(out).filter((k) => walls.includes(k) || onGrid(k, nx, nz, true));
     editWalls('H', () => ({ ...next, walls, doors, windows, doorSpec: rekey(b.doorSpec, out), winStyle: rekey(b.winStyle, out) }));
   },
+  /** change a room's furniture: style, sizes, pieces left out or added */
+  setKit(t: PlanId, key: string, patch: Partial<RoomKit>) {
+    load(); const room = roomsOf(t, state[t]).find((r) => r.key === key); if (!room) return;
+    edit(t, (x) => ({ ...x, rooms: { ...x.rooms, [key]: { ...room.meta, kit: { ...room.meta.kit, ...patch } } } }));
+  },
   setRoom(t: PlanId, key: string, patch: Partial<RoomMeta>) {
     load(); const room = roomsOf(t, state[t]).find((r) => r.key === key); if (!room) return;
     const next = { ...room.meta, ...patch };
@@ -613,7 +649,7 @@ export function segSides(key: string, t: PlanId, b: Dims): [string | null, strin
 /** a piece of furniture or a fixture, in the block's local metres: centre, size, turn (degrees) */
 export type Kind = 'bed' | 'sidetable' | 'wardrobe' | 'sofa' | 'sofaL' | 'rug' | 'coffee' | 'tv' | 'table' | 'chair' | 'counter' | 'sink' | 'hob' | 'fridge'
   | 'wc' | 'basin' | 'shower' | 'shelf' | 'plant' | 'desk';
-export interface Item { k: Kind; x: number; z: number; w: number; d: number; r: number }
+export interface Item { k: Kind; x: number; z: number; w: number; d: number; r: number; s?: string; extra?: boolean }
 
 /** the largest rectangle of whole cells inside a room, so an L-shaped room keeps its furniture inside its walls */
 export function fitBox(room: Room): [number, number, number, number] {
@@ -666,10 +702,21 @@ export function furnish(room: Room, keepOut: Rect[] = []): Item[] {
     return !kept.some((o) => !mayShare(o.k, it.k) && footprint(o).some((a) => fp.some((c) => hits(a, c))));
   };
   let bedShift: [number, number] = [0, 0];
+  const style = room.meta.kit?.style;
   for (const p0 of place(room)) {
     // side tables follow the bed; small pieces that are in the way are left out rather than moved
     const it = p0.k === 'sidetable' ? { ...p0, x: p0.x + bedShift[0], z: p0.z + bedShift[1] } : p0;
-    if (fits(it)) { kept.push(it); continue; }
+    if (fits(it)) { kept.push({ ...it, s: style }); continue; }
+    if (it.extra) {
+      // an added piece: the clear spot nearest where it was put, either way round
+      let best: Item | null = null; let bd = Infinity;
+      for (let x = box[0] + 0.2; x <= box[2] - 0.2; x += 0.1) for (let z = box[1] + 0.2; z <= box[3] - 0.2; z += 0.1) for (const r of [0, 90]) {
+        const c = { ...it, x, z, r }; const dd = Math.hypot(x - it.x, z - it.z) + (r ? 0.05 : 0);
+        if (dd < bd && fits(c)) { best = c; bd = dd; }
+      }
+      if (best) kept.push({ ...best, s: style });
+      continue;
+    }
     if (it.k === 'sidetable' || it.k === 'plant' || it.k === 'chair') continue;
     // in the way: slide it along the room, nearest first, until it is clear
     let moved: Item | null = null;
@@ -677,9 +724,14 @@ export function furnish(room: Room, keepOut: Rect[] = []): Item[] {
       for (const c of [{ ...it, x: it.x + d }, { ...it, z: it.z + d }]) if (!moved && fits(c)) moved = c;
       if (moved) break;
     }
-    if (moved) { kept.push(moved); if (it.k === 'bed') bedShift = [moved.x - it.x, moved.z - it.z]; }
+    if (moved) { kept.push({ ...moved, s: style }); if (it.k === 'bed') bedShift = [moved.x - it.x, moved.z - it.z]; }
   }
   return kept;
+}
+/** the pieces we give a room of its type and size, before any are left out or added */
+export function roomPieces(room: Room): Kind[] {
+  const kit = room.meta.kit ?? {};
+  return [...new Set(place({ ...room, meta: { ...room.meta, kit: { ...kit, omit: [], extra: [] } } }).map((p) => p.k))];
 }
 /** pieces that may share floor: a rug under its table, a sink or hob set in a counter, counters meeting at a corner */
 function mayShare(a: Kind, b: Kind) {
@@ -689,12 +741,14 @@ function mayShare(a: Kind, b: Kind) {
 function place(room: Room): Item[] {
   const [x0, z0, x1, z1] = fitBox(room); const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const it: Item[] = []; const add = (k: Kind, x: number, z: number, iw: number, id: number, r = 0) => it.push({ k, x, z, w: iw, d: id, r });
+  const kit = room.meta.kit ?? {};
   switch (room.meta.type) {
     case 'Bedroom': {
       if (w < 1.4 || d < 2.1) break;
-      const bw = w >= 2.6 ? 1.6 : 0.95, bx = w >= 3.6 ? x0 + 0.75 + bw / 2 + 0.55 : cx;
+      const want = BED_SIZES.find((x) => x.id === kit.bed)?.w;
+      const bw = want && want <= w - 0.3 ? want : w >= 2.6 ? 1.6 : 0.95, bx = w >= 3.6 ? x0 + 0.75 + bw / 2 + 0.55 : cx;
       add('bed', bx, z0 + 1.05, bw, 2.0);
-      if (w >= 2.6) { add('sidetable', bx - bw / 2 - 0.3, z0 + 0.25, 0.42, 0.4); add('sidetable', bx + bw / 2 + 0.3, z0 + 0.25, 0.42, 0.4); }
+      if (w >= bw + 1.0) { add('sidetable', bx - bw / 2 - 0.3, z0 + 0.25, 0.42, 0.4); add('sidetable', bx + bw / 2 + 0.3, z0 + 0.25, 0.42, 0.4); }
       if (w >= 3.6) add('wardrobe', x0 + 0.33, cz, 0.6, Math.min(d - 0.4, 1.8));
       else if (d >= 3.2) add('wardrobe', cx, z1 - 0.33, Math.min(w - 0.4, 1.6), 0.6);
       if (w >= 2.4 && d >= 2.9) add('plant', x1 - 0.3, z1 - 0.3, 0.4, 0.4);
@@ -702,7 +756,7 @@ function place(room: Room): Item[] {
     }
     case 'Living': {
       if (w < 2 || d < 2) break;
-      const L = w >= 3 && d >= 2.6;
+      const L = kit.sofa ? kit.sofa === 'L' && w >= 3 && d >= 2.6 : w >= 3 && d >= 2.6;
       if (L) {
         // the L-sofa in the front-left corner, the rug and table in its corner, the TV facing it on the right wall
         const sd = Math.min(2.2, d - 0.5), sz = z1 - 0.1 - sd / 2;
@@ -711,7 +765,7 @@ function place(room: Room): Item[] {
         add('rug', rx, rz, 1.3, 1.0); add('coffee', rx, rz, 0.8, 0.45);
         add('tv', x1 - 0.25, rz, 0.4, 1.4, 0);
       } else {
-        add('sofa', cx, z0 + 0.48, Math.min(2.1, w - 0.4), 0.85);
+        add('sofa', cx, z0 + 0.48, Math.min(kit.sofa === '2' ? 1.6 : 2.1, w - 0.4), 0.85);
         add('rug', cx, z0 + 1.55, 1.4, 1.0); add('coffee', cx, z0 + 1.55, 0.9, 0.5);
       }
       add('plant', x0 + 0.32, z0 + 0.32, 0.45, 0.45);
@@ -719,7 +773,7 @@ function place(room: Room): Item[] {
     }
     case 'Dining': {
       if (w < 1.8 || d < 1.8) break;
-      const tw = Math.min(1.8, w - 1.2), td = Math.min(0.95, d - 1.1);
+      const tw = Math.min(kit.table === '4' ? 1.2 : 1.8, w - 1.2), td = Math.min(kit.table === '4' ? 0.8 : 0.95, d - 1.1);
       add('table', cx, cz, tw, td);
       const n = tw > 1.3 ? 2 : 1;
       for (let k = 0; k < n; k++) {
@@ -752,5 +806,9 @@ function place(room: Room): Item[] {
       break;
     }
   }
-  return it;
+  // pieces left out, then pieces added (put by the back wall to start; furnish finds each a clear spot)
+  const omit = new Set(kit.omit ?? []);
+  const out = it.filter((p) => !omit.has(p.k));
+  for (const k of kit.extra ?? []) { const e = EXTRAS.find((x) => x.k === k); if (e) out.push({ k, x: cx, z: z0 + e.d / 2 + 0.05, w: e.w, d: e.d, r: 0, extra: true }); }
+  return out;
 }

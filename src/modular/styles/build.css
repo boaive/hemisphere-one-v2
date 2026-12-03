@@ -1519,3 +1519,36 @@ html.is-cfg-full {
 .blk__paper button { width: 20px; height: 20px; border-radius: 50%; }
 .blk__paper .is-on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink); }
 .blk--full .blk__stage { align-self: stretch; }
+.blk__plan--view .blk__room { cursor: pointer; }
+.blk__styles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.blk__styles button { display: grid; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); font-size: 12px; font-weight: 600; text-align: left; color: var(--text-2); }
+.blk__styles button.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); color: var(--text); }
+.blk__sw { display: flex; gap: 3px; } .blk__sw i { flex: 1; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.08); }
+.blk__chips button.is-off { opacity: 0.5; text-decoration: line-through; }
+.blk__note--warn { color: #8a3b12; }
+.blk__label-sm small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+
+/* ---------------------------------------------------------------- the side panel in the page: compact, scrolling beside the plan */
+.blk:not(.blk--full) .blk__side {
+  position: sticky; top: 88px; align-self: start; max-height: calc(100vh - 104px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px; gap: 10px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+}
+.blk__side::-webkit-scrollbar { width: 6px; } .blk__side::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+.blk:not(.blk--full) .blk__side .blk__finishes { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+.blk:not(.blk--full) .blk__side .blk__finishes img { height: 36px; }
+.blk:not(.blk--full) .blk__side .blk__finishes button { font-size: 11px; padding: 4px 4px 6px; gap: 4px; }
+.blk:not(.blk--full) .blk__side .blk__chips button { padding: 6px 11px; font-size: 13px; }
+.blk:not(.blk--full) .blk__side .blk__rooms button { padding: 7px 10px; font-size: 13px; }
+.blk:not(.blk--full) .blk__side .blk__h { font-size: 17px; }
+@media (max-width: 900px) { .blk:not(.blk--full) .blk__side { position: static; max-height: none; overflow: visible; } }
+
+/* the first-visit guide */
+.blk__guide { position: absolute; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(20, 28, 24, 0.42); backdrop-filter: blur(2px); border-radius: 18px; padding: 16px; }
+.blk__guide > div { max-width: 440px; background: var(--surface); border-radius: 20px; padding: 24px 24px 20px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); display: grid; gap: 12px; }
+.blk__guide h3 { margin: 0; font-size: 20px; }
+.blk__guide ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; color: var(--text-2); }
+.blk__guide p { margin: 0; font-size: 14px; color: var(--text-2); }
+.blk__guide .blk__guide-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.blk__guide button { height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); font-weight: 600; font-size: 14px; }
+.blk__guide button.is-next { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+.blk__stage { position: relative; }

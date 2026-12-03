@@ -14,6 +14,7 @@ import { FloorPatterns, Piece } from './blockArt';
 import { finishURL } from './finishes';
 import { floorURL } from './floors';
 import { downloadPNG, downloadSVG, planSheet, printPDF } from '../../build/planSheet';
+import { BED_SIZES, EXTRAS, FURN_STYLES, KIND_NAME, SOFA_SIZES, TABLE_SIZES, doorClearances, furnish, furnStyle, roomPieces, type Kind } from '../../build/block';
 
 // the 3D view (three.js) loads only when it is opened
 const Block3D = lazy(() => import('./Block3D'));
@@ -31,7 +32,7 @@ const STEP_UI: { id: Step; label: string; tools: Tool[] }[] = [
 ];
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'room', label: 'Rooms', hint: 'Click a room to say what it is, then choose its wall finish, wall colour and floor.' },
-  { id: 'view', label: 'View', hint: 'Our furniture for each kind of room, kept clear of the doors. Choosing your own pieces comes next.' },
+  { id: 'view', label: 'View', hint: 'Our furniture for each kind of room, kept clear of the doors. Click a room to choose its style, the size of its main piece, and the pieces it keeps or adds.' },
   { id: 'select', label: 'Move', hint: 'Click a wall to move it: drag it, or type its distance. A room can be no smaller than 1.2 m across.' },
   { id: 'wall', label: 'Walls', hint: 'Click a grid line to add a wall, click it again to remove it. Drag along the grid to draw several.' },
   { id: 'door', label: 'Doors', hint: 'Click a wall to put a door in it; click a door to choose its type, width, swing and hinge. A door in an outer wall is the entrance. Red means it has no room to open.' },
@@ -77,6 +78,9 @@ export default function BlockEditor() {
   // the workspace: the planner can fill the screen, like a drawing program, with zoom and pan, a cursor readout and keys
   const root = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
+  // the first time: a short guide, suggesting the full-screen workspace
+  const [guide, setGuide] = useState(() => { try { return !localStorage.getItem('h1.modular.guide'); } catch { return false; } });
+  const closeGuide = (goFull: boolean) => { setGuide(false); try { localStorage.setItem('h1.modular.guide', '1'); } catch { /* private mode */ } if (goFull) toggleFull(); };
   const [zoom, setZoom] = useState<null | { x: number; y: number; w: number; h: number }>(null);   // null: the whole plan
   const [cursor, setCursor] = useState<null | [number, number]>(null);
   const toggleFull = () => {
@@ -316,6 +320,24 @@ export default function BlockEditor() {
           </div>
         </div>
 
+        {guide && (
+          <div className="blk__guide" role="dialog" aria-modal="false" aria-labelledby="blk-guide-h">
+            <div>
+              <h3 id="blk-guide-h">Plan your home in four steps</h3>
+              <ol>
+                <li><b>Walls:</b> start from our one-bedroom plan, move walls or draw new ones.</li>
+                <li><b>Doors &amp; windows:</b> an entrance, a door into every room, windows for light.</li>
+                <li><b>Rooms &amp; finishes:</b> what each room is, its wall finish, colour and floor.</li>
+                <li><b>Furniture:</b> our pieces for each room, in your style and sizes.</li>
+              </ol>
+              <p>For the best experience, use <b>full screen</b>: a bigger drawing, zoom and pan, a cursor readout and keyboard shortcuts. Press Esc to come back.</p>
+              <div className="blk__guide-btns">
+                <button className="is-next" onClick={() => closeGuide(true)}>Open full screen</button>
+                <button onClick={() => closeGuide(false)}>Continue here</button>
+              </div>
+            </div>
+          </div>
+        )}
         {notice && <p className="blk__notice" role="status">{notice}<button onClick={() => blocks.dismiss()} aria-label="Dismiss">×</button></p>}
         {view === '3d' ? (
           <div className="blk__3dwrap">
@@ -343,7 +365,7 @@ export default function BlockEditor() {
           <rect x={-60} y={-60} width={L + 120} height={D + 120} fill="url(#paper)" />
           {/* rooms: their floor finish; a click with Select picks the room */}
           {rooms.map((r) => (
-            <g key={r.key} className={`blk__room ${selRoom === r.key ? 'is-sel' : ''}`} onClick={() => { if (tool === 'room') onRoom(r.key); }}>
+            <g key={r.key} className={`blk__room ${selRoom === r.key ? 'is-sel' : ''}`} onClick={() => { if (tool === 'room' || tool === 'view') onRoom(r.key); }}>
               {r.cells.map(([x, z]) => <rect key={`${x},${z}`} x={x * step - 0.002} y={z * step - 0.002} width={step + 0.004} height={step + 0.004} fill={stepIdx >= 2 ? `url(#flr-${r.meta.floor})` : 'transparent'} />)}
             </g>
           ))}
@@ -437,6 +459,8 @@ export default function BlockEditor() {
           <DoorPanel plan={plan} b={b} k={selOpen} rooms={rooms} onRemove={() => { blocks.toggleDoor(plan, selOpen); setSelOpen(null); }} />
         ) : open === 'window' && selOpen ? (
           <WindowPanel plan={plan} b={b} k={selOpen} onRemove={() => { blocks.setWindow(plan, selOpen, null); setSelOpen(null); }} />
+        ) : room && stepUI === 'furniture' ? (
+          <FurniturePanel plan={plan} b={b} room={room} />
         ) : part && wallInfo ? (
           <div className="blk__edit">
             <h3 className="blk__h">Wall <small>{m(wallInfo.len)} long</small></h3>
@@ -503,7 +527,7 @@ export default function BlockEditor() {
         <ul className="blk__rooms">
           {rooms.map((r) => (
             <li key={r.key}>
-              <button className={selRoom === r.key ? 'is-on' : ''} onClick={() => { if (stepUI !== 'rooms') go('rooms'); onRoom(r.key); }}>
+              <button className={selRoom === r.key ? 'is-on' : ''} onClick={() => { if (stepUI !== 'rooms' && stepUI !== 'furniture') go('rooms'); onRoom(r.key); }}>
                 <i style={{ backgroundImage: `url(${finishURL(r.meta.finish, colourHex(r.meta.colour), 48)})` }} />{r.meta.type}<span>{r.area.toFixed(1)} m²</span>
               </button>
             </li>
@@ -657,6 +681,53 @@ function WindowPanel({ plan, b, k, onRemove }: { plan: PlanId; b: ReturnType<typ
       <div className="blk__chips">{WIN_STYLES.map((x) => <button key={x.id} className={style === x.id ? 'is-on' : ''} onClick={() => blocks.setWinStyle(plan, k, x.id)}>{x.name}</button>)}</div>
       <p className="blk__note">T1-T4 widths are placeholders until the final sizes are confirmed.</p>
       <button className="blk__danger" onClick={onRemove}>Remove this window</button>
+    </div>
+  );
+}
+
+/** the picked room's furniture: its style, the size of its main piece, the pieces kept and the pieces added */
+function FurniturePanel({ plan, b, room }: { plan: PlanId; b: ReturnType<typeof blocks.get>['H']; room: ReturnType<typeof roomsOf>[number] }) {
+  const kit = room.meta.kit ?? {}; const style = furnStyle(kit.style);
+  const base = roomPieces(room); const omit = new Set(kit.omit ?? []); const extra = kit.extra ?? [];
+  const placed = useMemo(() => furnish(room, doorClearances(runsOf(plan, b))), [room, plan, b]);
+  const missing = extra.length - placed.filter((p) => p.extra).length;
+  const set = (patch: Parameters<typeof blocks.setKit>[2]) => blocks.setKit(plan, room.key, patch);
+  const toggle = (k: Kind) => set({ omit: omit.has(k) ? [...omit].filter((x) => x !== k) : [...omit, k] });
+  return (
+    <div className="blk__edit">
+      <h3 className="blk__h">{room.meta.type} <small>furniture</small></h3>
+      <p className="blk__label-sm">Style</p>
+      <div className="blk__styles">
+        {FURN_STYLES.map((f) => (
+          <button key={f.id} className={style.id === f.id ? 'is-on' : ''} aria-pressed={style.id === f.id} onClick={() => set({ style: f.id })}>
+            <span className="blk__sw">{[f.wood, f.fabric, f.accent, f.top].map((c) => <i key={c} style={{ background: c }} />)}</span>{f.name}
+          </button>
+        ))}
+      </div>
+      {room.meta.type === 'Bedroom' && (<>
+        <p className="blk__label-sm">Bed</p>
+        <div className="blk__chips">{BED_SIZES.map((x) => <button key={x.id} className={kit.bed === x.id ? 'is-on' : ''} onClick={() => set({ bed: x.id })}>{x.name}</button>)}</div>
+      </>)}
+      {room.meta.type === 'Living' && (<>
+        <p className="blk__label-sm">Sofa</p>
+        <div className="blk__chips">{SOFA_SIZES.map((x) => <button key={x.id} className={kit.sofa === x.id ? 'is-on' : ''} onClick={() => set({ sofa: x.id })}>{x.name}</button>)}</div>
+      </>)}
+      {room.meta.type === 'Dining' && (<>
+        <p className="blk__label-sm">Table</p>
+        <div className="blk__chips">{TABLE_SIZES.map((x) => <button key={x.id} className={kit.table === x.id ? 'is-on' : ''} onClick={() => set({ table: x.id })}>{x.name}</button>)}</div>
+      </>)}
+      {base.length > 0 && (<>
+        <p className="blk__label-sm">Our pieces <small>(click to leave one out)</small></p>
+        <div className="blk__chips">{base.map((k) => <button key={k} className={omit.has(k) ? 'is-off' : 'is-on'} aria-pressed={!omit.has(k)} onClick={() => toggle(k)}>{KIND_NAME[k]}</button>)}</div>
+      </>)}
+      <p className="blk__label-sm">Add a piece</p>
+      <div className="blk__chips">{EXTRAS.map((e) => <button key={e.k} onClick={() => set({ extra: [...extra, e.k] })}>+ {e.name}</button>)}</div>
+      {extra.length > 0 && (
+        <div className="blk__chips">{extra.map((k, i) => <button key={i} className="is-on" onClick={() => set({ extra: extra.filter((_, j) => j !== i) })} aria-label={`Remove ${KIND_NAME[k]}`}>{KIND_NAME[k]} ×</button>)}</div>
+      )}
+      {missing > 0 && <p className="blk__note blk__note--warn">{missing === 1 ? 'One added piece has' : `${missing} added pieces have`} no clear spot left in this room, so {missing === 1 ? 'it is' : 'they are'} not shown.</p>}
+      <p className="blk__note">Pieces are placed clear of the doors and of each other.</p>
+      <button className="blk__danger" onClick={() => blocks.setRoom(plan, room.key, { kit: undefined })}>Use our default</button>
     </div>
   );
 }
