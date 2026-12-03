@@ -582,6 +582,8 @@ export const blocks = {
   /** back to the ready layout: the one-bedroom house, or an empty shell */
   reset(t: PlanId) { load(); edit(t, (x) => (t === 'H' ? houseDefault() : { ...fresh(), use: x.use })); },
   /** forget the last refusal */
+  /** show a message in the notice line */
+  notify(msg: string) { refuse(msg); },
   dismiss() { if (state.notice) { state = { ...state, notice: '', rev: state.rev + 1 }; listeners.forEach((l) => l()); } },
   /** one undo entry before a drag that makes many small edits */
   mark() { load(); past.push(state); if (past.length > 80) past.shift(); },

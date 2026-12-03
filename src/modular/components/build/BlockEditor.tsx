@@ -13,6 +13,7 @@ import {
 import { FloorPatterns, Piece } from './blockArt';
 import { finishURL } from './finishes';
 import { floorURL } from './floors';
+import { downloadPNG, downloadSVG, planSheet, printPDF } from '../../build/planSheet';
 
 // the 3D view (three.js) loads only when it is opened
 const Block3D = lazy(() => import('./Block3D'));
@@ -213,6 +214,16 @@ export default function BlockEditor() {
     else if (selOpen && open === 'door') { blocks.toggleDoor(plan, selOpen); setSelOpen(null); }
     else if (selOpen && open === 'window') { blocks.setWindow(plan, selOpen, null); setSelOpen(null); }
   };
+  // the plan as a drawing sheet: PDF (print), PNG or SVG
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const exportPlan = (kind: 'pdf' | 'png' | 'svg') => {
+    setSheetOpen(false);
+    const name = PLANS.find((p) => p.id === plan)!.label;
+    const { svg } = planSheet(plan, b, { title: plan === 'H' ? 'House plan' : `${name} plan`, planName: name });
+    const file = `hemisphere-one-${name.toLowerCase().replace(/\s+/g, '-')}-plan`;
+    if (kind === 'svg') downloadSVG(svg, file); else if (kind === 'png') downloadPNG(svg, file);
+    else if (!printPDF(svg, file)) blocks.notify('Allow pop-ups for this site to print the plan, or download it as PNG.');
+  };
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
@@ -289,6 +300,16 @@ export default function BlockEditor() {
             <button onClick={() => blocks.undo()} disabled={!blocks.canUndo()}>Undo</button>
             <button onClick={() => { if (confirm(plan === 'H' ? 'Go back to the ready one-bedroom layout?' : 'Empty this shell?')) { blocks.reset(plan); setSelRoom(null); setSelWall(null); } }}>Reset</button>
             <button onClick={() => { blocks.clear(plan); setSelRoom(null); setSelWall(null); }}>Clear</button>
+            <span className="blk__export">
+              <button onClick={() => setSheetOpen((v) => !v)} aria-expanded={sheetOpen}>Download plan</button>
+              {sheetOpen && (
+                <span className="blk__menu" role="menu">
+                  <button role="menuitem" onClick={() => exportPlan('pdf')}>PDF (print, A3)</button>
+                  <button role="menuitem" onClick={() => exportPlan('png')}>PNG image</button>
+                  <button role="menuitem" onClick={() => exportPlan('svg')}>SVG drawing</button>
+                </span>
+              )}
+            </span>
             <button className="blk__fullbtn" onClick={toggleFull} aria-pressed={full} title={full ? 'Leave the workspace (Esc)' : 'Open the full-screen workspace'}>
               {full ? 'Exit full screen' : 'Full screen'}
             </button>

@@ -1490,3 +1490,7 @@ html.is-cfg-full {
 .blk__door .blk__track { stroke-width: 0.008; stroke-dasharray: 0.05 0.04; opacity: 0.7; }
 .blk__door .blk__pocket { stroke-width: 0.02; stroke-dasharray: 0.04 0.03; }
 .blk__plan--mat .blk__selopen { fill: rgba(252, 211, 1, 0.35); }
+.blk__export { position: relative; display: inline-flex; }
+.blk__menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: grid; min-width: 170px; padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(20, 26, 30, 0.14); }
+.blk__menu button { text-align: left; padding: 8px 10px; border-radius: 8px; font-size: 14px; }
+.blk__menu button:hover { background: var(--bg); }
