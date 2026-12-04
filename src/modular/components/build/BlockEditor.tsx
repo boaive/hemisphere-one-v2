@@ -15,7 +15,7 @@ import { FloorPatterns, Piece } from './blockArt';
 import { finishURL } from './finishes';
 import { floorURL } from './floors';
 import { downloadPNG, downloadSVG, planSheet, printPDF } from '../../build/planSheet';
-import { BED_SIZES, EXTRAS, FURN_STYLES, KIND_NAME, SOFA_SIZES, TABLE_SIZES, doorClearances, furnish, furnStyle, itemStands, roomPieces, withItemAt, type Kind } from '../../build/block';
+import { BED_SIZES, EXTRAS, FURN_STYLES, KIND_NAME, SOFA_SIZES, TABLE_SIZES, doorClearances, furnish, furnStyle, itemStands, roomPieces, windowStrips, withItemAt, type Kind } from '../../build/block';
 
 // the 3D view (three.js) loads only when it is opened
 let block3dReady = false;
@@ -893,7 +893,7 @@ function WindowPanel({ plan, b, k, onRemove }: { plan: PlanId; b: ReturnType<typ
 function FurniturePanel({ plan, b, room }: { plan: PlanId; b: ReturnType<typeof blocks.get>['H']; room: ReturnType<typeof roomsOf>[number] }) {
   const kit = room.meta.kit ?? {}; const style = furnStyle(kit.style);
   const base = roomPieces(room); const omit = new Set(kit.omit ?? []); const extra = kit.extra ?? [];
-  const placed = useMemo(() => furnish(room, doorClearances(runsOf(plan, b))), [room, plan, b]);
+  const placed = useMemo(() => { const runs = runsOf(plan, b); return furnish(room, doorClearances(runs), windowStrips(runs)); }, [room, plan, b]);
   const missing = extra.length - placed.filter((p) => p.extra).length;
   const set = (patch: Parameters<typeof blocks.setKit>[2]) => blocks.setKit(plan, room.key, patch);
   const toggle = (k: Kind) => set({ omit: omit.has(k) ? [...omit].filter((x) => x !== k) : [...omit, k] });

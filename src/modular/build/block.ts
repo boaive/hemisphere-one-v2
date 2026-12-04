@@ -726,20 +726,41 @@ export function fitBox(room: Room): [number, number, number, number] {
 
 type Rect = [number, number, number, number];
 /** the floor a piece covers (an L-shaped sofa covers two strips, so a rug can sit in its corner) */
+/** a rectangle in the piece's own frame (x across, z front to back, head or back at -d/2), turned and placed on the plan */
+function part(it: Item, a: number, b: number, c: number, e: number): Rect {
+  const t = (it.r * Math.PI) / 180, cs = Math.round(Math.cos(t)), sn = Math.round(Math.sin(t));
+  const pts = [[a, b], [c, b], [a, e], [c, e]].map(([lx, lz]) => [it.x + lx * cs - lz * sn, it.z + lx * sn + lz * cs]);
+  return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
+}
 function footprint(it: Item): Rect[] {
-  const turned = Math.round(it.r / 90) % 2 !== 0; const w = turned ? it.d : it.w, d = turned ? it.w : it.d;
-  const r: Rect = [it.x - w / 2, it.z - d / 2, it.x + w / 2, it.z + d / 2];
-  if (it.k === 'sofaL') return [[r[0], r[1], r[0] + 0.85, r[3]], [r[0], r[3] - 0.85, r[2], r[3]]];
-  return [r];
+  const hw = it.w / 2, hd = it.d / 2;
+  if (it.k === 'sofaL') return [part(it, -hw, -hd, -hw + 0.85, hd), part(it, -hw, hd - 0.85, hw, hd)];
+  return [part(it, -hw, -hd, hw, hd)];
+}
+/** pieces too tall to stand in front of a window; a bed only by its headboard */
+const TALL: Partial<Record<Kind, true>> = { tv: true, wardrobe: true, fridge: true, shelf: true };
+function tallPart(it: Item): Rect | null {
+  if (it.k === 'bed') return part(it, -it.w / 2, -it.d / 2, it.w / 2, -it.d / 2 + 0.3);
+  return TALL[it.k] ? footprint(it)[0] : null;
+}
+/** how much each piece matters when a room is laid out: the bed, the sofa and the TV come before a plant */
+const WEIGHT: Partial<Record<Kind, number>> = { bed: 10, sofa: 9, sofaL: 9, tv: 8, table: 7, counter: 6, shower: 6, wc: 5, wardrobe: 5, fridge: 4, basin: 3, coffee: 2, rug: 2 };
+/** the floor in front of every window, both sides: tall pieces keep off it */
+export function windowStrips(runs: Run[]): Rect[] {
+  const D = 0.45;
+  return runs.flatMap((r) => r.openings.filter((o) => o.kind === 'window').map((o): Rect => (r.horiz ? [o.u0, r.at - D, o.u1, r.at + D] : [r.at - D, o.u0, r.at + D, o.u1])));
 }
 const hits = (a: Rect, b: Rect) => a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a[1] < b[3] - 0.01 && b[1] < a[3] - 0.01;
 /** the floor each door's leaf sweeps: furniture keeps clear of it */
 export function doorClearances(runs: Run[]): Rect[] {
-  return runs.flatMap((r) => r.openings.filter((o) => o.kind === 'door').map((o): Rect => {
+  return runs.flatMap((r) => r.openings.filter((o) => o.kind === 'door').flatMap((o): Rect[] => {
     const w = o.u1 - o.u0, a = r.at, reach = Math.max(leafOf(o.door!, w), WALKWAY);
     // the side it opens into; an entrance that opens outward keeps a walkway clear inside
     const c = r.outer && o.door!.side !== inwardOf(o.key) ? r.at + inwardOf(o.key) * WALKWAY : r.at + o.door!.side * reach;
-    return r.horiz ? [o.u0, Math.min(a, c), o.u1, Math.max(a, c)] : [Math.min(a, c), o.u0, Math.max(a, c), o.u1];
+    // and the other side keeps a walkway too: nothing stands in front of a doorway, whichever way it opens
+    const back = a - Math.sign(c - a) * WALKWAY;
+    const box = (p: number, q: number): Rect => (r.horiz ? [o.u0, Math.min(p, q), o.u1, Math.max(p, q)] : [Math.min(p, q), o.u0, Math.max(p, q), o.u1]);
+    return [box(a, c), box(a, back)];
   }));
 }
 /** the default furniture for a whole plan, clear of the doors */
@@ -753,38 +774,67 @@ export function itemStands(t: PlanId, b: BlockLayout, room: string, id: string) 
   return furnishPlan(t, b).some((it) => it.room === room && it.id === id && it.moved);
 }
 export function furnishPlan(t: PlanId, b: BlockLayout, rooms = roomsOf(t, b)): Item[] {
-  const clear = doorClearances(runsOf(t, b));
-  return rooms.flatMap((r) => furnish(r, clear));
+  const runs = runsOf(t, b); const clear = doorClearances(runs), wins = windowStrips(runs);
+  return rooms.flatMap((r) => furnish(r, clear, wins));
 }
 
 /**
  * what a room holds, placed in its largest rectangle: the head of a bed and the counters against the back wall (z0).
  * A piece that would overlap another, block a door or stand outside the room is left out (a rug may lie under its table).
  */
-export function furnish(room: Room, keepOut: Rect[] = []): Item[] {
-  const box = fitBox(room); const kept: Item[] = [];
+export function furnish(room: Room, keepOut: Rect[] = [], windows: Rect[] = []): Item[] {
+  const box = fitBox(room);
+  // every piece gets an id (its kind and number), the same whichever way round the room is laid out
+  const n: Partial<Record<Kind, number>> = {};
+  const ours = place(room).map((p) => ({ ...p, id: `${p.k}:${(n[p.k] = (n[p.k] ?? -1) + 1)}`, room: room.key }));
+  // like a designer: try the layout as drawn and mirrored each way, and keep the one where the pieces that matter
+  // (the bed, the sofa, the TV) stand where they belong: against a solid wall, clear of doorways and windows
+  let best: { kept: Item[]; score: number } | null = null;
+  for (const [fx, fz] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+    const res = layoutRoom(room, box, ours.map((p) => mirror(p, box, fx, fz)), ours, keepOut, windows);
+    if (!best || res.score > best.score + 1e-6) best = res;
+  }
+  return best!.kept;
+}
+/** a piece mirrored across the room's middle (an L-sofa turned so its corner goes to the mirrored corner) */
+function mirror(p: Item, box: Rect, fx: boolean, fz: boolean): Item {
+  if (!fx && !fz) return p;
+  const x = fx ? box[0] + box[2] - p.x : p.x, z = fz ? box[1] + box[3] - p.z : p.z;
+  if (p.k === 'sofaL') {
+    // its corner (sx, sz) at each turn: 0 (-,+), 90 (-,-), 180 (+,-), 270 (+,+)
+    const C: [number, number][] = [[-1, 1], [-1, -1], [1, -1], [1, 1]];
+    const q = ((Math.round(p.r / 90) % 4) + 4) % 4; const [sx, sz] = C[q]; const want: [number, number] = [fx ? -sx : sx, fz ? -sz : sz];
+    const q2 = C.findIndex((c) => c[0] === want[0] && c[1] === want[1]);
+    return (q2 - q) % 2 ? { ...p, x, z, r: q2 * 90, w: p.d, d: p.w } : { ...p, x, z, r: q2 * 90 };
+  }
+  let r = p.r; if (fx) r = 360 - r; if (fz) r = 180 - r;
+  return { ...p, x, z, r: ((r % 360) + 360) % 360 };
+}
+function layoutRoom(room: Room, box: Rect, ours: Item[], base: Item[], keepOut: Rect[], windows: Rect[]): { kept: Item[]; score: number } {
+  const kept: Item[] = []; let score = 0;
   const fits = (it: Item) => {
     const fp = footprint(it);
     if (fp.some((r) => r[0] < box[0] - 0.01 || r[1] < box[1] - 0.01 || r[2] > box[2] + 0.01 || r[3] > box[3] + 0.01)) return false;
     if (it.k !== 'rug' && fp.some((r) => keepOut.some((k) => hits(r, k)))) return false;
+    const tp = tallPart(it); if (tp && windows.some((k) => hits(tp, k))) return false;
     return !kept.some((o) => !mayShare(o.k, it.k) && footprint(o).some((a) => fp.some((c) => hits(a, c))));
   };
   let bedShift: [number, number] = [0, 0];
   const style = room.meta.kit?.style; const at = room.meta.kit?.at ?? {};
-  // every piece gets an id (its kind and number); pieces the visitor moved stand where they were put, and go first
-  const n: Partial<Record<Kind, number>> = {};
-  const ours = place(room).map((p) => ({ ...p, id: `${p.k}:${(n[p.k] = (n[p.k] ?? -1) + 1)}`, room: room.key }));
-  for (const p of ours) {
-    const m = at[p.id]; if (!m) continue; const it = { ...p, x: m[0], z: m[1], r: m[2], moved: true }; if (!fits(it)) continue;
-    kept.push({ ...it, s: style });
-    if (p.k === 'bed' && m[2] === p.r) bedShift = [m[0] - p.x, m[1] - p.z];   // its side tables go with it
+  // pieces the visitor moved stand where they were put, and go first
+  for (const p of base) {
+    const m = at[p.id!]; if (!m) continue; const it = { ...p, x: m[0], z: m[1], r: m[2], moved: true }; if (!fits(it)) continue;
+    kept.push({ ...it, s: style }); score += WEIGHT[p.k] ?? 1;
   }
+  const bed = ours.find((p) => p.k === 'bed'), bedMoved = bed && at[bed.id!];
+  if (bed && bedMoved && bedMoved[2] === base.find((p) => p.id === bed.id)!.r) bedShift = [bedMoved[0] - bed.x, bedMoved[1] - bed.z];   // its side tables go with it
   for (const p0 of ours) {
     // a moved piece that no longer fits where it was put (the room changed) goes back to our place for it
     if (kept.some((k) => k.id === p0.id)) continue;
     // side tables follow the bed; small pieces that are in the way are left out rather than moved
     const it = p0.k === 'sidetable' ? { ...p0, x: p0.x + bedShift[0], z: p0.z + bedShift[1] } : p0;
-    if (fits(it)) { kept.push({ ...it, s: style }); continue; }
+    const wt = WEIGHT[it.k] ?? 1;
+    if (fits(it)) { kept.push({ ...it, s: style }); score += wt; continue; }
     if (it.extra) {
       // an added piece: the clear spot nearest where it was put, either way round
       let best: Item | null = null; let bd = Infinity;
@@ -792,19 +842,24 @@ export function furnish(room: Room, keepOut: Rect[] = []): Item[] {
         const c = { ...it, x, z, r }; const dd = Math.hypot(x - it.x, z - it.z) + (r ? 0.05 : 0);
         if (dd < bd && fits(c)) { best = c; bd = dd; }
       }
-      if (best) kept.push({ ...best, s: style });
+      if (best) { kept.push({ ...best, s: style }); score += wt * 0.5; }
       continue;
     }
-    if (it.k === 'sidetable' || it.k === 'plant' || it.k === 'chair') continue;
-    // in the way: slide it along the room, nearest first, until it is clear
+    if (it.k === 'sidetable' || it.k === 'plant' || it.k === 'chair' || it.k === 'sofaL') continue;
+    // in the way: slide it, nearest first, until it is clear. A piece against a wall slides along that wall only,
+    // so a TV or a wardrobe never ends up standing in the middle of the room
+    const [a0, b0, a1, b1] = footprint(it)[0]; const near = 0.15;
+    const onX = a0 - box[0] < near || box[2] - a1 < near, onZ = b0 - box[1] < near || box[3] - b1 < near;
+    const alongX = !onX || onZ, alongZ = !onZ || onX;
     let moved: Item | null = null;
     for (const d of [0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 1.25, -1.25, 1.5, -1.5, 2, -2, 2.5, -2.5]) {
-      for (const c of [{ ...it, x: it.x + d }, { ...it, z: it.z + d }]) if (!moved && fits(c)) moved = c;
+      const tries = [...(alongX ? [{ ...it, x: it.x + d }] : []), ...(alongZ ? [{ ...it, z: it.z + d }] : [])];
+      for (const c of tries) if (!moved && fits(c)) moved = c;
       if (moved) break;
     }
-    if (moved) { kept.push({ ...moved, s: style }); if (it.k === 'bed') bedShift = [moved.x - it.x, moved.z - it.z]; }
+    if (moved) { kept.push({ ...moved, s: style }); score += wt * 0.6; if (it.k === 'bed') bedShift = [moved.x - it.x, moved.z - it.z]; }
   }
-  return kept;
+  return { kept, score };
 }
 /** the pieces we give a room of its type and size, before any are left out or added */
 export function roomPieces(room: Room): Kind[] {
@@ -836,15 +891,18 @@ function place(room: Room): Item[] {
       if (w < 2 || d < 2) break;
       const L = kit.sofa ? kit.sofa === 'L' && w >= 3 && d >= 2.6 : w >= 3 && d >= 2.6;
       if (L) {
-        // the L-sofa in the front-left corner, the rug and table in its corner, the TV facing it on the right wall
+        // the L-sofa in a corner, the rug and table in its corner, and the TV on the wall facing the sofa's long seat,
+        // centred on the coffee table, about three metres from where you sit
         const sd = Math.min(2.2, d - 0.5), sz = z1 - 0.1 - sd / 2;
         add('sofaL', x0 + 0.1 + 0.95, sz, 1.9, sd);
         const rx = x0 + 0.1 + 0.85 + 0.15 + 0.65, rz = sz + sd / 2 - 0.85 - 0.15 - 0.5;
         add('rug', rx, rz, 1.3, 1.0); add('coffee', rx, rz, 0.8, 0.45);
-        add('tv', x1 - 0.25, rz, 0.4, 1.4, 0);
+        add('tv', Math.min(rx, x1 - 0.8), z0 + 0.25, 0.4, 1.4, 90);
       } else {
         add('sofa', cx, z0 + 0.48, Math.min(kit.sofa === '2' ? 1.6 : 2.1, w - 0.4), 0.85);
         add('rug', cx, z0 + 1.55, 1.4, 1.0); add('coffee', cx, z0 + 1.55, 0.9, 0.5);
+        // the TV across from the sofa, on the far wall
+        if (d >= 2.8) add('tv', cx, z1 - 0.25, 0.4, 1.4, 90);
       }
       add('plant', x0 + 0.32, z0 + 0.32, 0.45, 0.45);
       break;
