@@ -5,7 +5,7 @@
 import type { KeyboardEvent } from 'react';
 import type { AddOnId, DeckSide, ManualAddOn, Plot } from '../../data/build';
 import { CELL, FRONT, PLINTH, STOREY, cells, doorFaces, doorSpot, layoutAddOns, span, stairRect, type Unit } from '../../build/model';
-import { colourHex, gridOf, roomsOf, segEnds, toPlot, useBlocks, type BlocksState } from '../../build/block';
+import { colourHex, designOf, gridOf, roomsOf, segEnds, toPlot, useBlocks, type BlocksState } from '../../build/block';
 
 interface Props {
   units: readonly Unit[];
@@ -154,8 +154,8 @@ export default function BuildPlan({ units, addOns, deckSide, manual, plot, floor
 
 /** the designed block inside a placed shell (rooms in their colours, partitions), turned like the shell */
 function BlockInside({ u, blocks }: { u: Unit; blocks: BlocksState }) {
-  const b = blocks[u.t];
-  if (!b.use || (!b.walls.length && !Object.keys(b.rooms).length)) return null;
+  const b = designOf(blocks, u.t);
+  if (!b.walls.length && !Object.keys(b.rooms).length) return null;
   const { step } = gridOf(u.t, b);
   const at = toPlot(u.t, u.r, u.x * CELL, u.z * CELL);
   const poly = (pts: [number, number][]) => pts.map((p) => p.join(',')).join(' ');

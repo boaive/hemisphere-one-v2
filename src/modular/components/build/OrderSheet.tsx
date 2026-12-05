@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { describe, floorName, totals } from '../../build/model';
 import { formatPrice, type Estimate } from '../../build/price';
 import { fitout, haul, roadKm } from '../../build/shipping';
-import { useBlocks } from '../../build/block';
+import { designOf, useBlocks } from '../../build/block';
 import type { BuildState } from '../../build/store';
 import { PLACES, shipping } from '../../data/shipping';
 import DesignThumb from './DesignThumb';
@@ -46,7 +46,7 @@ export default function OrderSheet({ state, price, onClose, onRequest }: {
   const fit = useMemo(() => fitout(units, blocks), [units, blocks]);
   const known = place !== '' && (place !== 'other' || km > 0);
   const total = price.total + fit.cost + (known ? road.cost : 0);
-  const used = (['A', 'B'] as const).filter((k) => units.some((u) => u.t === k) && blocks[k].use);
+  const used = (['A', 'B'] as const).filter((k) => units.some((u) => u.t === k) && designOf(blocks, k).walls.length > 0);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
@@ -62,7 +62,7 @@ export default function OrderSheet({ state, price, onClose, onRequest }: {
   ];
   const message = () => [
     `I would like to order and ship this house: ${describe(units)}.`,
-    used.length ? `Interiors: my planner designs inside every ${used.map((k) => `Shell ${k}`).join(' and ')}.` : '',
+    used.length ? `Interiors: ${used.map((k) => `every Shell ${k} with ${blocks[k].inside === 'ready' ? 'the ready-made pod interior' : 'my own design'}`).join('; ')}${blocks.style ? `, furniture in ${blocks.style}` : ''}.` : '',
     '', 'Cost shown (indicative, excl. GST):', ...lines.map(([l, d, a]) => `- ${l} (${d}): ${formatPrice(a)}`), `Total: ${formatPrice(total)}`,
     '', `Ship from: ${shipping.plant.place} (Point A)`, `Ship to: ${dest || '(to be confirmed)'} (Point B)`,
     known ? `${road.trailers} ${road.trailers === 1 ? 'trailer' : 'trailers'}, about ${road.days} ${road.days === 1 ? 'day' : 'days'} on the road.` : '',
@@ -97,7 +97,7 @@ export default function OrderSheet({ state, price, onClose, onRequest }: {
             </dl>
             {used.length > 0 && (
               <div className="osh__designs">
-                {used.map((k) => <figure key={k}><DesignThumb t={k} b={blocks[k]} /><figcaption>Inside every Shell {k}</figcaption></figure>)}
+                {used.map((k) => <figure key={k}><DesignThumb t={k} b={designOf(blocks, k)} /><figcaption>Inside every Shell {k}</figcaption></figure>)}
               </div>
             )}
             <h3>The cost</h3>

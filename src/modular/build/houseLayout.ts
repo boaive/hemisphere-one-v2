@@ -8,7 +8,7 @@
 import { DOOR_AT, type DoorFace } from '../data/system';
 import type { ShellType, Turn } from '../data/build';
 import { CELL, FRONT, cells, faceSide, type Unit, type WallFace } from './model';
-import { SHELL_SIZE, gridOf, isOuter, segKey, type BlockLayout, type BlocksState } from './block';
+import { SHELL_SIZE, designOf, gridOf, isOuter, segKey, type BlockLayout, type BlocksState } from './block';
 
 /** world point (metres from the plot corner) to a shell's own plan, the inverse of toPlot */
 export function toLocal(t: ShellType, turn: number, x0: number, z0: number) {
@@ -42,8 +42,7 @@ function faceDoorSeg(t: ShellType, b: BlockLayout, f: WallFace): string {
 const cellKey = (x: number, z: number, y: number) => `${x},${z},${y}`;
 
 export function shellLayout(u: Unit, units: readonly Unit[], doors: ReadonlyMap<number, DoorFace>, blocks: BlocksState): BlockLayout {
-  const src = blocks[u.t];
-  const base: BlockLayout = src.use ? src : { ...src, walls: [], doors: [], windows: {}, rooms: {}, doorSpec: {}, winStyle: {} };
+  const base: BlockLayout = designOf(blocks, u.t);
   const own = new Set(cells(u).map(([x, z]) => cellKey(x, z, u.y)));
   const taken = new Map<string, number>();
   for (const o of units) for (const [x, z] of cells(o)) taken.set(cellKey(x, z, o.y), o.id);

@@ -15,7 +15,7 @@ import { FloorPatterns, Piece } from './blockArt';
 import { finishURL } from './finishes';
 import { floorURL } from './floors';
 import { downloadPNG, downloadSVG, planSheet, printPDF } from '../../build/planSheet';
-import { BED_SIZES, EXTRAS, FURN_STYLES, KIND_NAME, SOFA_SIZES, TABLE_SIZES, doorClearances, furnish, furnStyle, itemStands, roomPieces, windowStrips, withItemAt, type Kind } from '../../build/block';
+import { BED_SIZES, EXTRAS, FURN_STYLES, POD, KIND_NAME, SOFA_SIZES, TABLE_SIZES, doorClearances, furnish, furnStyle, itemStands, roomPieces, windowStrips, withItemAt, type Kind } from '../../build/block';
 
 // the 3D view (three.js) loads only when it is opened
 let block3dReady = false;
@@ -44,7 +44,8 @@ const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'door', label: 'Doors', hint: 'Click a wall to put a door in it; click a door to choose its type, width, swing and hinge. A door in an outer wall is the entrance. Red means it has no room to open.' },
   { id: 'window', label: 'Windows', hint: 'Click an outer wall to add a window; click a window to choose its size (T1 to T4) and how it opens.' },
 ];
-const PLANS: { id: PlanId; label: string }[] = [{ id: 'H', label: 'House' }, { id: 'A', label: 'Shell A' }, { id: 'B', label: 'Shell B' }];
+// the pods come first (developer, 2026-12-05: "our priority should be the shell A and shell B")
+const PLANS: { id: PlanId; label: string }[] = [{ id: 'A', label: 'Shell A' }, { id: 'B', label: 'Shell B' }, { id: 'H', label: 'House' }];
 const T_OUT = 0.2, T_IN = 0.1;
 const m = (v: number) => `${v.toFixed(2)} m`;
 
@@ -52,7 +53,7 @@ const m = (v: number) => `${v.toFixed(2)} m`;
 interface Hit { id: string; keys: string[]; ends: [number, number, number, number] }
 
 export default function BlockEditor() {
-  const [plan, setPlan] = useState<PlanId>('H');
+  const [plan, setPlan] = useState<PlanId>('A');
   const [stepUI, setStepUI] = useState<Step>('walls');
   const [tool, setTool] = useState<Tool>('select');
   const notice = useBlocks((s) => s.notice);
@@ -421,8 +422,8 @@ export default function BlockEditor() {
               </span>
             )}
             <button onClick={() => blocks.undo()} disabled={!blocks.canUndo()}>Undo</button>
-            <button onClick={() => { if (confirm(plan === 'H' ? 'Go back to the ready one-bedroom layout?' : 'Empty this shell?')) { blocks.reset(plan); setSelRoom(null); setSelWall(null); } }}>Reset</button>
-            <button onClick={() => { blocks.clear(plan); setSelRoom(null); setSelWall(null); }}>Clear</button>
+            <button onClick={() => { if (confirm(plan === 'H' ? 'Go back to the ready one-bedroom layout?' : `Go back to the ready-made Shell ${plan} pod? Your changes to it go.`)) { blocks.reset(plan); setSelRoom(null); setSelWall(null); } }}>{plan === 'H' ? 'Reset' : 'Ready-made pod'}</button>
+            <button onClick={() => { blocks.clear(plan); setSelRoom(null); setSelWall(null); }}>{plan === 'H' ? 'Clear' : 'Start empty'}</button>
             <span className="blk__export">
               <button onClick={() => setSheetOpen((v) => !v)} aria-expanded={sheetOpen}>Download plan</button>
               {sheetOpen && (
@@ -444,7 +445,7 @@ export default function BlockEditor() {
             <div>
               <h3 id="blk-guide-h">Plan your home in four steps</h3>
               <ol>
-                <li><b>Walls:</b> start from our one-bedroom plan, move walls or draw new ones.</li>
+                <li><b>Walls:</b> start from our ready-made Shell A or Shell B pod; move its one inside wall, or draw your own I or L wall.</li>
                 <li><b>Doors &amp; windows:</b> an entrance, a door into every room, windows for light.</li>
                 <li><b>Rooms &amp; finishes:</b> what each room is, its wall finish, colour and floor.</li>
                 <li><b>Furniture:</b> our pieces for each room, in your style and sizes.</li>
@@ -617,6 +618,12 @@ export default function BlockEditor() {
       </div>
 
       <aside className="blk__side" aria-label="Plan, walls and rooms">
+        {plan !== 'H' && stepUI === 'walls' && (
+          <div className="blk__size">
+            <h3 className="blk__h">Shell {plan} pod <small>{plan === 'A' ? '6 × 3 m' : '3 × 3 m'}</small></h3>
+            <p className="blk__note">A pod takes one inside wall: straight (I) or with one corner (L), at least {POD.gap} m from the outer wall beside it. Up to {POD.windows[plan]} windows, one entrance and one inside door.</p>
+          </div>
+        )}
         {plan === 'H' && stepUI === 'walls' && (
           <div className="blk__size">
             <h3 className="blk__h">House size</h3>
@@ -670,7 +677,7 @@ export default function BlockEditor() {
             <h3 className="blk__h">{room.meta.type} <small>{room.area.toFixed(1)} m²</small></h3>
             <p className="blk__label-sm">Room</p>
             <div className="blk__chips">
-              {ROOM_TYPES.map((t) => <button key={t} className={room.meta.type === t ? 'is-on' : ''} onClick={() => blocks.setRoom(plan, room.key, { type: t })}>{t}</button>)}
+              {(plan === 'H' ? ROOM_TYPES : POD.types).map((t) => <button key={t} className={room.meta.type === t ? 'is-on' : ''} onClick={() => blocks.setRoom(plan, room.key, { type: t })}>{t}</button>)}
             </div>
             <p className="blk__label-sm">Wall finish</p>
             <div className="blk__finishes">
@@ -924,8 +931,8 @@ function FurniturePanel({ plan, b, room }: { plan: PlanId; b: ReturnType<typeof 
         <p className="blk__label-sm">Our pieces <small>(click to leave one out)</small></p>
         <div className="blk__chips">{base.map((k) => <button key={k} className={omit.has(k) ? 'is-off' : 'is-on'} aria-pressed={!omit.has(k)} onClick={() => toggle(k)}>{KIND_NAME[k]}</button>)}</div>
       </>)}
-      <p className="blk__label-sm">Add a piece</p>
-      <div className="blk__chips">{EXTRAS.map((e) => <button key={e.k} onClick={() => set({ extra: [...extra, e.k] })}>+ {e.name}</button>)}</div>
+      <p className="blk__label-sm">Add a piece {plan !== 'H' && <small>(a pod room takes up to {POD.extras})</small>}</p>
+      <div className="blk__chips">{EXTRAS.map((e) => <button key={e.k} disabled={plan !== 'H' && extra.length >= POD.extras} onClick={() => set({ extra: [...extra, e.k] })}>+ {e.name}</button>)}</div>
       {extra.length > 0 && (
         <div className="blk__chips">{extra.map((k, i) => <button key={i} className="is-on" onClick={() => set({ extra: extra.filter((_, j) => j !== i) })} aria-label={`Remove ${KIND_NAME[k]}`}>{KIND_NAME[k]} ×</button>)}</div>
       )}

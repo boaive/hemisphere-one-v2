@@ -124,9 +124,10 @@ export interface BlockLayout {
   winStyle?: Record<string, WinStyle>;            // by window segment (default casement)
   rooms: Record<string, RoomMeta>;    // by room key (its first cell)
   use: boolean;                       // shells: use this block for every shell of its type in the house
+  inside?: 'ready' | 'mine';          // shells, in the assembler: our ready-made pod inside every shell, or the visitor's own design
 }
 /** notice: why the last change was refused (not saved) */
-export interface BlocksState { H: BlockLayout; A: BlockLayout; B: BlockLayout; rev: number; notice: string }
+export interface BlocksState { H: BlockLayout; A: BlockLayout; B: BlockLayout; rev: number; notice: string; style?: string }
 type Dims = Pick<BlockLayout, 'step' | 'L' | 'D'>;
 
 /** a by-segment record with its keys moved (a key mapped to null is dropped) */
@@ -328,7 +329,101 @@ function houseDefault(): BlockLayout {
 /** the plan the planner used to start from (9 x 6 m): a save still holding it untouched moves up to the new one */
 const OLD_DEFAULT = { walls: 'v,10,0|v,10,1|v,10,2|v,10,3|v,10,4|v,10,5|v,10,6|v,10,7|v,10,8|v,10,9|v,10,10|v,10,11|h,0,5|h,1,5|h,2,5|h,3,5|h,4,5|h,5,5|h,6,5|h,7,5|h,8,5|h,9,5|h,10,5|h,11,5|h,12,5|h,13,5|h,14,5|h,15,5|h,16,5|h,17,5|v,14,0|v,14,1|v,14,2|v,14,3|v,14,4', L: 9, D: 6 };
 const isOldDefault = (h: Partial<BlockLayout>) => h.L === OLD_DEFAULT.L && h.D === OLD_DEFAULT.D && (h.walls ?? []).join('|') === OLD_DEFAULT.walls;
-const EMPTY: BlocksState = { H: houseDefault(), A: fresh(), B: fresh(), rev: 0, notice: '' };
+// ---------------------------------------------------------------- the pods: Shell A and Shell B
+/**
+ * A shell is a pod (developer, 2026-12-05, after a D5 pod sheet): one inside wall at most, straight (I) or with one
+ * corner (L), never closer than POD.gap to the wall beside it; a few windows, one inside door, one entrance, and a few
+ * pieces of furniture. Each opens on a ready-made interior the visitor can keep, change, or clear for their own.
+ */
+export const POD = {
+  gap: 1.5,                              // an inside wall keeps this far from the outer wall it runs alongside
+  windows: { A: 3, B: 2 } as Record<ShellType, number>,
+  innerDoors: 1, entrances: 1,
+  extras: 2,                             // pieces added to a room, beyond the ones it comes with
+  types: ['Bedroom', 'Living', 'Bathroom', 'Kitchen', 'Store'] as RoomType[],
+};
+export function podDefault(k: ShellType, use = true): BlockLayout {
+  const step = 0.5; const g = (m: number) => Math.round(m / step);
+  const hs = (x: number, z: number) => segKey('h', g(x), g(z)), vs = (x: number, z: number) => segKey('v', g(x), g(z));
+  const V = (x: number, z0: number, z1: number) => { const o: string[] = []; for (let j = g(z0); j < g(z1); j++) o.push(segKey('v', g(x), j)); return o; };
+  const H = (z: number, x0: number, x1: number) => { const o: string[] = []; for (let i = g(x0); i < g(x1); i++) o.push(segKey('h', i, g(z))); return o; };
+  if (k === 'A') {
+    // 6 x 3 m, like a sleeping pod: the bathroom across one end (an I wall), the bedroom with a wide front window
+    const bath = vs(1.5, 0.5), entrance = hs(5, 3);
+    return {
+      step, use, inside: 'ready',
+      walls: V(1.5, 0, 3), doors: [bath, entrance],
+      doorSpec: { [bath]: { type: 'pocket', width: 0.75 }, [entrance]: { side: -1 } },
+      windows: { [hs(3, 3)]: 'T4', [hs(0.5, 0)]: 'T1' },
+      winStyle: { [hs(3, 3)]: 'sliding' },
+      rooms: {
+        '0,0': { type: 'Bathroom', colour: 'white', floor: 'marble', finish: 'stone' },
+        [`${g(1.5)},0`]: { type: 'Bedroom', colour: 'sand', floor: 'wood', finish: 'panel', kit: { bed: 'queen', style: 'walnut' } },
+      },
+    };
+  }
+  // 3 x 3 m: a shower room in the back corner (an L wall), a day room with a single bed round it
+  const bath = hs(0.5, 1.5), entrance = hs(0.5, 3);
+  return {
+    step, use, inside: 'ready',
+    walls: [...H(1.5, 0, 1.5), ...V(1.5, 0, 1.5)], doors: [bath, entrance],
+    doorSpec: { [bath]: { type: 'pocket', width: 0.75 }, [entrance]: { side: -1 } },
+    windows: { [vs(3, 1)]: 'T3', [hs(0.5, 0)]: 'T1' },
+    winStyle: { [vs(3, 1)]: 'sliding' },
+    rooms: {
+      '0,0': { type: 'Bathroom', colour: 'white', floor: 'tile', finish: 'paint' },
+      [`${g(1.5)},0`]: { type: 'Bedroom', colour: 'chalk', floor: 'wood', finish: 'panel', kit: { bed: 'single', style: 'oak' } },
+    },
+  };
+}
+/** a pod's inside walls as straight pieces: [horizontal?, line, from, to] in grid steps */
+function straights(b: BlockLayout): [boolean, number, number, number][] {
+  const out: [boolean, number, number, number][] = [];
+  for (const d of ['h', 'v'] as const) {
+    const byLine = new Map<number, number[]>();
+    for (const k of b.walls) { const [dd, a, c] = k.split(','); if (dd !== d) continue; const line = d === 'h' ? +c : +a, u = d === 'h' ? +a : +c; byLine.set(line, [...(byLine.get(line) ?? []), u]); }
+    for (const [line, us] of byLine) {
+      us.sort((p, q) => p - q); let lo = us[0], prev = us[0];
+      for (const u of [...us.slice(1), Infinity]) { if (u !== prev + 1) { out.push([d === 'h', line, lo, prev + 1]); lo = u; } prev = u; }
+    }
+  }
+  return out;
+}
+/** what is wrong with a pod's walls: more than one I or L wall, or a wall too close to the outer wall beside it */
+export function podIssues(t: PlanId, b: BlockLayout): string[] {
+  if (t === 'H') return [];
+  const out: string[] = []; const { L, D } = SHELL_SIZE[t]; const s = b.step; const gap = POD.gap - 1e-6;
+  const parts = straights(b);
+  for (const [h, line] of parts) { const m = line * s, end = h ? D : L; if (m < gap || end - m < gap) out.push('near'); }
+  if (parts.length > 2) out.push('shape');
+  else if (parts.length === 2) {
+    const [a, c] = parts;
+    if (a[0] === c[0]) out.push('shape');
+    else {
+      // an L: the two pieces meet at an end of each
+      const [hz, vt] = a[0] ? [a, c] : [c, a];   // hz: [true, z, x0, x1]; vt: [false, x, z0, z1]
+      const meets = (hz[2] === vt[1] || hz[3] === vt[1]) && (vt[2] === hz[1] || vt[3] === hz[1]);
+      if (!meets) out.push('shape');
+    }
+  }
+  return out;
+}
+const POD_SHAPE = 'A pod takes one inside wall: straight (I) or with one corner (L).';
+const POD_NEAR = `An inside wall stays at least ${POD.gap} m from the outer wall beside it, or the space between is too narrow to use.`;
+/** the design that goes inside every shell of a type in the assembled house (empty when the visitor turned it off) */
+export function designOf(s: BlocksState, k: ShellType): BlockLayout {
+  const own = s[k];
+  let b: BlockLayout = !own.use ? { ...own, walls: [], doors: [], windows: {}, rooms: {}, doorSpec: {}, winStyle: {} }
+    : (own.inside ?? 'mine') === 'ready' ? podDefault(k) : own;
+  if (s.style && own.use) {
+    // one furniture style through the whole house
+    const rooms = { ...b.rooms }; for (const r of roomsOf(k, b)) rooms[r.key] = { ...r.meta, kit: { ...r.meta.kit, style: s.style } };
+    b = { ...b, rooms };
+  }
+  return b;
+}
+const isBare = (b: Partial<BlockLayout>) => !(b.walls ?? []).length && !(b.doors ?? []).length && !Object.keys(b.windows ?? {}).length && !Object.keys(b.rooms ?? {}).length;
+const EMPTY: BlocksState = { H: houseDefault(), A: podDefault('A'), B: podDefault('B'), rev: 0, notice: '' };
 
 // ---------------------------------------------------------------- what makes a usable room
 /** a room must hold at least a 1.2 m square clear and 1.8 m² of floor (a small bathroom), or nothing fits inside */
@@ -490,13 +585,15 @@ function load() {
   loaded = true;
   try {
     const j = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (j && j.A && j.B) state = { H: j.H && !isOldDefault(j.H) ? { ...fresh(HOUSE_STEP), ...j.H } : houseDefault(), A: { ...fresh(), ...j.A }, B: { ...fresh(), ...j.B }, rev: 0, notice: '' };
+    // a shell saved empty (before the pods had a ready interior) opens on its pod
+    const shell = (k: ShellType) => (isBare(j[k]) ? podDefault(k, j[k].use ?? true) : { ...fresh(), ...j[k] });
+    if (j && j.A && j.B) state = { H: j.H && !isOldDefault(j.H) ? { ...fresh(HOUSE_STEP), ...j.H } : houseDefault(), A: shell('A'), B: shell('B'), rev: 0, notice: '', style: j.style };
   } catch { /* a broken save starts afresh */ }
 }
 function set(next: BlocksState, undoable = true) {
   if (undoable) { past.push(state); if (past.length > 80) past.shift(); }
   state = { ...next, rev: state.rev + 1 };
-  try { localStorage.setItem(KEY, JSON.stringify({ H: state.H, A: state.A, B: state.B })); } catch { /* private mode */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ H: state.H, A: state.A, B: state.B, style: state.style })); } catch { /* private mode */ }
   listeners.forEach((l) => l());
 }
 const edit = (t: PlanId, f: (b: BlockLayout) => BlockLayout, undoable = true) => set({ ...state, [t]: f(state[t]), notice: '' }, undoable);
@@ -509,7 +606,10 @@ function refuse(why: string) {
 }
 function editWalls(t: PlanId, f: (b: BlockLayout) => BlockLayout, undoable = true) {
   const b = state[t]; const next = carry(t, b, f(b));
-  const why = crampedRooms(t, next).length > crampedRooms(t, b).length ? REFUSED
+  const pn = podIssues(t, next), pb = podIssues(t, b);
+  const why = pn.filter((x) => x === 'shape').length > pb.filter((x) => x === 'shape').length ? POD_SHAPE
+    : pn.filter((x) => x === 'near').length > pb.filter((x) => x === 'near').length ? POD_NEAR
+    : crampedRooms(t, next).length > crampedRooms(t, b).length ? REFUSED
     : blockedDoors(t, next).length > blockedDoors(t, b).length ? IN_THE_WAY
     : openingClashes(t, next).length > openingClashes(t, b).length ? CLASH : '';
   if (why) { refuse(why); return false; }
@@ -541,6 +641,10 @@ export const blocks = {
     load(); const b = state[t]; if (!b.walls.includes(key) && !isOuter(key, t, b)) return;
     const windows = { ...b.windows }; delete windows[key];   // an entrance door takes the place of a window
     const next = { ...b, doors: toggle(b.doors, key), windows };
+    if (next.doors.length > b.doors.length && t !== 'H') {
+      const outer = isOuter(key, t, b); const n = b.doors.filter((d) => isOuter(d, t, b) === outer).length;
+      if (n >= (outer ? POD.entrances : POD.innerDoors)) { refuse(outer ? 'A pod has one entrance door. Take the other out first.' : 'A pod has one inside door. Take the other out first.'); return; }
+    }
     if (next.doors.length > b.doors.length) {
       if (blockedDoors(t, next).length > blockedDoors(t, b).length) { refuse('There isn’t room for a door to open there: a wall is in its way.'); return; }
       if (openingClashes(t, next).length > openingClashes(t, b).length) { refuse('A door there would run into a wall junction or another opening. Try a little further along.'); return; }
@@ -566,6 +670,7 @@ export const blocks = {
     load(); const b = state[t]; if (!isOuter(key, t, b) || b.doors.includes(key)) return false;
     const windows = { ...b.windows }; if (win) windows[key] = win; else delete windows[key];
     const next = { ...b, windows };
+    if (win && !b.windows[key] && t !== 'H' && Object.keys(b.windows).length >= POD.windows[t]) { refuse(`A Shell ${t} takes up to ${POD.windows[t]} windows.`); return false; }
     if (win) {
       const fits = runsOf(t, next).some((r) => r.openings.some((o) => o.key === key && o.u1 - o.u0 >= WIN_W[win] - 1e-6));
       if (!fits) { refuse(`A ${win} window (${WIN_W[win]} m) does not fit in that wall.`); return false; }
@@ -580,6 +685,7 @@ export const blocks = {
   cycleWindow(t: PlanId, key: string) {
     load(); const b = state[t]; if (!isOuter(key, t, b) || b.doors.includes(key)) return;
     const cur = b.windows[key]; const was = openingClashes(t, b).length;
+    if (!cur && t !== 'H' && Object.keys(b.windows).length >= POD.windows[t]) { refuse(`A Shell ${t} takes up to ${POD.windows[t]} windows.`); return; }
     // the next size up that fits beside the walls and openings around it; past the largest, none
     for (const w of [...WINDOWS.slice(cur ? WINDOWS.indexOf(cur) + 1 : 0), undefined]) {
       const windows = { ...b.windows }; if (w) windows[key] = w; else delete windows[key];
@@ -654,6 +760,7 @@ export const blocks = {
   resetItems(t: PlanId, room: string) { load(); const m = state[t].rooms[room]; if (!m?.kit?.at) return; edit(t, (x) => ({ ...x, rooms: { ...x.rooms, [room]: { ...m, kit: { ...m.kit, at: {} } } } })); },
   setKit(t: PlanId, key: string, patch: Partial<RoomKit>) {
     load(); const room = roomsOf(t, state[t]).find((r) => r.key === key); if (!room) return;
+    if (t !== 'H' && patch.extra && patch.extra.length > POD.extras && patch.extra.length > (room.meta.kit?.extra ?? []).length) { refuse(`A pod room takes up to ${POD.extras} added pieces.`); return; }
     edit(t, (x) => ({ ...x, rooms: { ...x.rooms, [key]: { ...room.meta, kit: { ...room.meta.kit, ...patch } } } }));
   },
   setRoom(t: PlanId, key: string, patch: Partial<RoomMeta>) {
@@ -670,9 +777,14 @@ export const blocks = {
     edit(t, (x) => { const fine = gcd(q(x.step), q(snap)) / 4; return { ...(fine < x.step - 1e-9 ? regrid(t, x, fine) : x), snap }; });
   },
   setUse(t: PlanId, use: boolean) { load(); edit(t, (x) => ({ ...x, use }), false); },
-  clear(t: PlanId) { load(); edit(t, (x) => ({ ...fresh(x.step), L: x.L, D: x.D, use: x.use })); },
-  /** back to the ready layout: the one-bedroom house, or an empty shell */
-  reset(t: PlanId) { load(); edit(t, (x) => (t === 'H' ? houseDefault() : { ...fresh(), use: x.use })); },
+  /** the assembler: what goes inside every shell of a type (our ready pod, the visitor's own design, or nothing) */
+  setInside(t: ShellType, pick: 'ready' | 'mine' | 'none') { load(); edit(t, (x) => (pick === 'none' ? { ...x, use: false } : { ...x, use: true, inside: pick }), false); },
+  /** one furniture style through the assembled house (undefined: each room keeps its own) */
+  setStyle(style?: string) { load(); set({ ...state, style, notice: '' }, false); },
+  /** an empty plan to design your own (a shell's design is then the one used inside it) */
+  clear(t: PlanId) { load(); edit(t, (x) => ({ ...fresh(x.step), L: x.L, D: x.D, use: x.use, ...(t === 'H' ? {} : { inside: 'mine' as const }) })); },
+  /** back to the ready layout: the one-bedroom house, or the shell's ready-made pod */
+  reset(t: PlanId) { load(); edit(t, (x) => (t === 'H' ? houseDefault() : podDefault(t, x.use))); },
   /** forget the last refusal */
   /** show a message in the notice line */
   notify(msg: string) { refuse(msg); },
@@ -714,12 +826,13 @@ export function fitBox(room: Room): [number, number, number, number] {
   const has = new Set(room.cells.map(([x, z]) => `${x},${z}`));
   const xs = room.cells.map((c) => c[0]), zs = room.cells.map((c) => c[1]);
   const [ax, bx, az, bz] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-  let best: [number, number, number, number] = room.box; let bestA = 0;
+  let best: [number, number, number, number] = room.box; let bestA = 0, bestD = 0;
   for (let x0 = ax; x0 <= bx; x0++) for (let x1 = x0; x1 <= bx; x1++) for (let z0 = az; z0 <= bz; z0++) for (let z1 = z0; z1 <= bz; z1++) {
-    const a = (x1 - x0 + 1) * (z1 - z0 + 1); if (a <= bestA) continue;
+    // the largest; between two as large (an L-shaped room), the deeper one, where a bed or a sofa stands against a wall
+    const a = (x1 - x0 + 1) * (z1 - z0 + 1); if (a < bestA || (a === bestA && z1 - z0 + 1 <= bestD)) continue;
     let full = true;
     for (let x = x0; x <= x1 && full; x++) for (let z = z0; z <= z1 && full; z++) if (!has.has(`${x},${z}`)) full = false;
-    if (full) { bestA = a; best = [x0 * step, z0 * step, (x1 + 1) * step, (z1 + 1) * step]; }
+    if (full) { bestA = a; bestD = z1 - z0 + 1; best = [x0 * step, z0 * step, (x1 + 1) * step, (z1 + 1) * step]; }
   }
   return best;
 }
@@ -877,6 +990,12 @@ function place(room: Room): Item[] {
   const kit = room.meta.kit ?? {};
   switch (room.meta.type) {
     case 'Bedroom': {
+      if (d < 2.1 && w >= 2.1 && d >= 1.2) {
+        // a shallow room (a pod's day room): the bed along the long wall, its head at the end wall
+        const bw = BED_SIZES.find((x) => x.id === kit.bed)?.w ?? 0.9; const b = Math.min(bw, d - 0.3);
+        add('bed', x1 - 1.0, z1 - b / 2 - 0.05, b, 2.0, 90);
+        break;
+      }
       if (w < 1.4 || d < 2.1) break;
       const want = BED_SIZES.find((x) => x.id === kit.bed)?.w;
       const bw = want && want <= w - 0.3 ? want : w >= 2.6 ? 1.6 : 0.95, bx = w >= 3.6 ? x0 + 0.75 + bw / 2 + 0.55 : cx;

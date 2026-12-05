@@ -20,7 +20,7 @@ import {
   type UnitSpec,
 } from '../../data/build';
 import { CELL, check, describe, floorName, totals, type Piece } from '../../build/model';
-import { blocks as planner, useBlocks } from '../../build/block';
+import { FURN_STYLES, blocks as planner, designOf, useBlocks } from '../../build/block';
 import type { ShellType } from '../../data/build';
 import DesignThumb from './DesignThumb';
 import Safe from './Safe';
@@ -871,13 +871,16 @@ export default function Configurator() {
             <ul className="dsg">
               {(['A', 'B'] as ShellType[]).map((k) => (
                 <li key={k} className="dsg__card">
-                  <DesignThumb t={k} b={designs[k]} />
+                  <DesignThumb t={k} b={designOf(designs, k)} />
                   <div className="dsg__body">
                     <p className="dsg__name">Shell {k} <small>{k === 'A' ? '6 × 3 m' : '3 × 3 m'}</small></p>
-                    <label className="dsg__use">
-                      <input type="checkbox" checked={designs[k].use} onChange={(e) => planner.setUse(k, e.target.checked)} />
-                      Inside every Shell {k}
-                    </label>
+                    <div className="dsg__inside" role="radiogroup" aria-label={`Inside every Shell ${k}`}>
+                      <span>Inside</span>
+                      {([['ready', 'Ready-made'], ['mine', 'My design'], ['none', 'Empty']] as const).map(([id, name]) => {
+                        const on = id === 'none' ? !designs[k].use : designs[k].use && (designs[k].inside ?? 'mine') === id;
+                        return <button key={id} type="button" role="radio" aria-checked={on} className={on ? 'is-on' : ''} onClick={() => planner.setInside(k, id)}>{name}</button>;
+                      })}
+                    </div>
                     <div className="dsg__add" role="group" aria-label={`Add a Shell ${k} to`}>
                       <span>Add to</span>
                       {Array.from({ length: Math.min(t.floors + (units.length ? 1 : 0), MAX_FLOORS) || 1 }, (_, y) => (
@@ -896,7 +899,17 @@ export default function Configurator() {
                 </div>
               </li>
             </ul>
-            <p className="cfg__note">Edit the designs in the planner above; every shell of that type here takes the change. Upper floors stand on the shells below.</p>
+            <div className="dsg__style" role="radiogroup" aria-label="Furniture style through the house">
+              <span className="t-label">Interior style</span>
+              <button type="button" role="radio" aria-checked={!designs.style} className={!designs.style ? 'is-on' : ''} onClick={() => planner.setStyle(undefined)}>As designed</button>
+              {FURN_STYLES.map((f) => (
+                <button key={f.id} type="button" role="radio" aria-checked={designs.style === f.id} className={designs.style === f.id ? 'is-on' : ''} onClick={() => planner.setStyle(f.id)}>
+                  <i style={{ background: `linear-gradient(135deg, ${f.wood} 50%, ${f.fabric} 50%)` }} aria-hidden="true" />{f.name}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="dsg__walk" onClick={() => setWalking(true)} disabled={!units.length}>{units.length ? 'Walk through the house' : 'Place a shell to walk through'}</button>
+            <p className="cfg__note">“My design” uses your plan from the planner above; every shell of that type takes the change. Upper floors stand on the shells below. Colours outside are under Finish; a deck is under Add-ons.</p>
           </>,
         )}
 

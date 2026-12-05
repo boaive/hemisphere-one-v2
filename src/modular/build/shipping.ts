@@ -1,7 +1,7 @@
 /** The order's sums beyond the estimate: the interiors from the planner's designs, and the road from the plant to the site. */
 import { shipping } from '../data/shipping';
 import type { Unit } from './model';
-import { gridOf, isOuter, type BlocksState } from './block';
+import { designOf, gridOf, isOuter, type BlocksState } from './block';
 
 /** straight-line kilometres between two places */
 export function crowKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
@@ -25,7 +25,7 @@ export interface Fitout { partitions: number; doors: number; cost: number; shell
 export function fitout(units: readonly Unit[], blocks: BlocksState): Fitout {
   let partitions = 0, doors = 0, shells = 0;
   for (const u of units) {
-    const b = blocks[u.t]; if (!b.use || !b.walls.length) continue;
+    const b = designOf(blocks, u.t); if (!b.walls.length) continue;
     shells++; partitions += b.walls.length * gridOf(u.t, b).step;
     doors += b.doors.filter((k) => !isOuter(k, u.t, b)).length;
   }

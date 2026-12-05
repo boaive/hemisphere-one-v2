@@ -24,7 +24,7 @@ export function BlockSection() {
             Plan your home, wall by wall.
           </h2>
           <p className="t-lead" data-reveal style={v(1)}>
-            Start from a ready one-bedroom plan or a single shell. Move the walls, change the size, add doors and windows, and choose each room’s wall finish and floor, in 2D or 3D.
+            Start from our ready-made Shell A or Shell B pod, or a whole house plan. Move the inside wall, add doors and windows, and choose each room’s wall finish, floor and furniture, in 2D or 3D.
           </p>
         </header>
         <Suspense fallback={<div style={{ minHeight: '60vh' }} />}>
