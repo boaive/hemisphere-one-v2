@@ -621,7 +621,7 @@ export default function BlockEditor() {
         {plan !== 'H' && stepUI === 'walls' && (
           <div className="blk__size">
             <h3 className="blk__h">Shell {plan} pod <small>{plan === 'A' ? '6 × 3 m' : '3 × 3 m'}</small></h3>
-            <p className="blk__note">A pod takes one inside wall: straight (I) or with one corner (L), at least {POD.gap} m from the outer wall beside it. Up to {POD.windows[plan]} windows, one entrance and one inside door.</p>
+            <p className="blk__note">{POD.walls[plan] === 1 ? 'One inside wall' : `Up to ${POD.walls[plan]} inside walls`}, each straight (I) or with one corner (L or T), kept at least {POD.gap} m apart and from the outer walls. Up to {POD.windows[plan]} windows, one entrance and {POD.innerDoors[plan] === 1 ? 'one inside door' : `${POD.innerDoors[plan]} inside doors`}.</p>
           </div>
         )}
         {plan === 'H' && stepUI === 'walls' && (

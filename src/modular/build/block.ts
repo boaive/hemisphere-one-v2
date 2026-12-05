@@ -338,7 +338,8 @@ const isOldDefault = (h: Partial<BlockLayout>) => h.L === OLD_DEFAULT.L && h.D =
 export const POD = {
   gap: 1.5,                              // an inside wall keeps this far from the outer wall it runs alongside
   windows: { A: 3, B: 2 } as Record<ShellType, number>,
-  innerDoors: 1, entrances: 1,
+  walls: { A: 2, B: 1 } as Record<ShellType, number>,   // a 6 m pod can be split in three, a 3 m pod in two
+  innerDoors: { A: 2, B: 1 } as Record<ShellType, number>, entrances: 1,
   extras: 2,                             // pieces added to a room, beyond the ones it comes with
   types: ['Bedroom', 'Living', 'Bathroom', 'Kitchen', 'Store'] as RoomType[],
 };
@@ -389,27 +390,45 @@ function straights(b: BlockLayout): [boolean, number, number, number][] {
   }
   return out;
 }
-/** what is wrong with a pod's walls: more than one I or L wall, or a wall too close to the outer wall beside it */
+/**
+ * what is wrong with a pod's walls: more walls than the pod takes (each wall straight, or two pieces meeting as an L or T),
+ * a wall closer than POD.gap to the outer wall beside it, or two walls side by side closer than POD.gap
+ */
 export function podIssues(t: PlanId, b: BlockLayout): string[] {
   if (t === 'H') return [];
   const out: string[] = []; const { L, D } = SHELL_SIZE[t]; const s = b.step; const gap = POD.gap - 1e-6;
   const parts = straights(b);
   for (const [h, line] of parts) { const m = line * s, end = h ? D : L; if (m < gap || end - m < gap) out.push('near'); }
-  if (parts.length > 2) out.push('shape');
-  else if (parts.length === 2) {
-    const [a, c] = parts;
-    if (a[0] === c[0]) out.push('shape');
-    else {
-      // an L: the two pieces meet at an end of each
-      const [hz, vt] = a[0] ? [a, c] : [c, a];   // hz: [true, z, x0, x1]; vt: [false, x, z0, z1]
-      const meets = (hz[2] === vt[1] || hz[3] === vt[1]) && (vt[2] === hz[1] || vt[3] === hz[1]);
-      if (!meets) out.push('shape');
+  // walls side by side: parallel pieces whose spans overlap keep a usable room between them
+  for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+    const [a, c] = [parts[i], parts[j]];
+    if (a[0] === c[0] && a[1] !== c[1] && Math.min(a[3], c[3]) - Math.max(a[2], c[2]) > 0 && Math.abs(a[1] - c[1]) * s < gap) out.push('near');
+  }
+  // walls: pieces that touch belong to one wall
+  const touch = (a: (typeof parts)[number], c: (typeof parts)[number]) => {
+    if (a[0] === c[0]) return false;
+    const [hz, vt] = a[0] ? [a, c] : [c, a];
+    return vt[1] >= hz[2] && vt[1] <= hz[3] && hz[1] >= vt[2] && hz[1] <= vt[3];
+  };
+  const seen = new Set<number>(); let walls = 0;
+  for (let i = 0; i < parts.length; i++) {
+    if (seen.has(i)) continue; walls++;
+    const group = [i]; seen.add(i);
+    for (let q = 0; q < group.length; q++) for (let j = 0; j < parts.length; j++) if (!seen.has(j) && touch(parts[group[q]], parts[j])) { seen.add(j); group.push(j); }
+    if (group.length > 2) out.push('shape');
+    else if (group.length === 2) {
+      // an L or a T: one piece ends on the other (not a cross)
+      const [hz, vt] = parts[group[0]][0] ? [parts[group[0]], parts[group[1]]] : [parts[group[1]], parts[group[0]]];
+      if (!(hz[2] === vt[1] || hz[3] === vt[1] || vt[2] === hz[1] || vt[3] === hz[1])) out.push('shape');
     }
   }
+  if (walls > POD.walls[t]) out.push('shape');
   return out;
 }
-const POD_SHAPE = 'A pod takes one inside wall: straight (I) or with one corner (L).';
-const POD_NEAR = `An inside wall stays at least ${POD.gap} m from the outer wall beside it, or the space between is too narrow to use.`;
+const podShape = (t: ShellType) => POD.walls[t] === 1
+  ? `A Shell ${t} takes one inside wall: straight (I), or with one corner (L or T).`
+  : `A Shell ${t} takes up to ${POD.walls[t]} inside walls, each straight (I) or with one corner (L or T).`;
+const POD_NEAR = `Walls stay at least ${POD.gap} m apart, from each other and from the outer walls, so every room is wide enough to use.`;
 /** the design that goes inside every shell of a type in the assembled house (empty when the visitor turned it off) */
 export function designOf(s: BlocksState, k: ShellType): BlockLayout {
   const own = s[k];
@@ -607,7 +626,7 @@ function refuse(why: string) {
 function editWalls(t: PlanId, f: (b: BlockLayout) => BlockLayout, undoable = true) {
   const b = state[t]; const next = carry(t, b, f(b));
   const pn = podIssues(t, next), pb = podIssues(t, b);
-  const why = pn.filter((x) => x === 'shape').length > pb.filter((x) => x === 'shape').length ? POD_SHAPE
+  const why = pn.filter((x) => x === 'shape').length > pb.filter((x) => x === 'shape').length ? podShape(t as ShellType)
     : pn.filter((x) => x === 'near').length > pb.filter((x) => x === 'near').length ? POD_NEAR
     : crampedRooms(t, next).length > crampedRooms(t, b).length ? REFUSED
     : blockedDoors(t, next).length > blockedDoors(t, b).length ? IN_THE_WAY
@@ -643,7 +662,7 @@ export const blocks = {
     const next = { ...b, doors: toggle(b.doors, key), windows };
     if (next.doors.length > b.doors.length && t !== 'H') {
       const outer = isOuter(key, t, b); const n = b.doors.filter((d) => isOuter(d, t, b) === outer).length;
-      if (n >= (outer ? POD.entrances : POD.innerDoors)) { refuse(outer ? 'A pod has one entrance door. Take the other out first.' : 'A pod has one inside door. Take the other out first.'); return; }
+      if (n >= (outer ? POD.entrances : POD.innerDoors[t])) { refuse(outer ? 'A pod has one entrance door. Take the other out first.' : `A Shell ${t} takes ${POD.innerDoors[t] === 1 ? 'one inside door' : `up to ${POD.innerDoors[t]} inside doors`}. Take one out first.`); return; }
     }
     if (next.doors.length > b.doors.length) {
       if (blockedDoors(t, next).length > blockedDoors(t, b).length) { refuse('There isn’t room for a door to open there: a wall is in its way.'); return; }
