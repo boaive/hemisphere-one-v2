@@ -119,7 +119,7 @@ export default function BlockEditor() {
     return itemStands(plan, withItemAt(b, dragAt.room, meta, dragAt.id, dragAt.x, dragAt.z, dragAt.r), dragAt.room, dragAt.id);
   }, [dragAt, b, plan, rooms]);
   const itemOf = (room: string, id: string) => items.find((it) => it.room === room && it.id === id);
-  const turnItem = () => { if (!selItem) return; const it = itemOf(selItem.room, selItem.id); if (it) blocks.placeItem(plan, selItem.room, selItem.id, it.x, it.z, it.r + 90); };
+  const turnItem = () => { if (selItem) blocks.turnItem(plan, selItem.room, selItem.id); };
   useEffect(() => { setSelItem(null); setDragAt(null); itemDrag.current = null; }, [plan, stepUI]);
   useEffect(() => {
     const SNAP = 0.05;

@@ -59,7 +59,7 @@ function floorCell(step: number, cx: number, cz: number) {
   }
   return g;
 }
-function FloorCell({ step, cx, cz, floor, L, D }: { step: number; cx: number; cz: number; floor: string; L: number; D: number }) {
+export function FloorCell({ step, cx, cz, floor, L, D }: { step: number; cx: number; cz: number; floor: string; L: number; D: number }) {
   return (
     <mesh position={[(cx + 0.5) * step - L / 2, 0.005, (cz + 0.5) * step - D / 2]} rotation-x={-Math.PI / 2} receiveShadow geometry={floorCell(step, cx, cz)}>
       <meshStandardMaterial map={floorTexture(floor)} roughness={0.75} />
@@ -68,7 +68,7 @@ function FloorCell({ step, cx, cz, floor, L, D }: { step: number; cx: number; cz
 }
 
 /** furniture as simple solids, after the plan's pieces */
-function Furniture({ it, L, D }: { it: Item; L: number; D: number }) {
+export function Furniture({ it, L, D }: { it: Item; L: number; D: number }) {
   const { w, d } = it; const B = (p: [number, number, number], s: [number, number, number], c: string, rough = 0.7) => (
     <mesh position={p} castShadow receiveShadow><boxGeometry args={s} /><meshStandardMaterial color={c} roughness={rough} /></mesh>
   );
@@ -238,7 +238,7 @@ export function walkStartOf(t: PlanId, b: BlockLayout, ox = 0, oz = 0): WalkStar
   return big ? { x: big.centre[0] - L / 2 + ox, z: big.centre[1] - D / 2 + oz, yaw: 0 } : { x: ox, z: oz, yaw: 0 };
 }
 
-function WallMesh({ w }: { w: Piece }) {
+export function WallMesh({ w }: { w: Piece }) {
   const geo = useMemo(() => (w.finish ? metricBox(w.s, w.p, FINISH_M) : new THREE.BoxGeometry(...w.s)), [w.finish, w.s, w.p]);
   useEffect(() => () => geo.dispose(), [geo]);
   return (

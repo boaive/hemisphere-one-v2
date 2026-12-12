@@ -285,7 +285,8 @@ export function toPlot(t: ShellType, turn: number, x0: number, z0: number) {
 }
 
 // ---------------------------------------------------------------- the ready house: a one-bedroom home, 9 x 6 m
-function houseDefault(): BlockLayout {
+/** The ready one-bedroom house (exported for the motion deck, src/deck). */
+export function houseDefault(): BlockLayout {
   const step = HOUSE_STEP; const g = (m: number) => Math.round(m / step);
   const H = (z: number, x0: number, x1: number) => { const o: string[] = []; for (let i = g(x0); i < g(x1); i++) o.push(segKey('h', i, g(z))); return o; };
   const V = (x: number, z0: number, z1: number) => { const o: string[] = []; for (let j = g(z0); j < g(z1); j++) o.push(segKey('v', g(x), j)); return o; };
@@ -350,7 +351,7 @@ export function podDefault(k: ShellType, use = true): BlockLayout {
   const H = (z: number, x0: number, x1: number) => { const o: string[] = []; for (let i = g(x0); i < g(x1); i++) o.push(segKey('h', i, g(z))); return o; };
   if (k === 'A') {
     // 6 x 3 m, like a sleeping pod: the bathroom across one end (an I wall), the bedroom with a wide front window
-    const bath = vs(1.5, 0.5), entrance = hs(5, 3);
+    const bath = vs(1.5, 1), entrance = hs(5, 3);
     return {
       step, use, inside: 'ready',
       walls: V(1.5, 0, 3), doors: [bath, entrance],
@@ -364,7 +365,7 @@ export function podDefault(k: ShellType, use = true): BlockLayout {
     };
   }
   // 3 x 3 m: a shower room in the back corner (an L wall), a day room with a single bed round it
-  const bath = hs(0.5, 1.5), entrance = hs(0.5, 3);
+  const bath = hs(1, 1.5), entrance = hs(0.5, 3);
   return {
     step, use, inside: 'ready',
     walls: [...H(1.5, 0, 1.5), ...V(1.5, 0, 1.5)], doors: [bath, entrance],
@@ -775,6 +776,32 @@ export const blocks = {
     if (!itemStands(t, next, room, id)) { refuse('It doesn’t fit there: furniture stays inside its room, clear of the doors and of other pieces.'); return false; }
     edit(t, () => next); return true;
   },
+  /**
+   * turn a piece a quarter (or more, until one fits) at about the same spot: the nearest place it stands, with its
+   * back to a wall where it has one. Refused if no way round fits nearby.
+   */
+  turnItem(t: PlanId, room: string, id: string) {
+    load(); const b = state[t]; const runs = runsOf(t, b); const clear = doorClearances(runs), wins = windowStrips(runs);
+    const rm = roomsOf(t, b).find((r) => r.key === room); if (!rm) return false;
+    const cur = furnish(rm, clear, wins).find((i) => i.id === id); if (!cur) return false;
+    const box = fitBox(rm); const R = 1.2, S = 0.1;
+    const stands = (x: number, z: number, r: number) => {
+      const next = withItemAt(b, room, rm.meta, id, x, z, r); const m = next.rooms[room];
+      return furnish({ ...rm, meta: m }, clear, wins).find((i) => i.id === id && i.moved);
+    };
+    for (const dr of [90, 180, 270]) {
+      const r = (cur.r + dr) % 360; let best: [number, number] | null = null; let bs = Infinity;
+      for (let dx = -R; dx <= R + 1e-9; dx += S) for (let dz = -R; dz <= R + 1e-9; dz += S) {
+        const d = Math.hypot(dx, dz); if (d > R || d >= bs) continue;
+        const x = Math.round((cur.x + dx) * 100) / 100, z = Math.round((cur.z + dz) * 100) / 100;
+        const it = stands(x, z, r); if (!it) continue;
+        const sc = d + (BACKED[cur.k] && !backToWall(it, box) ? 1 : 0);
+        if (sc < bs) { bs = sc; best = [x, z]; }
+      }
+      if (best) { edit(t, () => withItemAt(b, room, rm.meta, id, best![0], best![1], r)); return true; }
+    }
+    refuse('It can’t turn here: no way round fits nearby. Move it somewhere roomier first.'); return false;
+  },
   /** put a room's furniture back where we place it */
   resetItems(t: PlanId, room: string) { load(); const m = state[t].rooms[room]; if (!m?.kit?.at) return; edit(t, (x) => ({ ...x, rooms: { ...x.rooms, [room]: { ...m, kit: { ...m.kit, at: {} } } } })); },
   setKit(t: PlanId, key: string, patch: Partial<RoomKit>) {
@@ -928,15 +955,28 @@ export function furnish(room: Room, keepOut: Rect[] = [], windows: Rect[] = []):
   }
   return best!.kept;
 }
+/** corner pieces: the corner (x, z signs) that sits in the room's corner when unturned */
+const CORNER: Partial<Record<Kind, [number, number]>> = { sofaL: [-1, 1], shower: [1, 1] };
+/** that corner after q quarter turns (clockwise on the plan) */
+const cornerAt = ([sx, sz]: [number, number], q: number): [number, number] => {
+  let x = sx, z = sz; for (let i = 0; i < q; i++) [x, z] = [-z, x]; return [x, z];
+};
+/** pieces with a back that belongs against a wall (a WC's cistern, a bed's headboard, a sofa's back) */
+const BACKED: Partial<Record<Kind, true>> = { bed: true, sofa: true, tv: true, wardrobe: true, counter: true, wc: true, basin: true, shelf: true, desk: true, fridge: true, sidetable: true, sink: true, hob: true };
+/** whether a piece's back is against the side of the box it should be */
+function backToWall(it: Item, box: Rect) {
+  const fp = footprint(it)[0]; const q = ((Math.round(it.r / 90) % 4) + 4) % 4; const e = 0.12;
+  return q === 0 ? fp[1] - box[1] < e : q === 2 ? box[3] - fp[3] < e : q === 1 ? box[2] - fp[2] < e : fp[0] - box[0] < e;
+}
 /** a piece mirrored across the room's middle (an L-sofa turned so its corner goes to the mirrored corner) */
 function mirror(p: Item, box: Rect, fx: boolean, fz: boolean): Item {
   if (!fx && !fz) return p;
   const x = fx ? box[0] + box[2] - p.x : p.x, z = fz ? box[1] + box[3] - p.z : p.z;
-  if (p.k === 'sofaL') {
-    // its corner (sx, sz) at each turn: 0 (-,+), 90 (-,-), 180 (+,-), 270 (+,+)
-    const C: [number, number][] = [[-1, 1], [-1, -1], [1, -1], [1, 1]];
-    const q = ((Math.round(p.r / 90) % 4) + 4) % 4; const [sx, sz] = C[q]; const want: [number, number] = [fx ? -sx : sx, fz ? -sz : sz];
-    const q2 = C.findIndex((c) => c[0] === want[0] && c[1] === want[1]);
+  const c0 = CORNER[p.k];
+  if (c0) {
+    // a corner piece (an L-sofa, a shower with glass on its two room sides) turns so its corner goes to the mirrored corner
+    const q = ((Math.round(p.r / 90) % 4) + 4) % 4; const [sx, sz] = cornerAt(c0, q); const want: [number, number] = [fx ? -sx : sx, fz ? -sz : sz];
+    const q2 = [0, 1, 2, 3].find((n) => { const c = cornerAt(c0, n); return c[0] === want[0] && c[1] === want[1]; })!;
     return (q2 - q) % 2 ? { ...p, x, z, r: q2 * 90, w: p.d, d: p.w } : { ...p, x, z, r: q2 * 90 };
   }
   let r = p.r; if (fx) r = 360 - r; if (fz) r = 180 - r;
@@ -982,7 +1022,9 @@ function layoutRoom(room: Room, box: Rect, ours: Item[], base: Item[], keepOut: 
     // so a TV or a wardrobe never ends up standing in the middle of the room
     const [a0, b0, a1, b1] = footprint(it)[0]; const near = 0.15;
     const onX = a0 - box[0] < near || box[2] - a1 < near, onZ = b0 - box[1] < near || box[3] - b1 < near;
-    const alongX = !onX || onZ, alongZ = !onZ || onX;
+    // a piece with a back (a WC, a bed) keeps it to its wall: it slides along that wall only
+    const q = ((Math.round(it.r / 90) % 4) + 4) % 4, backed = BACKED[it.k] && backToWall(it, box);
+    const alongX = backed ? q % 2 === 0 : !onX || onZ, alongZ = backed ? q % 2 === 1 : !onZ || onX;
     let moved: Item | null = null;
     for (const d of [0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 1.25, -1.25, 1.5, -1.5, 2, -2, 2.5, -2.5]) {
       const tries = [...(alongX ? [{ ...it, x: it.x + d }] : []), ...(alongZ ? [{ ...it, z: it.z + d }] : [])];
