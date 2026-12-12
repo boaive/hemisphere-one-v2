@@ -160,6 +160,23 @@ function premixFrame() {
   return g;
 }
 
+/**
+ * (2026-12-12) Only what the products stand on: the product leads its station, and the work it does (the site, the
+ * crew) plays on the station's screen instead. RTARIUM's plinth, Premix's mini stand, the Chemicals plinth.
+ */
+export function stationDisplays() {
+  const g = new THREE.Group();
+  const cx = X(2, 0), dark = std('#22272b', 0.5, 0.4), yellow = std('#fcd301', 0.5);
+  g.add(mesh(new THREE.BoxGeometry(1.5, 0.34, 0.62), dark, cx, 0.17, 0));            // RTARIUM: the mesh stands 0.34 m up
+  g.add(mesh(new THREE.BoxGeometry(1.51, 0.012, 0.63), yellow, cx, 0.336, 0));
+  const chem = chemicals();
+  // the Chemicals plinth and its gold lines only (the glass case with its core is context: it goes)
+  chem.children.filter((o) => o.type === 'Group').forEach((o) => chem.remove(o));
+  g.add(chem, premixFrame());
+  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  return g;
+}
+
 /** every station's props, and where the workers stand (ANCHOR_ objects inside them) */
 export function stationProps() {
   const g = new THREE.Group();

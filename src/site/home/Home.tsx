@@ -1,6 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { IntroFilm } from './IntroFilm';
+import { RangeIntro } from './RangeIntro';
+import { UnderOneRoof } from './UnderOneRoof';
+import { Possibilities } from './Possibilities';
 import { Loader, Header, Rail, Footer, goProducts } from './Sections';
+import { startSmoothScroll } from './smooth';
 
 // the services conveyor (live 3D) loads after the intro film is on screen
 // products and services as hanging frames (replaces the conveyor, Services.tsx)
@@ -40,6 +44,9 @@ export function Home() {
     return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on); clearInterval(t); if (raf) cancelAnimationFrame(raf); };
   }, []);
 
+  // (2026-12-12) the page glides: one eased scroll for the whole home page (smooth.ts)
+  useEffect(() => startSmoothScroll(), []);
+
   // the Modular page's Enquire / Contact links (/#enquire): open the inquiry panel
   useEffect(() => {
     if (!location.hash.startsWith('#enquire')) return;
@@ -54,7 +61,7 @@ export function Home() {
     let n = 0;
     const t = setInterval(() => {
       const el = document.getElementById('showcase');
-      if ((el && el.offsetHeight > innerHeight * 1.5) || ++n > 60) {
+      if ((el && el.offsetHeight >= innerHeight * 0.9) || ++n > 60) {
         clearInterval(t);
         if (toEnd) goProducts(); else el?.scrollIntoView({ behavior: 'auto' });
         history.replaceState(history.state, '', '/');
@@ -68,12 +75,18 @@ export function Home() {
       <Loader />
       <a className="skip" href="#showcase">Skip to the products</a>
       <Header theme={theme} bare={bare} />
-      <Rail theme={theme} at={at} />
+      {/* (2026-12-12) the intro has its own chapter controls: the page rail stays away over it */}
+      <Rail theme={theme} at={at} off={bare} />
       <main>
-        <IntroFilm next="showcase" />
+        <IntroFilm next="range" />
+        {/* (2026-12-12) the range, in words: one plain screen between the films and the line-up of the five */}
+        <RangeIntro id="range" next="showcase" />
+        {/* (2026-12-12) the showroom, then the five under one roof, then what can be built with them */}
         <Suspense fallback={<div id="showcase" style={{ minHeight: '100svh', background: '#120e0c' }} />}>
           {live3d ? <Showcase3D id="showcase" /> : <Showcase id="showcase" />}
         </Suspense>
+        <UnderOneRoof id="products-cards" />
+        <Possibilities id="possibilities" />
       </main>
       <Footer />
     </>

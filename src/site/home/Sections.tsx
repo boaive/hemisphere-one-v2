@@ -1,3 +1,4 @@
+import { scrollToY } from './smooth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sidebar, openInquiry, type SideView } from './Sidebar';
 import { CONTACT, FOOTER_MAP, enquiry } from '../content';
@@ -8,11 +9,12 @@ import { NavDrop } from '../NavDrop';
 const goTo = (href: string, e: React.MouseEvent) => { e.preventDefault(); navigate(href); };
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
-/** (2026-12-03) Products: straight to the showcase's finale, all five products under one roof (the showcase's end) */
+/** to a section: through the page's own eased scroll (smooth.ts), so it never fights the glide */
+export const go = (id: string) => { const el = document.getElementById(id); if (!el) return; const y = el.getBoundingClientRect().top + window.scrollY; if (reduced()) window.scrollTo(0, y); else scrollToY(y, 1100); };
+/** Products: straight to the five, under one roof (the cards after the showroom) */
 export const goProducts = () => {
-  const el = document.getElementById('showcase'); if (!el) return false;
-  scrollTo({ top: el.getBoundingClientRect().top + scrollY + el.offsetHeight - innerHeight, behavior: 'auto' });
+  const el = document.getElementById('products-cards') ?? document.getElementById('showcase'); if (!el) return false;
+  scrollTo({ top: el.getBoundingClientRect().top + scrollY, behavior: reduced() ? 'auto' : 'smooth' });
   return true;
 };
 
@@ -103,11 +105,11 @@ export function Header({ theme, page = 'home', bare = false }: { theme: 'light' 
 
 // ------------------------------------------------------------------ chapter rail (desktop): quiet marks, no numbering
 const RAIL = [{ id: 'story', label: 'The intro film' }, { id: 'showcase', label: 'Product showcase' }, { id: 'contact', label: 'Contact' }];
-const RAIL_MAP: Record<string, string> = { story: 'story', 'show-h1': 'showcase', 'show-formwork': 'showcase', 'show-rtarium': 'showcase', 'show-premix': 'showcase', 'show-admix': 'showcase', contact: 'contact' };
-export function Rail({ theme, at: section }: { theme: 'light' | 'dark'; at: string }) {
+const RAIL_MAP: Record<string, string> = { story: 'story', range: 'showcase', 'products-cards': 'showcase', possibilities: 'showcase', 'show-h1': 'showcase', 'show-formwork': 'showcase', 'show-rtarium': 'showcase', 'show-premix': 'showcase', 'show-admix': 'showcase', contact: 'contact' };
+export function Rail({ theme, at: section, off = false }: { theme: 'light' | 'dark'; at: string; off?: boolean }) {
   const at = RAIL_MAP[section] ?? 'story';
   return (
-    <nav className={`rail rail--${theme}`} aria-label="Chapters">
+    <nav className={`rail rail--${theme}${off ? ' is-off' : ''}`} aria-label="Chapters">
       {RAIL.map((r) => (
         <button key={r.id} className={at === r.id ? 'is-active' : ''} onClick={() => go(r.id)} aria-label={r.label} title={r.label}><i /></button>
       ))}

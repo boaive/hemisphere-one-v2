@@ -27,11 +27,14 @@ export type Cue =
   | { kind: 'statement'; text: string; from: number; to: number; place?: 'lower' | 'upper' | 'centre' }
   | { kind: 'label'; text: string; note?: string; anchor: string; from: number; to: number }
   | { kind: 'lockup'; from: number; to: number };
-export type Film = { id: 's1' | 's2' | 's3'; index: string; chapter: string; duration: number; cues: Cue[] };
+/** The home hero (IntroFilm.tsx): the chapter's eyebrow (chapter), its headline (the film's own line, as the client
+ *  approved it) with `mark`, the words lit in the accent; the cues play over the film, labels pinned to what they name. */
+export type Film = { id: 's1' | 's2' | 's3'; index: string; chapter: string; duration: number; headline: string; mark?: string; cues: Cue[] };
 
 export const FILMS: Film[] = [
   {
     id: 's1', index: '01', chapter: 'The apex of modern construction', duration: 19,
+    headline: 'Successful modern construction technology', mark: 'technology',
     cues: [
       { kind: 'title', text: 'Successful modern construction technology', from: 0.3, to: 2.7 },
       { kind: 'label', text: 'Aluform Systems', anchor: 'aluform', from: 2.3, to: 4.5 },
@@ -42,6 +45,7 @@ export const FILMS: Film[] = [
   },
   {
     id: 's2', index: '02', chapter: 'The reality on the ground', duration: 19.5,
+    headline: 'Modern technology shouldn\u2019t belong only to the giants.', mark: 'the giants.',
     cues: [
       { kind: 'label', text: 'Plywood shuttering', anchor: 'plywood', from: 5.0, to: 8.2 },
       { kind: 'statement', text: 'High capital entry barriers.', from: 8.8, to: 11.4, place: 'upper' },
@@ -52,6 +56,7 @@ export const FILMS: Film[] = [
   },
   {
     id: 's3', index: '03', chapter: 'The Hemisphere One bridge', duration: 26,
+    headline: 'We are here to bridge the gap.', mark: 'bridge the gap.',
     cues: [
       { kind: 'statement', text: 'We are here to bridge the gap.', from: 0.5, to: 3.6, place: 'upper' },
       { kind: 'label', text: 'Jet Plastic Formwork', anchor: 'jet', from: 4.6, to: 7.8 },
@@ -63,6 +68,54 @@ export const FILMS: Film[] = [
     ],
   },
 ];
+
+// ------------------------------------------------------------------ the range: the showroom seen from above, before the dive in (Showcase3D.tsx)
+/** (2026-12-12) "Circle of Possibility" is the range's own section title on hemisphere-one.com; one verb per product
+ *  says what it does on site. No figures here: the showroom and each product's own view carry those. */
+export const RANGE = {
+  eyebrow: 'The circle of possibility',
+  headline: 'Five products. One way to build.',
+  mark: 'One way to build.',
+  lead: 'Machinery, formwork, reinforcement and concrete, engineered to work together on any site, from one partner.',
+  cue: 'Scroll to enter the showroom',
+  /** (2026-12-12, the owner's reference) the plain screen after the films: what Hemisphere One offers, before the line-up */
+  intro: {
+    kicker: 'What we do',
+    title: ['Five product groups.', 'More ways to build.'],
+    /** what Hemisphere One does, plainly (hemisphere-one.com: integrated, on-demand concrete solutions made on site) */
+    body: 'Hemisphere One delivers advanced concrete solutions, made and placed on site: machinery that mixes and pumps, formwork that replaces timber, reinforcement that never rusts, and dry-mix concrete and admixtures engineered to work together.',
+    lead: 'Choose a product for a specific task, or combine several to suit your project.',
+    cue: 'Scroll to explore our products',
+  },
+  /** (2026-12-12) what the five build together: the solutions, before the showroom */
+  solutions: {
+    kicker: 'Solutions',
+    title: 'Five products. Complete systems.',
+    lead: 'Combined, the five become complete ways to build: walls cast in a single pour with their services inside, floors reinforced with no steel to corrode, precast and modular homes made with fewer trades on site.',
+    link: 'View all solutions',
+    /** what each solution draws on, where the client's pages say so (src/site/solutions/data.ts) */
+    uses: { walling: ['H1-561', 'JET'], flooring: ['RTARIUM'] } as Record<string, string[]>,
+    cue: 'Scroll into the showroom',
+  },
+  /** after the showroom: the five under one roof */
+  cards: { kicker: 'Products and services', title: 'Under one roof.', lead: 'All five, side by side. Choose one to explore it.' },
+  /** last: what can be built with the five (the solutions, as one screen with a form in points that changes with each) */
+  possible: {
+    kicker: 'Possibilities',
+    title: 'One partner. Countless ways to build.',
+    lead: 'Use one product for a single task, or combine the five into a complete system for the work in hand.',
+  },
+  roles: { h1: 'Mix & pump', formwork: 'Shape', rtarium: 'Reinforce', premix: 'Pour', admix: 'Protect' } as Record<string, string>,
+  /** in the showroom, over each product: what it is, and one line of what it does (every claim from the client's own
+   *  pages: hemisphere-one.com, its walling and housing pages, rtarium.com) */
+  room: {
+    h1: { kicker: 'Concrete machinery', line: 'Concrete mixed and pumped at the pour, from bag to placement.' },
+    formwork: { kicker: 'Plastic formwork', line: 'Reused over 300 times where plywood lasts six. Walls cast in one pour, no plaster.' },
+    rtarium: { kicker: 'Basalt reinforcement', line: 'A 3D basalt mesh that never rusts, for thinner, lighter concrete.' },
+    premix: { kicker: 'Dry-mix concrete', line: 'Free-flowing, self-compacting concrete from 25 to 60 MPa, ready to mix on site.' },
+    admix: { kicker: 'Construction chemicals', line: 'Admixtures for watertight, crack-free concrete and a superior finish.' },
+  } as Record<string, { kicker: string; line: string }>,
+};
 
 // ------------------------------------------------------------------ the home intro: s1 → s2 → s3, one section per part (IntroFilm.tsx)
 export const THEMES: Record<Film['id'], 'light' | 'dark'> = { s1: 'light', s2: 'dark', s3: 'dark' };
