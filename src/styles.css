@@ -24,7 +24,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; padding: 0; }
-html { background: var(--bg); color: var(--tx); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; scroll-snap-type: y proximity; }
+html { background: var(--bg); color: var(--tx); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
 body { font-family: var(--font); font-size: 16px; line-height: 1.55; background: var(--bg); overflow-x: hidden; }
 img, video, canvas { display: block; max-width: 100%; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -595,14 +595,46 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .show__hint.is-gone { opacity: 0; }
 @media (max-width: 760px) { .show__hint { left: 0; right: 0; justify-content: center; bottom: 30px; } }
 
-/* ------------------------------------------------------------------ home: live 3D showcase (one baked room, scroll-scrubbed camera) */
-.show3d { position: relative; background: #0d0a09; color: #f7f4eb; }
-.show3d__sticky { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+/* ------------------------------------------------------------------ home: the range and the showroom (Showcase3D.tsx, 2026-12-12) */
+.show3d { position: relative; background: #060606; color: #f7f4eb; }
+.show3d__sticky { position: sticky; top: 0; height: 100svh; overflow: hidden; background: #060606; }
 .show3d__canvas { position: absolute !important; inset: 0; }
-.show3d__copy { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.7s var(--e-out); }
-.show3d__copy.is-on { opacity: 1; }
-.show3d__copy .show__head, .show3d__copy .show__line, .show3d__copy .show__cta { opacity: 1; transform: none; }
-.show3d__copy.is-on .show__cta { pointer-events: auto; }
+.show3d .show__scrim { background: linear-gradient(to bottom, rgba(6, 6, 6, 0.7), rgba(6, 6, 6, 0) 28%), linear-gradient(to top, rgba(6, 6, 6, 0.66), rgba(6, 6, 6, 0) 26%); }
+
+
+/* the product in front (after the owner's reference, bolder): what it is (the hero's eyebrow, a yellow bar), its name in
+   heavy expanded capitals, one line of what it does; Explore underlined in yellow at the foot; its place in the five */
+.room { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.5s var(--e-out); }
+.room.is-on { opacity: 1; }
+.room__head { position: absolute; left: 0; right: 0; top: calc(var(--hdr) + 0.2vh); padding: 0 var(--g); text-align: center; display: grid; justify-items: center; }
+.room__kicker { display: inline-flex; align-items: center; gap: 14px; font-size: 12px; font-weight: 650; font-stretch: 84%; letter-spacing: 0.24em; text-transform: uppercase; color: rgba(255, 255, 255, 0.78);
+  animation: room-in 0.7s var(--e-out) 0.05s both; }
+.room__title { margin-top: clamp(10px, 1.5vh, 16px); font-size: clamp(2.4rem, 4.6vw, 5.6rem); line-height: 0.95; font-weight: 650; font-stretch: 112%; letter-spacing: -0.012em; text-transform: uppercase; color: #fff;
+  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.5); animation: room-in 0.8s var(--e-out) 0.12s both; }
+.room__foot { position: absolute; left: 0; right: 0; bottom: calc(30px + env(safe-area-inset-bottom)); padding: 0 var(--g); display: grid; justify-items: center; text-align: center; pointer-events: none; }
+/* what it does, at the lower right, level with Explore and the count */
+.room__line { position: absolute; right: var(--g); bottom: calc(40px + env(safe-area-inset-bottom)); max-width: min(34ch, 28vw); font-size: clamp(14px, 1vw, 16px); font-weight: 500; line-height: 1.45;
+  color: rgba(247, 244, 235, 0.82); text-align: right; text-wrap: balance; text-shadow: 0 1px 16px rgba(0, 0, 0, 0.75); animation: room-in 0.8s var(--e-out) 0.2s both; }
+.room__go { position: relative; display: inline-flex; align-items: center; gap: 10px; padding: 8px 2px 12px; animation: room-in 0.8s var(--e-out) 0.28s both;
+  font-size: clamp(15px, 1.15vw, 18px); font-weight: 650; letter-spacing: 0.01em; color: #fff; white-space: nowrap; pointer-events: auto; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.6);
+  background: linear-gradient(var(--y), var(--y)) left bottom / 100% 3px no-repeat; transition: color 0.3s; }
+.room__go span { transition: transform 0.4s var(--e-out); }
+.room__go:hover { color: var(--y); }
+.room__go:hover span { transform: translateX(5px); }
+.room:not(.is-on) .room__go { pointer-events: none; }
+.room__count { position: absolute; left: var(--g); bottom: calc(44px + env(safe-area-inset-bottom)); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; color: rgba(247, 242, 233, 0.62); }
+.room__count b { font-weight: 700; color: #fff; }
+@keyframes room-in { from { opacity: 0; transform: translate3d(0, 12px, 0); } }
+@media (max-width: 760px) {
+  .room__title { font-size: clamp(1.9rem, 9vw, 2.8rem); }
+  .room__line { position: absolute; left: var(--g); right: var(--g); bottom: calc(86px + env(safe-area-inset-bottom)); max-width: none; font-size: 14px; text-align: center; }
+  .room__count { bottom: auto; top: calc(var(--hdr) + 8px); left: var(--g); font-size: 13px; }
+}
+/* the lens's fall-off, drawn over the canvas (no post-processing pass) */
+.show3d .show__scrim { background:
+  radial-gradient(120% 90% at 50% 55%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.42) 100%),
+  linear-gradient(to bottom, rgba(6, 6, 6, 0.62), rgba(6, 6, 6, 0) 24%), linear-gradient(to top, rgba(6, 6, 6, 0.55), rgba(6, 6, 6, 0) 20%); }
+@media (prefers-reduced-motion: reduce) { .room__head, .room__kicker, .room__title, .room__line, .room__go { animation: none; } }
 /* Explore, a match cut: the product stays where it stood while the room dissolves to paper around it (.dtl__paper),
    it glides to the middle (ShowcaseDetail), then the words come in (--ui). Leaving plays it back. */
 @property --ui { syntax: '<number>'; inherits: true; initial-value: 0; }
@@ -948,3 +980,213 @@ body::after { content: ''; position: fixed; inset: -50%; z-index: 150; pointer-e
 .hdr--bare .hdr__lines { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .hdr--bare.hdr--light .hdr__lines { background: rgba(242, 239, 232, 0.82); }
 .hdr--bare.hdr--dark .hdr__lines { background: rgba(9, 13, 16, 0.6); }
+
+
+
+/* ==========================================================================
+   The home hero (2026-12-12, third pass): three screens of real scroll over one pinned stage. A solid panel with sharp,
+   angled edges (black on the left, yellow on the right) and the chapter's film; scrolling moves the panel across and
+   the words ride on it (IntroFilm.tsx drives every moving part from the scroll; CSS holds the rest).
+   ========================================================================== */
+.hro { position: relative; background: #000; }
+.hro__stage { position: sticky; top: 0; height: 100svh; min-height: 600px; overflow: hidden; isolation: isolate; contain: paint; background: #000; }
+/* each film stays put: a clip (inset) moving with the panel shows its side; the picture itself is never moved */
+.hro__film { position: absolute; inset: 0; overflow: hidden; visibility: hidden; }
+.hro__film video { position: absolute; object-fit: cover; max-width: none; background: #0d0d0d; transform-origin: 50% 50%; will-change: transform; }
+.hro__shape { position: absolute; inset: 0; z-index: 10; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.hro__rail { position: absolute; inset: 0; z-index: 11; pointer-events: none; will-change: transform; }
+
+/* the words: eyebrow, headline (rising word by word with the scroll), calls to action */
+.hro__copy { position: absolute; top: 50%; translate: 0 -50%; display: grid; pointer-events: auto; visibility: hidden; --fade: 1; --lift: 0px; }
+.hro--stack .hro__copy { top: calc(var(--film-h, 56svh) + 3svh); translate: none; left: var(--g); right: var(--g); bottom: calc(22px + env(safe-area-inset-bottom)); align-content: center; }
+.hro__copy--black { color: #fff; }
+.hro__copy--yellow { color: #000; }
+.hro__words { grid-area: 1 / 1; transition: opacity 0.5s var(--e-out); }
+.hro__eyebrow { display: flex; align-items: center; gap: 14px; margin-bottom: clamp(18px, 2.8vh, 28px); font-size: 12px; font-weight: 650; font-stretch: 84%; letter-spacing: 0.24em; text-transform: uppercase;
+  opacity: var(--fade); transform: translate3d(0, var(--lift), 0); }
+.hro__copy--black .hro__eyebrow { color: rgba(255, 255, 255, 0.72); }
+.hro__title { font-size: clamp(2.3rem, 3.7vw, 5rem); line-height: 1; font-weight: 600; font-stretch: 110%; letter-spacing: -0.042em; text-wrap: balance; }
+.hro__w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.1em; margin-bottom: -0.1em; }
+.hro__w > span { display: inline-block; will-change: transform; }
+.hro__copy--black .hro__w.is-mark { color: var(--y); }
+.hro__cta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 28px; margin-top: clamp(28px, 4.6vh, 48px); opacity: var(--fade); transform: translate3d(0, var(--lift), 0); }
+/* sharp buttons with one corner cut, as the panel's edges */
+.hro__go { position: relative; display: inline-flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 28px 0 26px; font-size: 14px; font-weight: 650; letter-spacing: 0.01em;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); transition: background-color 0.3s, color 0.3s; }
+.hro__copy--black .hro__go { background: var(--y); color: #000; }
+.hro__copy--black .hro__go:hover { background: #fff; }
+.hro__copy--yellow .hro__go { background: #000; color: #fff; }
+.hro__copy--yellow .hro__go:hover { background: #222; }
+.hro__go svg { width: 15px; height: 15px; transition: transform 0.4s var(--e-out); }
+.hro__go:hover svg { transform: translateX(4px); }
+.hro__talk { position: relative; min-height: 44px; padding: 0 2px; font-size: 14px; font-weight: 650; color: inherit; }
+.hro__talk::after { content: ''; position: absolute; left: 2px; right: 2px; bottom: 11px; height: 2px; background: currentColor; opacity: 0.5; transition: opacity 0.3s; }
+.hro__talk:hover::after { opacity: 1; }
+.hro__go:focus-visible, .hro__talk:focus-visible, .hro__pp:focus-visible, .hro__play:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+/* the close of the last film: the logo takes the words' place */
+.hro__lockup { grid-area: 1 / 1; align-self: center; display: grid; gap: clamp(16px, 2.4vh, 24px); opacity: 0; visibility: hidden; transition: opacity 0.5s var(--e-out), visibility 0s linear 0.5s; }
+.hro__lockup img { width: min(420px, 100%); height: auto; }
+.hro__lockup p { font-size: clamp(1.35rem, 2vw, 2.2rem); font-weight: 600; font-stretch: 108%; letter-spacing: -0.03em; }
+.hro__copy.is-lock .hro__words { opacity: 0; }
+.hro__copy.is-lock .hro__lockup { opacity: 1; visibility: visible; transition: opacity 0.9s var(--e-out) 0.3s, visibility 0s; }
+
+/* labels pinned in the film: a yellow diamond on the thing, a leader, a sharp black box */
+.hro__tag { position: absolute; left: 0; top: 0; z-index: 8; opacity: 0; visibility: hidden; pointer-events: none; will-change: transform, opacity; color: #fff; }
+.hro__tag-dot { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; background: var(--y); transform: rotate(45deg) scale(calc(0.4 + 0.6 * var(--draw, 1))); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5); }
+.hro__tag-line { position: absolute; left: 0; top: 0; width: 70px; height: 1.5px; background: #fff; transform-origin: 0 0; transform: rotate(-38deg) scaleX(var(--draw, 1)); box-shadow: 0 0 6px rgba(0, 0, 0, 0.35); }
+.hro__tag-box { position: absolute; left: 54px; top: -62px; translate: var(--nudge, 0px) 0; padding: 9px 14px 9px 12px; white-space: nowrap; background: #000; border-left: 3px solid var(--y);
+  font-size: 12.5px; font-weight: 650; font-stretch: 90%; letter-spacing: 0.14em; text-transform: uppercase; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+.hro__tag.is-left .hro__tag-line { transform: rotate(-142deg) scaleX(var(--draw, 1)); }
+.hro__tag.is-left .hro__tag-box { left: auto; right: 54px; }
+.hro__tag.is-below .hro__tag-line { transform: rotate(38deg) scaleX(var(--draw, 1)); }
+.hro__tag.is-below .hro__tag-box { top: 40px; }
+.hro__tag.is-left.is-below .hro__tag-line { transform: rotate(142deg) scaleX(var(--draw, 1)); }
+/* statements play as captions on the film, low on its outer side */
+.hro__cap { position: absolute; z-index: 8; bottom: calc(96px + env(safe-area-inset-bottom)); max-width: min(30ch, 34vw); padding: 14px 18px 15px 16px; background: #000; color: #fff; border-left: 3px solid var(--y);
+  font-size: clamp(15px, 1.2vw, 19px); font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); animation: hro-cap 0.6s var(--e-out) both; }
+.hro__cap--a { right: var(--g); }
+.hro__cap--b { left: var(--g); }
+.hro--stack .hro__cap { left: var(--g); right: auto; bottom: auto; top: calc(var(--film-h, 56svh) - 150px); max-width: 76vw; }
+@keyframes hro-cap { from { opacity: 0; transform: translateY(10px); } }
+
+/* pause, with the film's progress along its foot; on the film's outer corner */
+.hro__pp { position: absolute; z-index: 12; bottom: calc(28px + env(safe-area-inset-bottom)); width: 46px; height: 46px; display: grid; place-items: center; color: #fff;
+  background: rgba(0, 0, 0, 0.55); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); transition: background-color 0.3s; }
+.hro__pp:hover { background: rgba(0, 0, 0, 0.8); }
+.hro__pp svg { width: 13px; height: 13px; fill: currentColor; }
+.hro__pp--a { right: var(--g); }
+.hro__pp--b { left: var(--g); }
+.hro--stack .hro__pp { bottom: auto; top: calc(var(--film-h, 56svh) - 84px); right: var(--g); left: auto; }
+.hro__pp-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.2); }
+.hro__pp-bar span { position: absolute; inset: 0; background: var(--y); transform-origin: left; transform: scaleX(0); }
+.hro__play { position: absolute; z-index: 13; left: 66%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: 12px; padding: 16px 26px; background: var(--y); color: #000;
+  font-size: 13px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
+.hro__stage--b .hro__play { left: 34%; }
+.hro--stack .hro__play { left: 50%; top: 28%; }
+.hro__play svg { width: 12px; height: 12px; fill: currentColor; }
+
+/* phones */
+.hro--stack .hro__title { font-size: clamp(1.8rem, 7.4vw, 2.9rem); }
+.hro--stack .hro__eyebrow { margin-bottom: 12px; }
+.hro--stack .hro__cta { margin-top: 18px; }
+.hro--stack .hro__go { min-height: 50px; }
+.hro--stack .hro__lockup img { width: min(260px, 70%); }
+
+/* the header over the hero: its links sit on the film (first layout) or on the yellow panel (second): dark either way */
+.hdr__cta, .hdr__menu { transition: color 0.35s, background-color 0.35s; }
+html[data-stage] .hdr--bare .hdr__cta { background: #000; color: #fff; }
+html[data-stage] .hdr--bare .hdr__menu { padding: 0 16px; background: rgba(0, 0, 0, 0.62); color: #fff; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+.hdr__logo { transition: background-color 0.35s, padding 0.35s; }
+html[data-stage='b'] .hdr--bare .hdr__logo { padding: 9px 14px; margin: -9px -14px; background: rgba(0, 0, 0, 0.62); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+.rail { transition: color 0.4s, opacity 0.4s; }
+.rail.is-off { opacity: 0; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hro__words, .hro__lockup { transition-duration: 0.2s !important; transition-delay: 0s !important; }
+  .hro__cap { animation-duration: 0.2s; }
+}
+
+/* ==========================================================================
+   The range, in words (RangeIntro.tsx, 2026-12-12, after the owner's reference and review): what Hemisphere One does,
+   the headline large and bold, one paragraph, one line; behind them a 3D motion graphic of five streams of points
+   (RangeField.tsx) that the pointer pushes aside; the cue. Where WebGL is missing, the reference's fine ribbons.
+   ========================================================================== */
+.rgi { position: relative; height: 100svh; min-height: 680px; overflow: hidden; background: #121212; color: #f4f1ea; isolation: isolate; }
+.rgi__stage { position: absolute; inset: 0; z-index: 0; }
+.rgi__stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(70% 55% at 50% 30%, rgba(18, 18, 18, 0.82), rgba(18, 18, 18, 0) 70%); }
+.rgi__field { position: absolute !important; inset: 0; }
+.rgi__lines { position: absolute; left: -2%; right: -2%; top: 0; width: 104%; height: 100%; z-index: 0; pointer-events: none; }
+.rgi__copy { position: relative; z-index: 2; display: grid; justify-items: center; padding: calc(var(--hdr) + 5.5vh) var(--g) 0; text-align: center; pointer-events: none; }
+.rgi__copy a, .rgi__copy button { pointer-events: auto; }
+.rgi__kicker { display: inline-flex; align-items: center; gap: 14px; font-size: 12px; font-weight: 650; font-stretch: 84%; letter-spacing: 0.24em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+.rgi__title { display: grid; margin-top: clamp(14px, 2.2vh, 22px); font-size: clamp(2.5rem, 5vw, 5.8rem); line-height: 1.02; font-weight: 700; font-stretch: 104%; letter-spacing: -0.035em; color: #f6f3ec; text-wrap: balance; }
+.rgi__body { margin-top: clamp(16px, 2.6vh, 26px); max-width: 62ch; font-size: clamp(16px, 1.3vw, 20px); line-height: 1.5; font-weight: 450; color: rgba(240, 236, 228, 0.86); text-wrap: balance; }
+.rgi__lead { margin-top: clamp(10px, 1.6vh, 16px); max-width: 58ch; font-size: clamp(14px, 1.05vw, 16px); line-height: 1.5; font-weight: 500; color: rgba(236, 232, 224, 0.56); text-wrap: balance; }
+.rgi__cue { position: absolute; z-index: 2; left: 50%; bottom: calc(4.5vh + env(safe-area-inset-bottom)); translate: -50% 0; display: grid; justify-items: center; gap: 12px; padding: 8px 12px;
+  font-size: clamp(15px, 1.2vw, 19px); font-weight: 500; letter-spacing: 0.005em; color: #f4f1ea; white-space: nowrap; }
+.rgi__cue svg { width: 26px; height: 26px; color: var(--y); animation: rgi-cue 2.2s var(--e-io) infinite; }
+.rgi__cue:hover { color: #fff; }
+@keyframes rgi-cue { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+@media (max-width: 760px) {
+  .rgi__copy { padding-top: calc(var(--hdr) + 4vh); }
+  .rgi__title { font-size: clamp(2rem, 9.4vw, 2.9rem); }
+  .rgi__body { font-size: 15px; max-width: 34ch; }
+  .rgi__lead { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rgi__cue svg { animation: none; } }
+
+
+/* ==========================================================================
+   The five under one roof (UnderOneRoof.tsx, 2026-12-12, third pass): five black-glass cards on an arc in a dark room;
+   each card's number, kind and name are HTML laid over its slab (the link), sized by --u (a hundredth of the card's
+   height on screen, set every frame from the 3D).
+   ========================================================================== */
+.uor { position: relative; height: 170svh; background: #080808; color: #f4f1ea; }
+.uor__stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.uor__canvas { position: absolute !important; inset: 0; }
+.uor__head { position: absolute; left: 0; right: 0; top: calc(var(--hdr) + 2.5vh); padding: 0 var(--g); text-align: center; pointer-events: none; z-index: 2; }
+.uor__kicker { font-size: 12.5px; font-weight: 650; font-stretch: 84%; letter-spacing: 0.3em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
+.uor__title { margin-top: clamp(8px, 1.4vh, 14px); font-size: clamp(2.4rem, 5vw, 5.8rem); line-height: 0.95; font-weight: 700; font-stretch: 106%; letter-spacing: -0.035em; color: #f6f3ec; }
+.uor__cards { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.uor__cards li { display: contents; }
+.uor__card { --u: 4px; position: absolute; left: 0; top: 0; display: block; visibility: hidden; pointer-events: auto; color: #f4f1ea; border-radius: calc(var(--u) * 3.6); will-change: transform; -webkit-tap-highlight-color: transparent; container-type: inline-size; }
+.uor__card:focus-visible { outline: 2px solid var(--y); outline-offset: 5px; }
+.uor__meta { position: absolute; left: calc(var(--u) * 6.4); top: calc(var(--u) * 5.6); display: flex; align-items: baseline; gap: max(7px, calc(var(--u) * 1.8)); font-size: max(10px, calc(var(--u) * 2.3)); font-weight: 650; font-stretch: 86%; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(240, 236, 228, 0.62); white-space: nowrap; }
+.uor__meta b { color: var(--y); font-weight: 650; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.uor__name { position: absolute; left: calc(var(--u) * 6.4); right: calc(var(--u) * 18); bottom: calc(var(--u) * 6.4); font-size: max(14px, calc(var(--u) * 5.4)); line-height: 1.04; font-weight: 700; font-stretch: 104%; letter-spacing: -0.02em; color: #fff; text-wrap: balance; }
+.uor__go { position: absolute; right: calc(var(--u) * 6.4); bottom: calc(var(--u) * 6); display: grid; place-items: center; width: calc(var(--u) * 8.4); height: calc(var(--u) * 8.4); border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); font-size: calc(var(--u) * 3.4); line-height: 1; color: #fff;
+  transition: background-color 0.35s, border-color 0.35s, color 0.35s, transform 0.5s var(--e-out); }
+.uor__card.is-on .uor__go, .uor__card:focus-visible .uor__go { background: var(--y); border-color: var(--y); color: #111; transform: translateX(calc(var(--u) * 0.8)); }
+.uor__foot { position: absolute; left: 0; right: 0; bottom: calc(4.5vh + env(safe-area-inset-bottom)); padding: 0 var(--g); text-align: center; font-size: clamp(15px, 1.15vw, 18px); color: rgba(240, 236, 228, 0.72); pointer-events: none; z-index: 2; }
+@container (max-width: 230px) { .uor__meta span { display: none; } }
+@media (max-width: 760px) { .uor__title { font-size: clamp(2.2rem, 11vw, 3.2rem); } }
+@media (prefers-reduced-motion: reduce) { .uor__go { transition: none; } }
+
+/* ==========================================================================
+   What can be built with the five (Possibilities.tsx, 2026-12-12, second pass): a drawing sheet. Headline top left,
+   lead top right, the form in points in the middle (PossibleField.tsx), a callout on the right tied to the form by a
+   leader line, and the five as tabs along the foot, a fine line filling over the one on show.
+   ========================================================================== */
+.pos { position: relative; height: 100svh; min-height: 640px; overflow: hidden; background: #0f0f0f; color: #f4f1ea; isolation: isolate; }
+.pos__stage { position: absolute; inset: 0; z-index: 0; }
+.pos__field { position: absolute !important; inset: 0; }
+.pos__lines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: visible; }
+.pos__lines path { fill: none; stroke: rgba(244, 241, 234, 0.42); stroke-width: 1; }
+.pos__dot { fill: var(--y); }
+.pos__ring { fill: none; stroke: rgba(252, 211, 1, 0.42); stroke-width: 1; }
+.pos__head { position: absolute; z-index: 2; left: var(--g); right: var(--g); top: calc(var(--hdr) + 3.5vh); display: flex; justify-content: space-between; align-items: flex-end; gap: 6vw; pointer-events: none; }
+.pos__title { font-size: clamp(2.2rem, 3.5vw, 4.3rem); line-height: 0.98; font-weight: 700; font-stretch: 104%; letter-spacing: -0.04em; }
+.pos__title span { display: block; }
+.pos__title span + span { color: rgba(244, 241, 234, 0.46); }
+.pos__lead { flex: 0 1 34ch; padding-bottom: 0.35em; font-size: clamp(15px, 1.05vw, 17px); line-height: 1.55; color: rgba(240, 236, 228, 0.68); }
+.pos__callout { position: absolute; z-index: 2; right: var(--g); top: 36%; width: min(300px, 23vw); }
+.pos__callin { animation: room-in 0.6s var(--e-out) both; }
+.pos__cnum { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: 0.12em; color: rgba(244, 241, 234, 0.5); }
+.pos__cname { margin-top: 10px; font-size: clamp(1.6rem, 2.1vw, 2.4rem); line-height: 1.02; font-weight: 700; font-stretch: 104%; letter-spacing: -0.025em; color: #fff; }
+.pos__cline { margin-top: 12px; font-size: clamp(14px, 1vw, 16px); line-height: 1.5; color: rgba(240, 236, 228, 0.72); }
+.pos__cta { display: inline-flex; gap: 8px; margin-top: 18px; padding-bottom: 4px; font-size: 15px; font-weight: 650; color: #fff; background: linear-gradient(var(--y), var(--y)) left bottom / 100% 2px no-repeat; }
+.pos__cta:focus-visible { outline: 2px solid var(--y); outline-offset: 4px; }
+.pos__tabs { position: absolute; z-index: 2; left: var(--g); right: var(--g); bottom: calc(4vh + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(14px, 2vw, 36px); }
+.pos__tab { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 10px; padding: 0 0 8px; text-align: left; color: rgba(244, 241, 234, 0.4); background: none; border: 0; font: inherit; cursor: pointer; transition: color 0.3s; }
+.pos__tab:hover { color: rgba(244, 241, 234, 0.75); }
+.pos__tab.is-on { color: #fff; }
+.pos__tab:focus-visible { outline: 2px solid var(--y); outline-offset: 6px; }
+.pos__bar { grid-column: 1 / -1; display: block; height: 2px; margin-bottom: 16px; overflow: hidden; border-radius: 2px; background: rgba(255, 255, 255, 0.14); }
+.pos__bar b { display: block; width: 100%; height: 100%; background: #fff; transform: scaleX(0); transform-origin: left; }
+.pos__tab.is-on .pos__bar b { transform: scaleX(1); }
+.pos.is-running .pos__tab.is-on .pos__bar b { animation: pos-fill linear both; }
+@keyframes pos-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.pos__num { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+.pos__tab.is-on .pos__num { color: var(--y); }
+.pos__name { font-size: clamp(1rem, 1.3vw, 1.4rem); font-weight: 650; font-stretch: 102%; letter-spacing: -0.015em; white-space: nowrap; }
+@media (max-width: 900px), (max-aspect-ratio: 6/5) {
+  .pos { height: auto; min-height: 100svh; display: flex; flex-direction: column; padding: calc(var(--hdr) + 3vh) var(--g) calc(4vh + env(safe-area-inset-bottom)); }
+  .pos__head { position: relative; inset: auto; order: 0; flex-direction: column; align-items: flex-start; gap: 14px; }
+  .pos__lead { flex: none; max-width: 40ch; }
+  .pos__stage { position: relative; inset: auto; order: 1; flex: 1 0 34svh; margin: 1vh calc(var(--g) * -1) 0; }
+  .pos__lines { display: none; }
+  .pos__callout { position: relative; inset: auto; order: 2; width: auto; min-height: 9.5em; }
+  .pos__tabs { position: relative; inset: auto; order: 3; margin-top: 3vh; grid-template-columns: repeat(3, 1fr); gap: 14px 16px; }
+  .pos__name { font-size: 15px; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { .pos__callin { animation: none; } .pos__tab { transition: none; } }

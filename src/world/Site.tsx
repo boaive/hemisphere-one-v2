@@ -389,8 +389,8 @@ export function Site() {
     anchor('plywood', ...S(EXT[0] + 0.1, 2.0, EXT[1] + 0.3));
     anchor('h1', ...S(-7.2, 2.0, -4.1));
     anchor('premix', ...S(-9.6, 1.0, -2.9));
-    anchor('brick', ...S(2.3, 1.6, 0.1));
-    anchor('wall', ...S(3.0, 2.0, 0.15));
+    anchor('brick', ...S(3.4, 1.6, 0.1));   // along the wall, where the dolly ends (stays in the phone frame too)
+    anchor('wall', ...S(3.9, 2.0, 0.15));
     anchor('builder', ...S(12.0, 1.85, 6.2));
   });
 

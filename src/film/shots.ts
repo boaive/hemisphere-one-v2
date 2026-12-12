@@ -127,35 +127,35 @@ const S2: Shot[] = [
     id: 'skyline', dur: 4.6, scale: 'site', aim: 'slerp', level: 0.6,
     pos: line(S(4.6, 15, 36), S(4.5, 9, 29), 4.6, true, true),
     tgt: [{ t: 0, v: [2, 52, 0] }, { t: 4.6, v: S(4.5, 2.4, -5) }],
-    lens: lens(45), portrait: { pull: 1.2, lens: 0.85 },
+    lens: lens(45), portrait: { pull: 1.0, lens: 0.85, shift: [0, 0.12] },
   },
   {
     // plywood shuttering on the extension column: a medium shot at eye level, slow drift left
     id: 'plywood', dur: 3.8, scale: 'human',
     pos: line(S(1.6, 1.7, 6.0), S(0.6, 1.7, 5.7), 3.8, true, true),
     tgt: line(S(-4.0, 1.4, 0), S(-4.4, 1.4, 0), 3.8, true, true),
-    lens: lens(32), focus: 'target', fstop: 5.6, portrait: { pull: 1.25, lens: 0.85 },
+    lens: lens(32), focus: 'target', fstop: 5.6, portrait: { pull: 0.95, lens: 0.85, shift: [0, 0.2] },
   },
   {
     // the bare RC frame from the yard corner, looking up (static-feeling, a few centimetres of rise)
     id: 'rc-frame', dur: 3.3, scale: 'human',
     pos: line(S(13.4, 1.4, 9.6), S(12.6, 1.6, 9.9), 3.3, true, true),
     tgt: line(S(5.4, 4.3, -4.6), S(5.2, 4.4, -4.6), 3.3, true, true),
-    lens: lens(28), portrait: { pull: 1.2, lens: 0.85 },
+    lens: lens(28), portrait: { pull: 1.0, lens: 0.85, shift: [0, 0.1] },
   },
   {
     // brickwork and plaster: a slow lateral dolly along the wall at a comfortable distance
     id: 'brickwork', dur: 3.8, scale: 'human',
     pos: line(S(0.6, 1.7, 8.6), S(3.4, 1.7, 8.5), 3.8, true, true),
     tgt: line(S(2.2, 1.3, 0), S(5.0, 1.3, 0), 3.8, true, true),
-    lens: lens(35), focus: 'target', fstop: 5.6, portrait: { pull: 1.2, lens: 0.85 },
+    lens: lens(35), focus: 'target', fstop: 5.6, portrait: { pull: 0.95, lens: 0.85, shift: [0, 0.2] },
   },
   {
     // the whole site, then up to the neighbourhood: this is how most of the country builds
     id: 'reality', dur: 4.0, scale: 'site',
     pos: line(S(4.5, 2.6, 24), S(4.6, 9, 27), 4.0, true, true),
     tgt: line(S(4.5, 3.6, -6), S(4.5, 6.2, -28), 4.0, true, true),
-    lens: lens(32), portrait: { pull: 1.2, lens: 0.85 },
+    lens: lens(32), portrait: { pull: 1.0, lens: 0.85, shift: [0, 0.18] },
   },
 ];
 
@@ -166,35 +166,35 @@ const S3: Shot[] = [
     id: 'wave', dur: 4.0, scale: 'site',
     pos: line(S(-9, 7.4, 25), S(-7.4, 6.8, 22.5), 4.0, true, true),
     tgt: line(S(4.6, 1.8, -3), S(4.8, 1.8, -3), 4.0, true, true),
-    lens: lens(30), portrait: { pull: 1.25, lens: 0.85 },
+    lens: lens(30), portrait: { pull: 1.0, lens: 0.8, shift: [0, 0.15] },
   },
   {
     // JET plastic formwork (green) on the extension column: medium shot, slow drift
     id: 'jet', dur: 4.0, scale: 'human',
     pos: line(S(0.6, 2.1, 7.6), S(-0.6, 2.2, 7.1), 4.0, true, true),
     tgt: line(S(-3.8, 1.6, -0.1), S(-3.9, 1.65, -0.1), 4.0, true, true),
-    lens: lens(32), focus: 'target', fstop: 5.6, portrait: { pull: 1.25, lens: 0.85 },
+    lens: lens(32), focus: 'target', fstop: 5.6, portrait: { pull: 0.95, lens: 0.85, shift: [0, 0.2] },
   },
   {
     // the H1-561 MINI with real premix and chemicals beside it: a slow arc-free truck
     id: 'machine', dur: 3.6, scale: 'human',
     pos: line(S(-3.0, 2.5, 4.2), S(-4.6, 2.45, 4.6), 3.6, true, true),
     tgt: line(S(-7.4, 0.9, -3.4), S(-8.4, 0.9, -3.0), 3.6, true, true),
-    lens: lens(30), focus: 'target', fstop: 5.6, portrait: { pull: 1.25, lens: 0.85 },
+    lens: lens(30), focus: 'target', fstop: 5.6, portrait: { pull: 0.95, lens: 0.85, shift: [0, 0.2] },
   },
   {
     // the forms strike: one monolithic wall, no plaster. Slow lateral dolly
     id: 'wall', dur: 3.6, scale: 'human',
     pos: line(S(1.0, 1.8, 8.2), S(4.0, 1.8, 8.2), 3.6, true, true),
     tgt: line(S(3.0, 1.5, 0), S(6.0, 1.5, 0), 3.6, true, true),
-    lens: lens(35), focus: 'target', fstop: 5.6, portrait: { pull: 1.2, lens: 0.85 },
+    lens: lens(35), focus: 'target', fstop: 5.6, portrait: { pull: 0.95, lens: 0.85, shift: [0, 0.2] },
   },
   {
     // the builder, satisfied; the neighbourhood behind him is modern now (new light)
     id: 'builder', dur: 3.8, scale: 'human',
     pos: line(S(10.1, 1.66, 1.4), S(10.6, 1.67, 1.7), 3.8, true, true),
     tgt: line(S(12.0, 1.45, 6.2), S(12.05, 1.45, 6.25), 3.8, true, true),
-    lens: lens(40), focus: 'target', fstop: 4, portrait: { pull: 1.2, lens: 0.85 },
+    lens: lens(40), focus: 'target', fstop: 4, portrait: { pull: 1.0, lens: 0.85, shift: [0, 0.12] },
   },
   {
     // the bridge spreads: one long rise and pull-back as arcs land and modern sites build across the town, ending
